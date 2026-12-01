@@ -164,7 +164,7 @@ simple-database-obsidian/
    ├─ Attachments/                # small freely licensed images
    └─ .obsidian/
       ├─ community-plugins.json   # ["simple-db"]
-      └─ plugins/simple-db/        # the build's copy, git-ignored; no data.json needed (defaults fit)
+      └─ plugins/simple-db/        # the build's copy, committed; no data.json needed (defaults fit)
 ```
 
 The plugin is named Simple DB, with id `simple-db` (Decided). Files have one job
@@ -725,9 +725,11 @@ The release workflow runs the build, `node --test` and `tools/check.mjs`.
   and the plugin is already there and enabled.
 - `node tools/build.mjs` copies `main.js`, `styles.css` and `manifest.json` into
   `sample vault/.obsidian/plugins/simple-db/`. Those three files are
-  **git-ignored**, so the repo never holds a stale build; anyone who clones it
-  runs the build once. No `data.json` is committed: the default settings, with the
-  database folder `Databases/`, are what the sample vault needs.
+  **committed** (changed 1 December 2026), so anyone who clones the repo can open
+  the sample vault and use the plugin without Node or a build. Every commit that
+  changes `src/` also commits the rebuilt copy (`git status` shows it after a
+  build). No `data.json` is committed: the default settings, with the database
+  folder `Databases/`, are what the sample vault needs.
 - `.gitignore` also leaves out Obsidian's own per-user files in the vault
   (`workspace*.json`, `app.json`, `appearance.json`, `core-plugins*.json`,
   `graph.json`, `.trash/`), plus files made while trying the plugin: `*.bak`
@@ -794,8 +796,8 @@ one repo. Threat Modelling's web-app, Pele and diagram tools
   and commits "Release X.Y.Z"; regenerates `MAP.md`; fast-forwards `main`,
   tags `X.Y.Z` (no "v"), pushes, waits for GitHub Actions to draft the release,
   then publishes it with `gh` (or says where to click). Safe to rerun after a
-  stop. The sample vault's build is git-ignored, so there is nothing of it to
-  commit.
+  stop. It also commits the sample vault's rebuilt plugin, so the vault matches
+  the release.
 - **`.github/workflows/release.yml`**: on a tag push, checks the tag matches the
   manifest version, builds, runs `node --test` and `tools/check.mjs`, attests
   `main.js`, `manifest.json` and `styles.css`, and drafts the release with
@@ -835,7 +837,7 @@ Kevin settled these on 1 December 2026. They are already reflected above.
 |---|---|---|
 | 1 | Keep YAML comments when saving? | No. The file is regenerated in a fixed layout, so comments are lost (§6.2) |
 | 2 | Row layout in the file | One row per line as a flow mapping (§6.2) |
-| 3 | Built plugin in the sample vault | Follow Threat Modelling: the build copies it in and it is git-ignored (§14.1) |
+| 3 | Built plugin in the sample vault | The build copies it in, and it is committed so the vault works without a build (§14.1; changed 1 Dec 2026 from git-ignored) |
 | 4 | Per-database commands that can't be removed until reload | Accepted (§11) |
 | 5 | Name and id | Simple DB, `simple-db` (check for a clash in the community list before release) |
 | 6 | Second key in the database list | Shift+Enter browses the table (§11) |

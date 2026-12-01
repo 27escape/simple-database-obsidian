@@ -1,0 +1,280 @@
+/* @src src/styles.css */
+/* Simple DB styles: Obsidian's theme variables only, so light and dark themes both work. */
+
+/* Table view: scrolls sideways inside the block when wide. */
+.sdb-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.sdb-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.sdb-table th,
+.sdb-table td {
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-1) var(--size-4-2);
+  text-align: left;
+  vertical-align: top;
+}
+.sdb-table th.sdb-sortable {
+  cursor: pointer;
+  user-select: none;
+  background: var(--background-secondary);
+}
+
+/* Cells */
+.sdb-chip {
+  display: inline-block;
+  margin: 0 var(--size-4-1) var(--size-4-1) 0;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  font-size: var(--font-ui-smaller);
+}
+.sdb-bad {
+  text-decoration: underline wavy var(--text-error);
+  color: var(--text-error);
+}
+
+/* Pager */
+.sdb-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* List view */
+.sdb-list {
+  margin: 0;
+  padding-left: var(--size-4-5);
+}
+.sdb-list-item {
+  margin: var(--size-4-1) 0;
+}
+.sdb-list-sub {
+  margin-left: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* Cards view */
+.sdb-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--size-4-3);
+}
+.sdb-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3);
+  background: var(--background-primary-alt);
+}
+.sdb-card-title {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-card-field {
+  display: flex;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+.sdb-card-label {
+  color: var(--text-muted);
+  min-width: 5rem;
+}
+
+/* Template view: the rendered Markdown sits flush in the note. */
+.sdb-template > .markdown-rendered > :first-child {
+  margin-top: 0;
+}
+
+/* The sdb block */
+.sdb-block {
+  margin: var(--size-4-2) 0;
+}
+.sdb-error {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--text-error);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+.sdb-banner {
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--text-warning);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+}
+.sdb-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-switch {
+  padding: var(--size-4-1) var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.sdb-switch.is-active {
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
+}
+.sdb-note,
+.sdb-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-hint {
+  margin-bottom: var(--size-4-2);
+}
+
+/* Touch targets of at least 44px on mobile (DESIGN §12). */
+.is-mobile .sdb-switch,
+.is-mobile .sdb-pager button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Row form and other Simple DB modals */
+.sdb-form .sdb-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-3);
+}
+.sdb-form label.sdb-required::after {
+  content: ' *';
+  color: var(--text-error);
+}
+.sdb-field-error,
+.sdb-form-error,
+.sdb-cell-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+.sdb-field-note,
+.sdb-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-readonly {
+  color: var(--text-muted);
+}
+/* Text boxes, dates and dropdowns span the form. */
+.sdb-form .sdb-control {
+  width: 100%;
+}
+.sdb-form .sdb-input,
+.sdb-form .sdb-select {
+  width: 100%;
+}
+.sdb-link-list:not(:empty) {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  margin-top: var(--size-4-1);
+}
+.sdb-link-option {
+  padding: var(--size-4-1) var(--size-4-2);
+  cursor: pointer;
+}
+.sdb-link-option:hover {
+  background: var(--background-modifier-hover);
+}
+.sdb-chip-remove {
+  margin-left: var(--size-4-1);
+  padding: 0 var(--size-4-1);
+  background: transparent;
+  box-shadow: none;
+}
+.sdb-multi-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-right: var(--size-4-3);
+}
+.sdb-ref-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  margin-top: var(--size-4-1);
+}
+.sdb-ref-option {
+  padding: var(--size-4-1) var(--size-4-2);
+  cursor: pointer;
+}
+.sdb-ref-option:hover,
+.sdb-ref-option.is-selected {
+  background: var(--background-modifier-hover);
+}
+.sdb-ref-option.is-selected {
+  font-weight: var(--font-semibold);
+}
+.sdb-ref-new {
+  color: var(--text-accent);
+}
+.is-mobile .modal.sdb-modal {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+.is-mobile .sdb-ref-option,
+.is-mobile .sdb-form button {
+  min-height: 44px;
+}
+
+/* Editing in views */
+.sdb-editable {
+  cursor: text;
+}
+.sdb-editable:hover {
+  background: var(--background-modifier-hover);
+}
+.sdb-open-row {
+  cursor: pointer;
+  text-decoration: underline dotted var(--text-faint);
+}
+.sdb-row-menu {
+  width: 1%;
+  white-space: nowrap;
+}
+.sdb-row-menu button,
+.sdb-card-menu {
+  padding: 0 var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.is-mobile .sdb-row-menu button,
+.is-mobile .sdb-card-menu,
+.is-mobile .sdb-add,
+.is-mobile .sdb-edit {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Validate panel and the read-only banner's button */
+.sdb-problem {
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--text-faint);
+  margin-bottom: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+.sdb-problem-error {
+  border-left-color: var(--text-error);
+}
+.sdb-problem-warning {
+  border-left-color: var(--text-warning);
+}
+.sdb-banner .sdb-validate {
+  margin-left: var(--size-4-2);
+}
