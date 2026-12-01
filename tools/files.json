@@ -39,6 +39,7 @@
     "src/views/cards.js",
     "src/views/template-view.js",
     "src/ui/controls/basic.js",
+    "src/ui/controls/lists.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",

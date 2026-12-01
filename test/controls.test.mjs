@@ -50,3 +50,24 @@ test('autoindex is read-only', () => {
   assert.equal(textOf(find(el, '.sdb-readonly')), '6');
   assert.equal(c.getValue(), 6);
 });
+
+test('tags: add trimmed, match an option\'s case, ignore duplicates, remove', () => {
+  const { el, c } = ctl('books', 'genre', ['fantasy']);
+  const input = find(el, 'input.sdb-tag-input');
+  for (const typed of ['  Comedy ', 'fantasy', '', 'satire']) {
+    input.value = typed;
+    dispatch(input, 'keydown', { key: 'Enter' });
+  }
+  assert.deepEqual(plain(c.getValue()), ['fantasy', 'comedy', 'satire']);
+  click(findAll(el, 'button.sdb-chip-remove')[0]);
+  assert.deepEqual(plain(c.getValue()), ['comedy', 'satire']);
+});
+test('multichoice: ticked options in options order', () => {
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      m: { type: multichoice, options: [a, b, c] }\n    rows: []\n', 't', 't.yaml');
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, d.tables.get('t').fields[1], ['c'], { db: d, app: fakeApp({}).app, settings: {} });
+  const boxes = findAll(el, 'input');
+  boxes[0].checked = true;
+  dispatch(boxes[0], 'change');
+  assert.deepEqual(plain(c.getValue()), ['a', 'c']);
+});
