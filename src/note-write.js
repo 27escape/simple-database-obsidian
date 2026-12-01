@@ -16,6 +16,16 @@ function sdbSetBlockView(bodyLines, view) {
   return lines;
 }
 
+// The line edit is only kept when the new body reads as the same block with the new view: flow-style blocks,
+// folded values and quoted keys can't be edited line by line, so those switch for the session only.
+function sdbSameBlockButView(oldBody, newBody, view) {
+  const before = sdbParseBlock(oldBody);
+  const after = sdbParseBlock(newBody);
+  if (!before.ok || !after.ok || after.block.view !== view) return false;
+  const rest = (b) => JSON.stringify(Object.keys(b).filter((k) => k !== 'view').sort().map((k) => [k, b[k]]));
+  return rest(before.block) === rest(after.block);
+}
+
 /**
  * Write view: into the block between section.lineStart and section.lineEnd (its fences) of the note at sourcePath,
  * if those lines still hold source. Returns whether it wrote; never throws.
@@ -32,7 +42,9 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
       const crlf = body.length > 0 && body[0].endsWith('\r');
       const plainBody = body.map((l) => l.replace(/\r$/, ''));
       if (plainBody.join('\n') !== String(source).replace(/\r?\n$/, '')) return data;
-      const next = sdbSetBlockView(plainBody, view).map((l) => (crlf ? `${l}\r` : l));
+      const lines2 = sdbSetBlockView(plainBody, view);
+      if (!sdbSameBlockButView(plainBody.join('\n'), lines2.join('\n'), view)) return data;
+      const next = lines2.map((l) => (crlf ? `${l}\r` : l));
       wrote = true;
       return lines.slice(0, section.lineStart + 1).concat(next, lines.slice(section.lineEnd)).join('\n');
     });

@@ -36,3 +36,7 @@ test('errors', () => {
   assert.equal(err('x{{/if}}'), '{{/if}} has no {{#if}} before it');
   assert.equal(err('{{#each genre}}'), 'Unknown template tag {{#each genre}}');
 });
+
+test('a lone carriage return can\'t break a table row either', () => {
+  assert.equal(sdbEscapeMarkdown('cr\ronly\r\nand\nmore'), 'cr only and more');
+});

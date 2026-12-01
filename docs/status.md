@@ -37,6 +37,11 @@ it when something here changes.
     "Overwrite" calls `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
     `sdbSave` refuses only errors; checking each value before a save is the form's job.
   - Images show as their stored text until M8.
+  - Small M4 gaps found in review, not yet fixed: a bad saved view used through `layout:` can give an unclear
+    message; template notes are followed for edits but not renames or deletes, and `[[Note#Heading]]` isn't
+    stripped; a non-Markdown `template_file` is read as text; two quick view switches can leave the note and the
+    screen disagreeing; a ref whose display field is a date ignores the date format; leading spaces in the first
+    template value can make an indented code block; elements are made with the global `document` (popout windows).
   - For the M7 settings tab: check values, not just types (positive whole numbers; normalise the folder: trim,
     strip `./`, collapse `//`). When the folder changes, clear the registry cache and emit for the names that came
     or went. Blocks also need a re-render when `rowsPerPage`, `dateFormat` or `cardFallbackColumns` change.

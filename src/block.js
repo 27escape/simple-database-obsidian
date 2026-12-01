@@ -32,24 +32,37 @@ class SdbBlock extends MarkdownRenderChild {
     this.rerender();
   }
 
+  // A render still running when the block unloads must not fill it afterwards.
+  onunload() {
+    this.token++;
+    this.shown = null;
+  }
+
   rerender() {
     this.rendering = this.render();
     return this.rendering;
   }
 
-  // Builds into a fresh element and swaps it in, so an older render that finishes late never wins.
+  // Builds into a fresh element and swaps it in, so an older render that finishes late never wins. Each render has
+  // its own child component for what the Markdown renderer adds (embeds, other blocks), unloaded when replaced.
   async render() {
     const token = ++this.token;
     const out = document.createElement('div');
     out.addClass('sdb-block');
+    const comp = this.addChild(new Component());
     try {
-      await this.build(out);
+      await this.build(out, comp);
     } catch (e) {
       out.empty();
       const known = e instanceof SdbBlockError || e instanceof SdbTemplateError;
       out.createDiv({ cls: 'sdb-error', text: known ? e.message : `Simple DB couldn't show this block: ${e && e.message ? e.message : e}` });
     }
-    if (token !== this.token) return;
+    if (token !== this.token) {
+      this.removeChild(comp);
+      return;
+    }
+    if (this.shown) this.removeChild(this.shown);
+    this.shown = comp;
     const oldWrap = this.containerEl.querySelector('.sdb-table-wrap');
     const scroll = oldWrap ? oldWrap.scrollLeft : 0;
     this.containerEl.empty();
@@ -58,7 +71,7 @@ class SdbBlock extends MarkdownRenderChild {
     if (wrap) wrap.scrollLeft = scroll;
   }
 
-  async build(out) {
+  async build(out, comp) {
     const fail = (message) => {
       throw new SdbBlockError(message);
     };
@@ -84,6 +97,8 @@ class SdbBlock extends MarkdownRenderChild {
     const rs = run.result;
     const info = sdbColumnInfo(db, rs);
     const plugin = this.plugin.settings;
+    // A header sort on a column the query no longer gives (say, after a rename) is dropped, not an error.
+    if (this.state.sort && !rs.columns.some((c) => c.key === this.state.sort.key)) this.state.sort = undefined;
     const shaped = sdbShapeView(rs, info, settings, this.state, {
       rowsPerPage: plugin.rowsPerPage, cardFallbackColumns: plugin.cardFallbackColumns, isPhone: !!Platform.isPhone,
     });
@@ -101,7 +116,7 @@ class SdbBlock extends MarkdownRenderChild {
     };
     if (shaped.view === 'list') sdbRenderList(out, rs, info, shaped, env);
     else if (shaped.view === 'cards') sdbRenderCards(out, rs, info, shaped, env);
-    else if (shaped.view === 'template') await sdbRenderTemplateView(out, rs, info, shaped, env, texts, this);
+    else if (shaped.view === 'template') await sdbRenderTemplateView(out, rs, info, shaped, env, texts, comp);
     else sdbRenderTable(out, rs, info, shaped, env, (key) => this.sortBy(key));
   }
 

@@ -36,32 +36,62 @@ class Plugin {
   registerMarkdownCodeBlockProcessor(lang, fn) { (this.processors = this.processors || {})[lang] = fn; }
 }
 
-/** Obsidian's MarkdownRenderChild: load() runs onload; unload() runs onunload and every registered callback. */
-class MarkdownRenderChild {
-  constructor(containerEl) {
-    this.containerEl = containerEl;
-    this.cleanups = [];
+/**
+ * Obsidian's Component: load() runs onload, then loads its children; unload() unloads the children, runs onunload
+ * and every registered callback. addChild loads the child at once when the parent is loaded.
+ */
+class Component {
+  constructor() {
     this.loaded = false;
+    this.children = [];
+    this.cleanups = [];
   }
   load() {
+    if (this.loaded) return;
     this.loaded = true;
     if (this.onload) this.onload();
+    for (const c of this.children) c.load();
   }
   unload() {
     if (!this.loaded) return;
     this.loaded = false;
+    for (const c of this.children.splice(0)) c.unload();
     if (this.onunload) this.onunload();
     for (const fn of this.cleanups.splice(0)) fn();
+  }
+  addChild(c) {
+    this.children.push(c);
+    if (this.loaded) c.load();
+    return c;
+  }
+  removeChild(c) {
+    const i = this.children.indexOf(c);
+    if (i >= 0) this.children.splice(i, 1);
+    c.unload();
+    return c;
   }
   register(fn) { this.cleanups.push(fn); }
   registerEvent(ref) { this.cleanups.push(() => ref.off && ref.off()); }
 }
 
-/** Renders Markdown as one text node in div.markdown-rendered, so tests can read the Markdown produced. */
+class MarkdownRenderChild extends Component {
+  constructor(containerEl) {
+    super();
+    this.containerEl = containerEl;
+  }
+}
+
+/**
+ * Renders Markdown as one text node in div.markdown-rendered, so tests can read the Markdown produced. Like real
+ * Obsidian with an embed or another plugin's block in the Markdown, it adds a child to the component it is given;
+ * every such child is in renderedChildren, so tests can check none is left loaded.
+ */
+export const renderedChildren = [];
 const MarkdownRenderer = {
-  render(app, md, el) {
+  render(app, md, el, sourcePath, component) {
     const d = el.createDiv({ cls: 'markdown-rendered' });
     d.appendChild(fakeDocument.createTextNode(md));
+    if (component && component.addChild) renderedChildren.push(component.addChild(new Component()));
     return Promise.resolve();
   },
 };
@@ -72,7 +102,7 @@ const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon,
   }),
 };
 

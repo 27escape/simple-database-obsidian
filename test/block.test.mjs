@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, TFile } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, TFile, renderedChildren } from './load.mjs';
 
 const { SimpleDbPlugin, SdbBlock } = load(['SimpleDbPlugin', 'SdbBlock']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -75,4 +75,26 @@ test('an outside change to the database re-renders; unload stops listening', asy
 test('a template note is read and followed', async () => {
   const { el } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate_file: "[[Row]]"\n', { 'Templates/Row.md': '* {{title}}' });
   assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue, '* A Wizard of Earthsea\n');
+});
+
+// Final review fixes.
+test('each render\'s child components are unloaded when the next render replaces it, and on unload', async () => {
+  renderedChildren.length = 0;
+  const { block } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id\nview: template\ntemplate: "{{title}}"\n');
+  await block.rerender();
+  await block.rerender();
+  assert.equal(renderedChildren.length, 3);
+  assert.equal(renderedChildren.filter((c) => c.loaded).length, 1);
+  block.unload();
+  assert.equal(renderedChildren.filter((c) => c.loaded).length, 0);
+});
+test('a header sort on a column that goes away is dropped, not an error', async () => {
+  const { el, app, block } = await setup('db: library\nsql: SELECT * FROM books\n');
+  click(findAll(el, 'th')[7]); // rating
+  await block.rendering;
+  app.vault.set('Databases/library.yaml', lib.replace(/rating/g, 'score'));
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  await block.rendering;
+  assert.equal(findAll(el, '.sdb-error').length, 0);
+  assert.equal(findAll(el, 'table.sdb-table').length, 1);
 });

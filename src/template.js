@@ -7,7 +7,7 @@ class SdbTemplateError extends Error {}
 
 /** A value as safe Markdown: line breaks become spaces and every ASCII punctuation character is backslash-escaped. */
 function sdbEscapeMarkdown(s) {
-  return String(s).replace(/\r?\n/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  return String(s).replace(/\r\n|\r|\n/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
 }
 
 /**

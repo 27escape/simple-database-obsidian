@@ -32,3 +32,14 @@ test('a missing note is no write, not an error', async () => {
   const { app } = fakeApp({});
   assert.equal(await sdbWriteBlockView(app, 'Notes/gone.md', section, 'x', 'list'), false);
 });
+
+// Final review fix: never write a block that no longer reads the same.
+test('a block the line edit would break is left alone', async () => {
+  for (const body of ['{db: library, query: unread_books}', 'db: >\n  library\nquery: unread_books', '"db": library\nquery: unread_books\n"view": cards']) {
+    const text = `\`\`\`sdb\n${body}\n\`\`\`\n`;
+    const { app } = fakeApp({ 'Notes/n.md': text });
+    const sec = { lineStart: 0, lineEnd: body.split('\n').length + 1 };
+    assert.equal(await sdbWriteBlockView(app, 'Notes/n.md', sec, body, 'list'), false, body);
+    assert.equal(app.vault.text('Notes/n.md'), text, body);
+  }
+});
