@@ -8,9 +8,11 @@
     "src/core/model.js",
     "src/core/problems.js",
     "src/core/patterns.js",
+    "src/core/dates.js",
     "src/core/field-types/text.js",
     "src/core/field-types/numbers.js",
     "src/core/field-types/lists.js",
+    "src/core/field-types/dates.js",
     "src/plugin.js"
   ],
   "css": [
