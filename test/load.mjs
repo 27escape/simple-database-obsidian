@@ -2,9 +2,9 @@
 // and return the named top-level values.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { fakeDocument } from './dom.mjs';
+import { fakeDocument, FakeElement } from './dom.mjs';
 
-export { fakeDocument, FakeElement, find, findAll, textOf, click } from './dom.mjs';
+export { fakeDocument, FakeElement, find, findAll, textOf, click, dispatch } from './dom.mjs';
 
 const o = JSON.parse(fs.readFileSync(new URL('../tools/files.json', import.meta.url), 'utf8'));
 class Stub {}
@@ -96,13 +96,61 @@ const MarkdownRenderer = {
   },
 };
 
+/** Obsidian's Modal: open() puts it on app.modals and runs onOpen; close() takes it off and runs onClose. */
+class Modal {
+  constructor(app) {
+    this.app = app;
+    this.modalEl = new FakeElement('div');
+    this.modalEl.addClass('modal');
+    this.titleEl = this.modalEl.createDiv({ cls: 'modal-title' });
+    this.contentEl = this.modalEl.createDiv({ cls: 'modal-content' });
+  }
+  open() {
+    (this.app.modals = this.app.modals || []).push(this);
+    if (this.onOpen) this.onOpen();
+  }
+  close() {
+    const list = this.app.modals || [];
+    const i = list.indexOf(this);
+    if (i >= 0) list.splice(i, 1);
+    if (this.onClose) this.onClose();
+  }
+}
+
+/** Obsidian's Menu: shown menus are pushed to `menus`, with their items (title, icon, warning, click). */
+export const menus = [];
+class Menu {
+  constructor() { this.items = []; }
+  addItem(cb) {
+    const item = {
+      title: null, icon: null, warning: false, click: null,
+      setTitle(t) { this.title = t; return this; },
+      setIcon(i) { this.icon = i; return this; },
+      setWarning(w) { this.warning = w; return this; },
+      onClick(fn) { this.click = fn; return this; },
+    };
+    cb(item);
+    this.items.push(item);
+    return this;
+  }
+  addSeparator() { return this; }
+  showAtMouseEvent() { menus.push(this); }
+  showAtPosition() { menus.push(this); }
+}
+
+/** Obsidian's Notice: every message is pushed to `notices`. */
+export const notices = [];
+class Notice {
+  constructor(message) { notices.push(message); }
+}
+
 /** Tests may change these. */
 export const Platform = { isPhone: false, isMobile: false };
 const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice,
   }),
 };
 

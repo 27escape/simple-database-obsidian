@@ -43,6 +43,17 @@ export class FakeElement extends FakeNode {
     this.disabled = false;
     this.scrollLeft = 0;
     this.style = {};
+    this.value = '';
+    this.placeholder = '';
+  }
+
+  focus() {
+    fakeDocument.activeElement = this;
+  }
+
+  blur() {
+    if (fakeDocument.activeElement === this) fakeDocument.activeElement = null;
+    for (const fn of this.listeners.blur || []) fn({ preventDefault() {}, target: this });
   }
 
   get children() {
@@ -169,6 +180,7 @@ export class FakeElement extends FakeNode {
 }
 
 export const fakeDocument = {
+  activeElement: null,
   createElement: (tag) => new FakeElement(tag),
   createTextNode: (t) => new FakeText(t),
 };
@@ -178,4 +190,11 @@ export const find = (el, sel) => el.querySelector(sel);
 export const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 export function click(el) {
   for (const fn of el.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {}, target: el });
+}
+
+/** Run el's `type` listeners with an event made of props (such as { key: 'Enter' }). */
+export function dispatch(el, type, props = {}) {
+  const e = { preventDefault() {}, stopPropagation() {}, target: el, ...props };
+  for (const fn of el.listeners[type] || []) fn(e);
+  return e;
 }

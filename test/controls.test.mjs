@@ -1,0 +1,52 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch } from './load.mjs';
+
+const { sdbCreateControl, sdbLoadDatabase } = load(['sdbCreateControl', 'sdbLoadDatabase']);
+const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const field = (t, f) => db.tables.get(t).fields.find((x) => x.name === f);
+const ctl = (t, f, v) => { const el = fakeDocument.createElement('div'); return { el, c: sdbCreateControl(el, field(t, f), v, { db, app: fakeApp({}).app, settings: { dateFormat: 'YYYY-MM-DD' } }) }; };
+test('text and number read what is typed', () => {
+  const { el, c } = ctl('books', 'year', 1968);
+  const input = find(el, 'input');
+  assert.equal(input.value, '1968');
+  for (const [typed, want] of [['1 974', 1974], ['', ''], ['soon', 'soon'], ['1974', 1974]]) {
+    input.value = typed;
+    dispatch(input, 'input');
+    assert.equal(c.getValue(), want, typed);
+  }
+  const r = ctl('books', 'rating', null);
+  find(r.el, 'input').value = '4,5';
+  assert.equal(r.c.getValue(), 4.5);
+});
+test('choice, boolean and date', () => {
+  const s = ctl('books', 'status', 'read');
+  assert.deepEqual(findAll(s.el, 'option').map((o) => o.getAttr('value')), ['', 'unread', 'reading', 'read']);
+  assert.equal(s.c.getValue(), 'read');
+  const b = ctl('books', 'owned', true);
+  assert.equal(b.c.getValue(), true);
+  const d = ctl('authors', 'born', '1929-10-21');
+  const typed = find(d.el, 'input.sdb-typed');
+  typed.value = '1930-01-02';
+  dispatch(typed, 'input');
+  assert.equal(d.c.getValue(), '1930-01-02');
+});
+test('change, submit and cancel callbacks', () => {
+  const { el, c } = ctl('books', 'title', 'x');
+  const seen = [];
+  c.onChange(() => seen.push('change'));
+  c.onSubmit(() => seen.push('submit'));
+  c.onCancel(() => seen.push('cancel'));
+  const input = find(el, 'input');
+  dispatch(input, 'input');
+  dispatch(input, 'keydown', { key: 'Enter' });
+  dispatch(input, 'keydown', { key: 'Escape' });
+  assert.deepEqual(seen, ['change', 'submit', 'cancel']);
+});
+test('autoindex is read-only', () => {
+  const { el, c } = ctl('books', 'id', 6);
+  assert.equal(findAll(el, 'input').length, 0);
+  assert.equal(textOf(find(el, '.sdb-readonly')), '6');
+  assert.equal(c.getValue(), 6);
+});
