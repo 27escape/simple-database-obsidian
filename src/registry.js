@@ -1,6 +1,6 @@
 // The database registry (DESIGN §3, §6.4): the only thing that reads database files. It indexes database names to
-// paths, refuses duplicate names (SPEC §3), loads each file on first use and caches it by path. Writing is the save
-// pipeline's job.
+// paths, refuses duplicate names (SPEC §3), loads each file on first use, caches it by path, and follows vault
+// changes. Writing is the save pipeline's job.
 
 class SdbRegistry {
   /** getSettings() returns the current settings, so a changed folder is used at the next index(). */
@@ -9,6 +9,56 @@ class SdbRegistry {
     this.getSettings = getSettings;
     this.names = new Map(); // name -> sorted paths
     this.cache = new Map(); // path -> { text, db }
+    this.listeners = new Set();
+  }
+
+  /** Call cb(name) on every change to a database. Returns a function that stops it. */
+  onChange(cb) {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  emit(name) {
+    for (const cb of [...this.listeners]) cb(name);
+  }
+
+  /** Follow vault changes to database files. plugin.registerEvent removes the handlers on unload. */
+  listen(plugin) {
+    const vault = this.app.vault;
+    plugin.registerEvent(vault.on('create', (f) => this.onCreateOrDelete(f)));
+    plugin.registerEvent(vault.on('delete', (f) => this.onCreateOrDelete(f)));
+    plugin.registerEvent(vault.on('rename', (f, oldPath) => this.onRename(f, oldPath)));
+    plugin.registerEvent(vault.on('modify', (f) => this.onModify(f)));
+  }
+
+  onCreateOrDelete(file) {
+    if (!file || !this.isDatabasePath(file.path)) return;
+    this.forget(file.path);
+    this.index();
+    this.emit(sdbDatabaseName(file.path));
+  }
+
+  // A rename counts when either path is a database path, so moving a file into or out of the folder is noticed.
+  onRename(file, oldPath) {
+    const paths = [oldPath, file && file.path].filter((p) => this.isDatabasePath(p));
+    if (paths.length === 0) return;
+    this.forget(oldPath);
+    this.forget(file.path);
+    this.index();
+    for (const name of new Set(paths.map(sdbDatabaseName))) this.emit(name);
+  }
+
+  // The plugin's own write leaves the file matching the cached entry's hash: that is not a change.
+  async onModify(file) {
+    if (!file || !this.isDatabasePath(file.path)) return;
+    if (this.cache.has(file.path)) {
+      const text = await this.app.vault.read(file);
+      // Compared with what is cached once the read is done, since a save may have stored a newer entry meanwhile.
+      const now = this.cache.get(file.path);
+      if (now && sdbHash(text) === now.db.sourceHash) return;
+      this.forget(file.path);
+    }
+    this.emit(sdbDatabaseName(file.path));
   }
 
   /** True for a .yaml or .yml file in the database folder or below it. */
@@ -68,4 +118,9 @@ class SdbRegistry {
   forget(path) {
     this.cache.delete(path);
   }
+}
+
+/** The database name of a path: the file name without its .yaml or .yml extension. */
+function sdbDatabaseName(path) {
+  return String(path).split('/').pop().replace(/\.ya?ml$/, '');
 }

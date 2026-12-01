@@ -46,3 +46,52 @@ test('a broken file still loads, read-only', async () => {
   assert.equal(r.ok, true);
   assert.equal(r.db.status, 'readonly');
 });
+
+const watch = (files) => {
+  const r = R(files);
+  const events = [];
+  r.reg.onChange((n) => events.push(n));
+  r.reg.listen({ registerEvent() {} });
+  return { ...r, events };
+};
+test('create, delete and rename re-index and notify', async () => {
+  const { reg, app, events } = watch({ 'Databases/library.yaml': lib });
+  app.vault.set('Databases/music.yaml', lib);
+  await app.vault.trigger('create', new TFile('Databases/music.yaml'));
+  await app.vault.trigger('create', new TFile('Other/x.yaml'));
+  assert.deepEqual(plain(reg.list().map((d) => d.name)), ['library', 'music']);
+  await app.vault.rename('Databases/music.yaml', 'Databases/songs.yaml');
+  await app.vault.remove('Databases/library.yaml');
+  assert.deepEqual(plain(events), ['music', 'music', 'songs', 'library']);
+  assert.deepEqual(plain(reg.list().map((d) => d.name)), ['songs']);
+});
+test('moving a file out of the folder is noticed', async () => {
+  const { reg, app, events } = watch({ 'Databases/library.yaml': lib });
+  await app.vault.rename('Databases/library.yaml', 'Archive/library.yaml');
+  assert.deepEqual(plain(events), ['library']);
+  assert.deepEqual(plain(reg.list()), []);
+});
+test('an outside edit drops the cache and notifies', async () => {
+  const { reg, app, events } = watch({ 'Databases/library.yaml': lib });
+  const first = (await reg.get('library')).db;
+  app.vault.set('Databases/library.yaml', lib.replace('Guards! Guards!', 'Mort'));
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  assert.deepEqual(plain(events), ['library']);
+  assert.notEqual((await reg.get('library')).db, first);
+});
+test('a modify whose text matches the cache is ignored', async () => {
+  const { reg, app, events } = watch({ 'Databases/library.yaml': lib });
+  const first = (await reg.get('library')).db;
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  assert.deepEqual(plain(events), []);
+  assert.equal((await reg.get('library')).db, first);
+});
+test('onChange returns an unsubscribe function', () => {
+  const { reg } = R({});
+  const seen = [];
+  const off = reg.onChange((n) => seen.push(n));
+  reg.emit('a');
+  off();
+  reg.emit('b');
+  assert.deepEqual(plain(seen), ['a']);
+});

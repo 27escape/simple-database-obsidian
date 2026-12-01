@@ -38,7 +38,8 @@ const modules = {
 
 /**
  * A fake app with an in-memory vault of { path: text }. log records writes ('write:<path>', 'modify:<path>').
- * vault.fail = 'modify' or 'write' makes that call throw. Test helpers: set (no event), text, trigger.
+ * vault.fail = 'modify' or 'write' makes that call throw. Test helpers: set (no event), text, trigger, and rename and
+ * remove, which change the files and then trigger the event as Obsidian does.
  */
 export function fakeApp(files = {}) {
   const store = new Map(Object.entries(files));
@@ -74,6 +75,16 @@ export function fakeApp(files = {}) {
     },
     offref(ref) {
       handlers[ref.name] = (handlers[ref.name] || []).filter((cb) => cb !== ref.cb);
+    },
+    rename(from, to) {
+      store.set(to, need(from));
+      store.delete(from);
+      return vault.trigger('rename', new TFile(to), from);
+    },
+    remove(p) {
+      need(p);
+      store.delete(p);
+      return vault.trigger('delete', new TFile(p));
     },
     set: (p, text) => store.set(p, text),
     text: (p) => store.get(p),
