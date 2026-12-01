@@ -66,11 +66,11 @@ test('an outside change to the database re-renders; unload stops listening', asy
   app.vault.set('Databases/library.yaml', lib.replace('Guards! Guards!', 'Mort'));
   await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
   await block.rendering;
-  assert.equal(textOf(findAll(el, 'td')[2]), 'Mort');
+  assert.equal(textOf(findAll(findAll(el, 'tr')[3], 'td')[0]), 'Mort');
   block.unload();
   app.vault.set('Databases/library.yaml', lib);
   await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
-  assert.equal(textOf(findAll(el, 'td')[2]), 'Mort');
+  assert.equal(textOf(findAll(findAll(el, 'tr')[3], 'td')[0]), 'Mort');
 });
 test('a template note is read and followed', async () => {
   const { el } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate_file: "[[Row]]"\n', { 'Templates/Row.md': '* {{title}}' });

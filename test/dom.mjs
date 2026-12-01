@@ -159,9 +159,19 @@ export class FakeElement extends FakeNode {
     return n;
   }
 
-  // '.cls', 'tag', 'tag.cls' or 'tag.cls.cls'.
+  // '.cls', 'tag', 'tag.cls' or 'tag.cls.cls', and descendants of those separated by spaces ('td.x button').
   querySelectorAll(sel) {
-    const [tag, ...cls] = String(sel).split('.');
+    const parts = String(sel).trim().split(/\s+/);
+    if (parts.length > 1) {
+      let found = [this];
+      for (const part of parts) {
+        const next = [];
+        for (const el of found) for (const hit of el.querySelectorAll(part)) if (!next.includes(hit)) next.push(hit);
+        found = next;
+      }
+      return found;
+    }
+    const [tag, ...cls] = parts[0].split('.');
     const match = (el) => (!tag || el.localName === tag.toLowerCase()) && cls.every((c) => el.classes.has(c));
     const out = [];
     const walk = (el) => {

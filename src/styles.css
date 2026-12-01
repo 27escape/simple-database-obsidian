@@ -213,3 +213,33 @@
 .is-mobile .sdb-form button {
   min-height: 44px;
 }
+
+/* Editing in views */
+.sdb-editable {
+  cursor: text;
+}
+.sdb-editable:hover {
+  background: var(--background-modifier-hover);
+}
+.sdb-open-row {
+  cursor: pointer;
+  text-decoration: underline dotted var(--text-faint);
+}
+.sdb-row-menu {
+  width: 1%;
+  white-space: nowrap;
+}
+.sdb-row-menu button,
+.sdb-card-menu {
+  padding: 0 var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.is-mobile .sdb-row-menu button,
+.is-mobile .sdb-card-menu,
+.is-mobile .sdb-add,
+.is-mobile .sdb-edit {
+  min-width: 44px;
+  min-height: 44px;
+}

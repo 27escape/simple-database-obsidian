@@ -109,6 +109,7 @@ class SdbBlock extends MarkdownRenderChild {
     this.renderBar(out, shaped);
     const env = {
       app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin,
+      edit: sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings),
       onPage: (p) => {
         this.state.page = p;
         this.rerender();
