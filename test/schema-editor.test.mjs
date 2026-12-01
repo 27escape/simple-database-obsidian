@@ -136,3 +136,24 @@ test('renaming a table lists notes whose blocks will break', async () => {
   assert.ok(texts.includes("Notes/a.md has an sdb block that uses authors, which won't work after this change"));
   assert.equal(texts.some((t) => t.startsWith('Notes/b.md')), false);
 });
+
+test('Edit schema from a block', async () => {
+  const { app, p } = await start();
+  const el = fakeDocument.createElement('div');
+  let block;
+  p.processors.sdb('db: library\nsql: SELECT title FROM books\n', el, { sourcePath: 'n.md', getSectionInfo: () => null, addChild: (c) => { block = c; c.load(); } });
+  await block.rendering;
+  click(find(el, 'button.sdb-edit-schema'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Schema of library.yaml');
+});
+test('New database creates the file and refuses a taken or bad name', async () => {
+  const { app, p } = await start();
+  const C = load(['sdbCreateDatabase']).sdbCreateDatabase;
+  assert.deepEqual(plain(await C(p, 'recipes')), { ok: true, path: 'Databases/recipes.yaml' });
+  assert.equal(app.vault.text('Databases/recipes.yaml'), 'version: 1\n\ntables: {}\n');
+  assert.deepEqual(plain(p.registry.list().map((d) => d.name)), ['library', 'recipes']);
+  assert.equal((await C(p, 'library')).message, 'There is already a database called library');
+  assert.equal((await C(p, 'my db')).message, "'my db' isn't a valid name: use letters, digits and _, starting with a letter");
+  assert.ok(p.commands.some((c) => c.id === 'new-database' && c.name === 'New database'));
+});

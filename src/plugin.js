@@ -17,6 +17,7 @@ class SimpleDbPlugin extends Plugin {
       ready();
     });
     this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
+    sdbRegisterCommands(this);
   }
 
   async saveSettings() {

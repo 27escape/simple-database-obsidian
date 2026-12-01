@@ -190,6 +190,14 @@ export function fakeApp(files = {}, options = {}) {
       if (options.late) setTimeout(() => vault.trigger('modify', new TFile(f.path)), 0);
       else await vault.trigger('modify', new TFile(f.path));
     },
+    async create(p, text) {
+      if (store.has(p)) throw new Error('File already exists.');
+      store.set(p, text);
+      log.push(`create:${p}`);
+      await vault.trigger('create', new TFile(p));
+      return new TFile(p);
+    },
+    async createFolder() {},
     async process(f, fn) {
       const old = need(f.path);
       const text = fn(old);

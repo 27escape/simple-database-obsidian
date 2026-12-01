@@ -163,6 +163,12 @@ class SdbBlock extends MarkdownRenderChild {
       if (view === shaped.view) b.addClass('is-active');
       b.addEventListener('click', () => this.switchTo(view));
     }
+    // Edit schema: for a database that isn't read-only (its problems are fixed in the file).
+    if (db.status === 'ok') {
+      const schema = bar.createEl('button', { cls: 'sdb-edit-schema', attr: { 'aria-label': 'Edit schema', title: 'Edit schema' } });
+      setIcon(schema, 'table-properties');
+      schema.addEventListener('click', () => this.plugin.openSchema(edit.dbName, rs.mainTable));
+    }
     if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
   }
