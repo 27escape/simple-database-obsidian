@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus } from './load.mjs';
+
+const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
+const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
+const P = 'Databases/library.yaml';
+const start = async (files = {}) => {
+  const { app } = fakeApp({ [P]: lib, ...files });
+  app.modals = [];
+  const p = new SimpleDbPlugin(app, { id: 'simple-db' });
+  await p.onload();
+  return { app, p };
+};
+const openForm = async (p, table, pk, options = {}) => { const m = p.openRowForm('library', table, pk, options); await m.ready; return m; };
+const fieldEl = (m, name) => findAll(m.contentEl, '.sdb-field').find((f) => f.getAttr('data-field') === name);
+const setText = (m, name, v) => { const i = find(fieldEl(m, name), 'input'); i.value = v; dispatch(i, 'input'); };
+const button = (m, text) => findAll(m.contentEl, 'button').find((b) => textOf(b) === text);
+test('a new row: defaults, live checks, Save disabled until valid, then saved', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', null);
+  assert.equal(textOf(m.titleEl), 'New row in books');
+  assert.equal(textOf(find(fieldEl(m, 'id'), '.sdb-readonly')), '6');
+  assert.equal(find(fieldEl(m, 'status'), 'select').value, 'unread');
+  assert.equal(button(m, 'Save').disabled, true);
+  setText(m, 'title', 'Mort');
+  assert.equal(textOf(find(fieldEl(m, 'author_id'), '.sdb-field-error')), 'is required');
+  click(findAll(fieldEl(m, 'author_id'), '.sdb-ref-option').find((o) => textOf(o) === 'Terry Pratchett'));
+  setText(m, 'year', '99');
+  assert.equal(textOf(find(fieldEl(m, 'year'), '.sdb-field-error')), 'must be at least 1000');
+  setText(m, 'year', '1987');
+  assert.equal(button(m, 'Save').disabled, false);
+  click(button(m, 'Save'));
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /- \{ id: 6, title: Mort, author_id: 2, year: 1987, status: unread, owned: true \}/);
+  assert.doesNotMatch(app.vault.text(P), /- \{ id: 7/);
+  assert.equal(app.modals.includes(m), false);
+});
+test('editing a row; a referenced text key is read-only', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 3);
+  assert.equal(textOf(m.titleEl), 'Edit row 3 in books');
+  setText(m, 'title', 'Guards! Guards! (2)');
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /title: "?Guards! Guards! \(2\)"?/);
+});
+test('a change on disk meanwhile asks; Reload keeps the form open and says so', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 1);
+  app.vault.set(P, lib.replace('Guards! Guards!', 'Mort'));
+  setText(m, 'title', 'Earthsea');
+  click(button(m, 'Save'));
+  await new Promise((r) => setTimeout(r, 10));
+  const ask = app.modals[app.modals.length - 1];
+  assert.equal(textOf(find(ask.contentEl, 'p')), 'library.yaml changed on disk since it was loaded');
+  click(findAll(ask.contentEl, 'button').find((b) => textOf(b) === 'Reload'));
+  await m.saving;
+  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), "Reloaded from the file; your change wasn't saved");
+  assert.match(app.vault.text(P), /Mort/);
+  assert.doesNotMatch(app.vault.text(P), /title: Earthsea/);
+});
+test('Overwrite saves anyway', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 1);
+  app.vault.set(P, lib.replace('Guards! Guards!', 'Mort'));
+  setText(m, 'title', 'Earthsea');
+  click(button(m, 'Save'));
+  await new Promise((r) => setTimeout(r, 10));
+  click(findAll(app.modals[app.modals.length - 1].contentEl, 'button').find((b) => textOf(b) === 'Overwrite'));
+  await m.saving;
+  assert.match(app.vault.text(P), /title: Earthsea/);
+});
+test('a row deleted meanwhile says so', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 5);
+  await p.save('library', (d) => { d.tables.get('books').rows = d.tables.get('books').rows.filter((r) => r.values.id !== 5); });
+  setText(m, 'title', 'X');
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), "The change wasn't saved: That row no longer exists");
+});
+test('ref picker: duplicate display text gets the key', async () => {
+  const { p } = await start({ [P]: lib.replace('name: Sally Rooney', 'name: Terry Pratchett') });
+  const m = await openForm(p, 'books', null);
+  assert.deepEqual(findAll(fieldEl(m, 'author_id'), '.sdb-ref-option').map(textOf), ['Ursula K. Le Guin', 'Terry Pratchett (#2)', 'Terry Pratchett (#3)', 'New authors…']);
+});

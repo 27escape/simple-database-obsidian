@@ -140,3 +140,76 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Row form and other Simple DB modals */
+.sdb-form .sdb-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-3);
+}
+.sdb-form label.sdb-required::after {
+  content: ' *';
+  color: var(--text-error);
+}
+.sdb-field-error,
+.sdb-form-error,
+.sdb-cell-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+.sdb-field-note,
+.sdb-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-readonly {
+  color: var(--text-muted);
+}
+.sdb-control .sdb-picker {
+  margin-right: var(--size-4-2);
+}
+.sdb-chip-remove {
+  margin-left: var(--size-4-1);
+  padding: 0 var(--size-4-1);
+  background: transparent;
+  box-shadow: none;
+}
+.sdb-multi-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-right: var(--size-4-3);
+}
+.sdb-ref-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  margin-top: var(--size-4-1);
+}
+.sdb-ref-option {
+  padding: var(--size-4-1) var(--size-4-2);
+  cursor: pointer;
+}
+.sdb-ref-option:hover,
+.sdb-ref-option.is-selected {
+  background: var(--background-modifier-hover);
+}
+.sdb-ref-option.is-selected {
+  font-weight: var(--font-semibold);
+}
+.sdb-ref-new {
+  color: var(--text-accent);
+}
+.is-mobile .modal.sdb-modal {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+.is-mobile .sdb-ref-option,
+.is-mobile .sdb-form button {
+  min-height: 44px;
+}

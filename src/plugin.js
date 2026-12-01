@@ -24,6 +24,13 @@ class SimpleDbPlugin extends Plugin {
     this.registry.index(); // the folder may have changed
   }
 
+  /** Open the row form: pk null for a new row. Returns the modal. */
+  openRowForm(dbName, tableName, pk, options = {}) {
+    const m = new SdbRowFormModal(this, dbName, tableName, pk, options);
+    m.open();
+    return m;
+  }
+
   /** The one entry point for changing a database: see sdbSave. */
   save(name, mutate, options) {
     return sdbSave(this.registry, this.settings, name, mutate, options);
