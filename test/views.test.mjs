@@ -71,3 +71,38 @@ test('cards: title, then label and value pairs, empty values left out', () => {
   assert.deepEqual(findAll(cards[1], '.sdb-card-label').map(textOf), ['year']); // The Dispossessed has no rating
   assert.equal(textOf(find(cards[0], '.sdb-card-title')), 'A Wizard of Earthsea');
 });
+
+const T = load(['sdbRenderTemplateView']);
+const tview = async (sql, texts, rowsPerPage = 50) => {
+  const { rs, info } = run(sql);
+  const shaped = V.sdbShapeView(rs, info, { view: 'template', mobile_fallback: true }, { page: 1 }, { rowsPerPage, cardFallbackColumns: 5, isPhone: false });
+  const el = fakeDocument.createElement('div');
+  await T.sdbRenderTemplateView(el, rs, info, shaped, env, texts, null);
+  return el;
+};
+test('template view: before, rows joined by newlines, after with count', async () => {
+  const el = await tview('SELECT b.title, a.name AS author FROM books AS b JOIN authors AS a ON b.author_id = a.id ORDER BY b.id',
+    { template_before: '| Title | Author |\n| --- | --- |\n', template: '| {{title}} | {{author}} |', template_after: '\n*{{count}} books*\n' });
+  assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue,
+    '| Title | Author |\n| --- | --- |\n| A Wizard of Earthsea | Ursula K\\. Le Guin |\n| The Dispossessed | Ursula K\\. Le Guin |\n| Guards\\! Guards\\! | Terry Pratchett |\n| Normal People | Sally Rooney |\n\n*4 books*\n');
+});
+test('template view: empty result uses template_empty, else "No rows"', async () => {
+  assert.equal(textOf(await tview("SELECT title FROM books WHERE title = 'none'", { template: '{{title}}', template_before: 'B' })), 'No rows');
+  assert.equal(textOf(await tview("SELECT title FROM books WHERE title = 'none'", { template: '{{title}}', template_empty: 'Nothing yet' })), 'Nothing yet');
+});
+test('template view: link values become real links after rendering', async () => {
+  const el = await tview('SELECT name, note FROM authors WHERE id = 1', { template: '{{name}}: {{note}} ({{note.text}})' });
+  const a = find(el, 'a.internal-link');
+  assert.equal(a.getAttr('data-href'), 'Le Guin');
+  assert.equal(textOf(el).includes('\\[\\[Le Guin\\]\\]'), true);
+  assert.equal(/sdbm[a-z]+n\d+z/.test(textOf(el)), false);
+});
+test('template view pages: the pager sits outside the rendered Markdown', async () => {
+  const el = await tview('SELECT title FROM books', { template: '{{title}}', template_after: '{{page_count}} of {{count}}' }, 3);
+  assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue.endsWith('3 of 4'), true);
+  assert.equal(findAll(find(el, '.sdb-template'), '.sdb-pager').length, 0);
+  assert.equal(findAll(el, '.sdb-pager').length, 1);
+});
+test('template errors propagate', async () => {
+  await assert.rejects(tview('SELECT title FROM books', { template: '{{titel}}' }), { message: "Unknown field 'titel' in template; the query gives title" });
+});
