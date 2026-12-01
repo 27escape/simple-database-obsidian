@@ -23,6 +23,7 @@
     "src/core/row-check.js",
     "src/core/convert.js",
     "src/core/schema-ops.js",
+    "src/core/schema-impact.js",
     "src/query/lexer.js",
     "src/query/parser.js",
     "src/query/values.js",
