@@ -243,3 +243,20 @@
   min-width: 44px;
   min-height: 44px;
 }
+
+/* Validate panel and the read-only banner's button */
+.sdb-problem {
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--text-faint);
+  margin-bottom: var(--size-4-1);
+  font-size: var(--font-ui-small);
+}
+.sdb-problem-error {
+  border-left-color: var(--text-error);
+}
+.sdb-problem-warning {
+  border-left-color: var(--text-warning);
+}
+.sdb-banner .sdb-validate {
+  margin-left: var(--size-4-2);
+}

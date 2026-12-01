@@ -45,6 +45,7 @@
     "src/ui/row-form.js",
     "src/ui/delete-modal.js",
     "src/views/edit.js",
+    "src/ui/validate-panel.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",

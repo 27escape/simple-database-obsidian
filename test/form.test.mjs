@@ -125,3 +125,21 @@ test('deleting a free row asks, then deletes in one save', async () => {
   await m.saving;
   assert.doesNotMatch(app.vault.text(P), /Normal People/);
 });
+
+test('validate lists errors then warnings, with lines', async () => {
+  const { p } = await start({ [P]: lib.replace('on_delete: restrict', 'on_delete: cascade').replace('author_id: 3, year: 2018', 'author_id: 3, year: 99') });
+  const m = p.openValidate('library');
+  await m.ready;
+  assert.equal(textOf(m.titleEl), 'Problems in library.yaml');
+  const items = findAll(m.contentEl, '.sdb-problem');
+  assert.equal(items[0].hasClass('sdb-problem-error'), true);
+  assert.match(textOf(items[0]), /^line \d+, column \d+: books\.author_id: on_delete: cascade isn't supported yet; only restrict is$/);
+  assert.equal(items[1].hasClass('sdb-problem-warning'), true);
+  assert.match(textOf(items[1]), /books row 5, year: must be at least 1000/);
+});
+test('no problems', async () => {
+  const { p } = await start();
+  const m = p.openValidate('library');
+  await m.ready;
+  assert.equal(textOf(find(m.contentEl, '.sdb-no-problems')), 'No problems found');
+});

@@ -38,6 +38,13 @@ class SimpleDbPlugin extends Plugin {
     return m;
   }
 
+  /** Open the Validate panel for a database. Returns the modal. */
+  openValidate(dbName) {
+    const m = new SdbValidateModal(this, dbName);
+    m.open();
+    return m;
+  }
+
   /** The one entry point for changing a database: see sdbSave. */
   save(name, mutate, options) {
     return sdbSave(this.registry, this.settings, name, mutate, options);

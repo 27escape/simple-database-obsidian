@@ -104,7 +104,9 @@ class SdbBlock extends MarkdownRenderChild {
     });
     if (db.status === 'readonly') {
       const first = db.problems.find((p) => p.severity === 'error');
-      out.createDiv({ cls: 'sdb-banner', text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
+      const banner = out.createDiv({ cls: 'sdb-banner' });
+      banner.createSpan({ text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
+      banner.createEl('button', { cls: 'sdb-validate', text: 'Validate database' }).addEventListener('click', () => this.plugin.openValidate(block.db));
     }
     const edit = sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings);
     this.renderBar(out, shaped, edit, settings, db, rs);
