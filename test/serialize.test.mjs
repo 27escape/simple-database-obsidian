@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { load, plain } from './load.mjs';
+
+const { sdbLoadDatabase, sdbSerialize } = load(['sdbLoadDatabase', 'sdbSerialize']);
+const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.yaml');
+const golden = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
+const spec = fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8');
+const mini = (title) => `version: 1\ntables:\n  t:\n    next_id: 2\n    fields:\n      id:\n        type: autoindex\n      title:\n        type: text\n    rows:\n      - { id: 1, title: ${JSON.stringify(title)} }\n`;
+
+test('the spec example writes the golden file', () => assert.equal(sdbSerialize(L(spec)), golden));
+test('writing is idempotent', () => assert.equal(sdbSerialize(L(golden)), golden));
+test('tricky strings survive a round trip unchanged', () => {
+  for (const s of ['007', 'yes', 'No', 'null', '~', '1e3', '-1', '.5', '2026-01-01', '# x', 'a # b', 'a, b', 'key: v', '{x}', '[x]', '- dash',
+    ' lead', 'trail ', 'it\'s', 'say "hi"', 'back\\slash', 'two\nlines', 'tab\there', '😀 émoji', '!tag', '&anchor', '*alias', '@at', '`tick', '%pc', '|pipe', '>gt'])
+    assert.equal(L(sdbSerialize(L(mini(s)))).tables.get('t').rows[0].values.title, s, JSON.stringify(s));
+});
+test('hand-typed block rows are normalised, extra keys kept last', () => {
+  const t = 'version: 1\ntables:\n  t:\n    next_id: 3\n    fields:\n      id: { type: autoindex }\n      a: { type: text }\n      b: { type: number }\n    rows:\n      - b: 2\n        zz: kept\n        a: x\n        id: 2\n      - { id: 1 }\n';
+  assert.match(sdbSerialize(L(t)), /    rows:\n      - \{ id: 1 \}\n      - \{ id: 2, a: x, b: 2, zz: kept \}\n$/);
+});
+test('text keys in code point order', () => {
+  const t = 'version: 1\ntables:\n  t:\n    primary_key: k\n    fields:\n      k: { type: text, required: true, unique: true }\n    rows:\n      - { k: "😀" }\n      - { k: "\uFF5E" }\n      - { k: a }\n      - { k: B }\n';
+  const back = L(sdbSerialize(L(t))); // the parser keeps file order
+  assert.deepEqual(plain(back.tables.get('t').rows.map((r) => r.values.k)), ['B', 'a', '\uFF5E', '😀']);
+});
+test('a long row stays on one line', () => {
+  const out = sdbSerialize(L(mini('x'.repeat(1000))));
+  assert.equal(out.split('\n').filter((l) => l.startsWith('      - {')).length, 1);
+});
+test('missing version and empty tables', () => {
+  assert.equal(sdbSerialize(L('tables:\n')), 'version: 1\n\ntables: {}\n');
+});
+test('multi-line sql is a literal block', () => {
+  assert.match(sdbSerialize(L('version: 1\ntables: {}\nqueries:\n  q:\n    sql: |\n      SELECT a\n      FROM b\n')), /    sql: \|-\n      SELECT a\n      FROM b\n/);
+});

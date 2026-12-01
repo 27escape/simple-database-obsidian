@@ -104,7 +104,9 @@ simple-database-obsidian/
 │  │  ├─ patterns.js              # regex presets and compile/check helpers
 │  │  ├─ dates.js                 # today/now, parsing, formatting (local time)
 │  │  ├─ parse.js                 # YAML text → Database + problems (with positions)
-│  │  ├─ validate.js              # schema checks, row checks, limits, integrity
+│  │  ├─ validate.js              # runs the passes: version, limits, primary keys and repair
+│  │  ├─ validate-schema.js       # names, field definitions, refs, saved queries and views
+│  │  ├─ validate-rows.js         # values, required, unique, dangling refs, unknown keys
 │  │  ├─ serialize.js             # Database → YAML text (deterministic)
 │  │  ├─ mutate.js                # insert/update/delete rows, on_delete resolution
 │  │  ├─ schema-diff.js           # staged schema changes → impact report → apply
@@ -123,7 +125,7 @@ simple-database-obsidian/
 │  ├─ ui/
 │  │  ├─ controls/                # one input control per field type, shared by form + inline edit
 │  │  ├─ row-form.js              # data entry form
-│  │  ├─ delete-modal.js          # restrict / cascade / set_null confirmations
+│  │  ├─ delete-modal.js          # delete confirmation; restrict blockers listed
 │  │  ├─ schema-editor.js         # ItemView with staged changes
 │  │  ├─ validate-panel.js        # side panel listing problems
 │  │  ├─ database-picker.js       # SuggestModal for hotkey entry
@@ -187,10 +189,15 @@ interface Table {
   primaryKey: string;                    // autoindex field or primary_key
   nextId?: number;
   rows: Row[];
-  extraKeys: Map<Row, Record<string, unknown>>; // unknown row keys, kept untouched
+  pos: SourcePos;
 }
 
-type Row = { values: Record<string, Value>; pos: SourcePos };
+type Row = {
+  values: Record<string, Value>;         // checked values; a value that fails its
+                                         // type is kept raw, with a data warning
+  extra: Record<string, unknown>;        // unknown row keys, kept untouched
+  pos: SourcePos; cellPos: Record<string, SourcePos>;
+};
 type Value = string | number | boolean | string[] | null;
 
 interface Database {
@@ -206,23 +213,29 @@ interface Database {
 ```
 
 **Field types are plug-ins inside core.** Each file in `core/field-types/`
-implements one interface:
+registers one object in `sdbFieldTypes` (defined in `model.js`):
 
 ```ts
 interface FieldTypeImpl {
-  validateDef(def: FieldDef, db: Database): Problem[];  // options make sense?
-  coerce(raw: unknown): Value | Invalid;                // YAML value → Value
-  validate(v: Value, def: FieldDef, ctx: RowContext): string | null;
-  compare(a: Value, b: Value): number;                  // ORDER BY, < > BETWEEN
-  toYaml(v: Value): unknown;                            // stable output form
-  toCsv(v: Value): string; fromCsv(s: string): Value | Invalid;
-  convertFrom(v: Value, from: FieldType): Value | Invalid; // schema type change
+  options: string[];                                    // its own option keys, in file order
+  checkDef(def: FieldDef, db: Database): string[];      // option problems (schema errors)
+  check(raw: unknown, def: FieldDef, db: Database)      // a non-empty YAML value → Value,
+    : { ok: true; value: Value } | { ok: false; message: string }; // type and options
+  // added by later milestones, when first needed:
+  compare(a: Value, b: Value): number;                  // M3: ORDER BY, < > BETWEEN
+  convertFrom(v: Value, from: FieldType): Value | Invalid; // M6: schema type change
+  toCsv(v: Value): string; fromCsv(s: string): Value | Invalid; // M9
 }
 ```
 
+Empty values (null, `''`, `[]`) never reach `check`: `required` is checked once,
+generically. Unknown keys in a field definition, a table or the top level are
+schema errors with a "did you mean" hint, so only unknown **row** keys are
+kept and written back.
+
 The form controls (`ui/controls/`) and display cells (`views/cells.js`) are the
-matching UI half, also one per type. Adding a type later (for example `link` or
-`multichoice` if accepted) means one core file, one control and one cell.
+matching UI half, also one per type. Adding a type later means one core file,
+one control and one cell.
 
 ## 6. YAML parsing, validation and saving
 
@@ -237,14 +250,23 @@ matching UI half, also one per type. Adding a type later (for example `link` or
 4. `validate.js` runs three passes, each producing problems with a severity:
    - **Schema (error → read-only):** unknown type, bad options, bad name, two
      autoindex fields, missing primary key, ref to a missing table or to a table
-     without a primary key, a pattern that doesn't compile.
+     without a primary key, a pattern that doesn't compile, an `on_delete` other
+     than `restrict` ("not supported yet", SPEC §5), two rows with the same
+     primary key (the message gives the line of each), and a row with an empty
+     `text` or `number` primary key.
+   - **Primary key repair (warning, fixed on next save):** a row with no
+     autoindex value is given an id in memory at load, from `next_id`, so it can
+     be edited and deleted like any other row; the id reaches the file on the
+     next save. If `next_id` is not higher than the largest id in the table, it
+     is raised to that id plus one. Both show a warning until saved.
    - **Limits (warning, blocks adds only):** more than 15 fields (the autoindex
      field counts) or 500 rows.
    - **Version:** a missing `version` is a warning and is read as 1; the plugin
      writes `version: 1` on the next save. A version higher than the plugin
      knows makes the file read-only, with a message to update the plugin.
    - **Data (warning):** value fails its type or options, duplicate unique
-     value, dangling ref, unknown row key, duplicate database name.
+     value (empty values never clash), dangling ref, unknown row key, duplicate
+     database name.
 5. Result is cached by path together with `sourceHash`.
 
 ### 6.2 Serialize (deterministic output)
@@ -253,17 +275,32 @@ Output is generated, not patched, so it is the same for the same data:
 
 - Top-level key order: `version`, `default_table`, `tables`, `queries`, `views`.
 - Table key order: `label`, `primary_key` or `next_id`, `fields`, `rows`.
-- Fields in schema order with keys in a fixed order (`type`, `label`,
-  `required`, `unique`, `default`, then type options alphabetically).
+- Fields in schema order with keys in a fixed order: `type`, `label`, the
+  type's own options in the order its field-type file lists them (for `ref`:
+  `table`, `display`, `on_delete`), then `required`, `unique`, `default`.
+  This is the order SPEC §11's example uses. `required` and `unique` are
+  written only when true.
 - **Rows as one flow mapping per line** (Decided), as in the spec example:
   `- { id: 1, title: A Wizard of Earthsea, ... }`. One row per line keeps git and
   sync diffs to one line per edited row. Keys in schema order, empty values
   omitted, unknown keys appended at the end unchanged.
-- Rows sorted by primary key.
+- Rows sorted by primary key: numbers numerically, text by Unicode code point
+  (`sdbCompareCodePoints`, which walks `codePointAt`; plain `a < b` compares
+  UTF-16 code units and puts 😀 before ～), never `localeCompare` or
+  `Intl.Collator`, so every device writes the same order (SPEC §3). This is the file order only; views
+  sort with each type's `compare`.
 - Strings are quoted only when YAML needs it, plus always for dates, datetimes
   and anything that looks like a number, boolean or null, so a value never
   changes type on a round trip (`"1929-10-21"`, `"007"`, `"yes"`).
-- Saved query SQL uses a folded block (`sql: >`) when it is longer than one line.
+- Saved query SQL is trimmed on load and written on one line; SQL that holds
+  line breaks is written as a literal block (`sql: |-`). Long lines are not
+  folded, so a saved query never changes on a round trip.
+- Floats with `decimals` are written with exactly that many decimals
+  (`rating: 5.0`); other numbers in their shortest form.
+- The output is built with the vendored library's Document API (flow style
+  set on rows and option lists, double quotes forced where listed above,
+  `lineWidth: 0` so nothing is folded), not by hand-written string
+  concatenation.
 
 Because the file is regenerated, comments in it are lost on save (Decided).
 Golden-file tests pin this format.
@@ -311,15 +348,32 @@ emits `changed`. Files are parsed lazily, on first use.
   DB queries, at column 41").
 - **Binder:** resolves `FROM` and `JOIN` tables and aliases, expands `*`,
   resolves every field reference (bare names must be unambiguous), checks each
-  `JOIN ... ON` is a ref field equal to the target's primary key, checks
+  `JOIN ... ON` is a ref field equal to the target's primary key, with the ref
+  on either side (SPEC §5), names result columns (below), checks
   parameters are supplied, and types literals against the field they meet
   (`date` fields compare with date strings, `today` and `now` are resolved once
   per run). Unknown names get a "did you mean" hint by edit distance.
+- **Result column names (SPEC §6):** a column is named by its `AS` alias, else
+  its bare field name (`b.title` is `title`). Two columns with the same name
+  are a bind error naming both and the column position ("Two columns are named
+  'name' (a.name, p.name); add AS to one, at column 18"). `SELECT *` with joins
+  names the `FROM` table's columns by field name and each joined table's
+  columns `alias_field` (`a_id`, `a_name`), so `*` never clashes.
 - **Executor:** works on the in-memory rows.
   1. Start from the `FROM` table's rows.
-  2. Each join looks up the target row through a `Map` from primary key to row,
-     built once per run. Inner join drops rows with no match; `LEFT JOIN` keeps
-     them with nulls. Cost is linear, far under the spec's "few thousand pairs".
+  2. Each join is one of two kinds, decided by the binder from which side
+     holds the ref field:
+     - **Many-to-one** (the ref is on a table already in the query): look up
+       the target row through a `Map` from primary key to row, built once per
+       run. At most one match per row.
+     - **One-to-many** (the ref is on the joined table): a multimap from ref
+       value to the list of joined rows, built once per run. Each row is
+       repeated once per match.
+     Inner join drops rows with no match; `LEFT JOIN` keeps them once, with
+     nulls for the joined table. The executor counts result rows as it goes and
+     stops with an error suggesting `WHERE` or `LIMIT` once they pass 10,000
+     (SPEC §6), so a bad one-to-many query can't freeze a phone. `COUNT(*)`
+     counts these result rows.
   3. Filter with `WHERE`. Comparisons with null are false; only `IS NULL` /
      `IS NOT NULL` see nulls. `LIKE` compiles to a case-insensitive regex.
      `CONTAINS` checks list membership (case-insensitive).
@@ -339,7 +393,9 @@ interface ResultSet {
 ```
 
 `editable` is true only for plain columns from the `FROM` table that are not the
-autoindex field (spec §9). Joined columns carry their source so the view can
+autoindex field (spec §9). With a one-to-many join the same `FROM` row appears
+on several result rows with the same `pk`; an edit changes that one row, and the
+re-run shows the change on all of them. Joined columns carry their source so the view can
 link to that row's form.
 
 `COUNT(*)` (Decided) is a small special case: the parser accepts it as the only
@@ -357,9 +413,14 @@ pk and nothing editable. `ORDER BY` and `LIMIT` are refused with it.
 1. Parse the block body as YAML and check its keys (`block-config.js`). Unknown
    keys are an error with a hint.
 2. Merge settings: saved view (`layout`) ← saved query's default view ← block keys.
-3. Ask the registry for the database. Unknown name, duplicate name or a
-   read-only file render the red error box (spec §7) and stop.
-4. Bind and run the query, render the chosen view.
+3. Ask the registry for the database. An unknown name, a duplicate name or a
+   file that fails to parse renders the red error box (spec §7) and stops.
+4. Bind and run the query, render the chosen view. If the database is
+   `readonly` because of schema problems (SPEC §9), the result still renders,
+   under a banner naming the first problem with a button for "Validate
+   database". The `EditContext` is then forced read-only: no inline edit, no
+   checkbox ticks, no row menu Delete, no "Add row", no `{{edit}}` icons, and
+   the view switcher changes the view only for now, without writing the note.
 5. Subscribe to `changed(db)`; on change, re-run and re-render, keeping scroll
    position and the current page. Unsubscribe on unload.
 
@@ -382,7 +443,10 @@ All four views take the same input: `ResultSet`, merged view settings and an
 
 Display cells come from `views/cells.js`: checkbox for boolean (tickable in
 place), display field for ref (with a link to the target row), chips for tags,
-wikilink for link, image element for image, formatted date.
+wikilink for link, image element for image, formatted date. A link cell is an
+`<a class="internal-link">` built with `createEl` from the validated target and
+alias, never by rendering the value as Markdown; a value that fails the link
+grammar shows as plain text with the data-problem highlight.
 
 ### 8.3 View switcher (writes back to the note)
 
@@ -417,15 +481,30 @@ the `changed` event re-runs the query, so a row that no longer matches the
 `template.js` is a small purpose-built engine, not Handlebars:
 
 - Tokens: `{{field}}`, `{{alias}}`, `{{field.text}}`, `{{#if field}}…{{/if}}`
-  (nesting allowed), `{{edit}}`, and `{{count}}` in before and after only.
+  (nesting allowed), `{{edit}}`, and in before and after only `{{count}}` (all
+  result rows after `LIMIT` and `OFFSET`, across every page) and
+  `{{page_count}}` (rows on the current page).
+- Template view is paginated by the "Rows per page" setting like the other
+  views. Each page renders before, that page's rows, then after; the pager
+  (`views/pager.js`) is a DOM element below the rendered Markdown, never part
+  of it, so it can't break a table the template builds.
 - Values are escaped for Markdown and HTML before insertion, so a value can't
   inject formatting.
-- `{{edit}}` and image values can't be expressed in Markdown safely, so the
-  engine emits a unique placeholder token for each one (a short random marker
-  per render). After the generated Markdown is rendered with
+- Each type renders as SPEC §8's table says: `boolean` as ✓ / ✗ text (not
+  tickable here), `tags` and `multichoice` joined with ", ", `ref` as the
+  target's display value, dates in the display format, everything else as
+  escaped text. `{{field.text}}` gives the stored value as escaped text for
+  every type.
+- `{{#if field}}` is false for null, empty string, `false` and an empty list;
+  `0` is true. One helper (`sdbHasValue`) decides this, shared with the views.
+- `{{edit}}`, image values and link values can't be expressed in Markdown
+  safely, so the engine emits a unique placeholder token for each one (a short
+  random marker per render). After the generated Markdown is rendered with
   `MarkdownRenderer.render`, a post-pass finds the markers in the DOM and
-  replaces them with an edit button (bound to that row's pk) or an `<img>`
-  element sized for the view.
+  replaces them with an edit button (bound to that row's pk), an `<img>`
+  element sized for the view, or an internal link built with `createEl` from
+  the validated `[[target]]` / `[[target|alias]]` (a value that fails the
+  grammar is inserted as escaped text instead).
 - Rows are joined with a single newline; `template_before` and
   `template_after` wrap them; `template_empty` replaces all three when there are
   no rows. `*_file` variants are read through the vault and cached until that
@@ -443,7 +522,9 @@ the `changed` event re-runs the query, so a row that no longer matches the
 - Validation runs on each change using the same core `validate` as the save,
   with messages under the field. Save is disabled until the row is valid.
 - Buttons: Cancel, Save and add another, Save.
-- Ref fields use a searchable picker over the target's display field. Its last
+- Ref fields use a searchable picker over the target's display field. When two
+  target rows share a display value, both entries add the primary key, for
+  example "John Smith (#2)" and "John Smith (#7)" (SPEC §5). Its last
   entry is "New *label*…" (Decided), which opens a second `RowFormModal` for the
   target table on top. Saving that form runs its own save at once, because the
   new row must exist before anything can point to it, and the picker then
@@ -457,12 +538,16 @@ the `changed` event re-runs the query, so a row that no longer matches the
 ### 9.2 Delete (delete-modal.js + core/mutate.js)
 
 `planDelete(db, table, pk)` walks every ref field pointing at the table and
-returns a plan: rows to delete, rows to clear, and any `restrict` blockers. It
-follows cascades transitively and guards against cycles (self-references). If
-any blocker exists the whole delete is refused and the modal lists the blocking
-rows with links. Otherwise the modal shows what will happen and the plan is
-applied in one save. In v1 only `restrict` is selectable, but the planner
-handles all three so accepting cascade and set_null later is a UI change only.
+returns a plan: the row to delete and any `restrict` blockers (the referring
+rows). If any blocker exists the delete is refused and the modal lists the
+blocking rows with links ("3 books refer to this author. Delete or reassign
+them first."). Otherwise the modal confirms and the row is deleted in one save.
+
+v1 supports only `restrict` (SPEC §5): `cascade` and `set_null` never reach
+the planner, because validation makes such a file read-only. The plan's shape
+(rows to delete, rows to clear, blockers) leaves room for them, but the
+cascade walk, cycle guard and their confirmations are built only when a later
+version accepts them, not now.
 
 ### 9.3 Schema editor (SchemaEditorView)
 
@@ -475,10 +560,25 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
   data, rows that fail `required`, failed type conversions, now-invalid values,
   dangling refs, saved queries and views that mention a removed or renamed
   field (found by parsing their SQL with the query parser, not by text search).
+- **Schema keys that name a field follow it (SPEC §9).** `renameField` also
+  rewrites the table's `primary_key:` and every ref field's `display:` (in any
+  table) that names it, in the same save. `removeField` on a field some ref
+  uses as `display` clears that `display` and lists the ref in the impact
+  report. `analyse` refuses, with a reason, any op that would remove or change
+  the type of a table's `primary_key` field, or change the type of a primary
+  key that rows in other tables refer to. After `apply`, validation must find
+  no schema key naming a missing field or table; a test runs every op against
+  the sample databases and checks this.
 - For a rename, the editor offers to update those saved queries and views in
   the same save (Decided). The query text is rewritten only at the identifier
   tokens the lexer found, so spacing and the rest of the SQL stay as typed.
   Code blocks in notes are never rewritten.
+- `renameTable` (Decided, SPEC §9) rewrites, in the same save: every ref
+  field's `table:` that names it, `default_table`, and saved queries and views
+  that use the old name (SQL rewritten at identifier tokens, as for a field
+  rename). Rows are unchanged. The impact report lists code blocks in notes
+  that name the old table (found by scanning `sdb` blocks for that `db:`),
+  which will break; they are not rewritten.
 - The warning box shows the report; Apply calls `save` with
   `schemaDiff.apply`. The 15-field meter and limit come from the same core limits.
 - Removing a table referenced by others is refused, as the spec says.
@@ -488,9 +588,23 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 - **Export:** `csv.write(table or ResultSet)` → `vault.create` next to the
   database file (name `library-books.csv`, suffixed with a number if taken).
 - **Import:** pick a CSV in the vault, pick a table. `csv.preview` maps headers
-  to fields, coerces and validates every row (ref by key or by display value),
-  and counts how many fit under 500. The modal shows mapping, failing rows and
-  reasons; confirm imports valid rows in one save.
+  to fields, coerces and validates every row, and counts how many fit under
+  500. The modal shows mapping, failing rows and reasons; confirm imports valid
+  rows in one save.
+- **Ref cells (SPEC §9):** each cell is matched against the target's primary
+  keys first; only if it matches no key is it matched against display values.
+  A display value matching several target rows fails that row, naming them
+  ("matches 2 authors: ids 2, 7"); the import never picks one.
+- The preview shows each ref cell's resolved target ("author_id 3 → Sally
+  Rooney"). When the target table's key is `autoindex`, a warning above the
+  preview says the column's numbers are matched as ids of rows already there.
+- `autoindex` values in the CSV are kept when free: an id no existing row (or
+  earlier CSV row) uses is kept, and `next_id` is raised past the largest; a
+  taken or missing id gets the next free id, and the preview lists the rows
+  renumbered. Ref cells in the same CSV that point at a renumbered row of the
+  same table (self-references) are not remapped; the renumbered list shows the
+  problem. A text or number primary key that already exists fails that row.
+  New `tags` values are added to the field's options in the same save.
 
 ## 10. Images
 
@@ -504,8 +618,17 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 - Sizes are CSS classes per view (`sdb-img-small|medium|large`) or an inline
   height when a pixel value is set. The file is never changed.
 - Download and store uses `requestUrl` (works on mobile, avoids CORS), checks
-  the content type, writes with `vault.createBinary` into the attachments
-  folder (de-duplicating names), then rewrites the field through `save`. The
+  the image type, writes with `vault.createBinary` into the attachments
+  folder, then rewrites the field through `save`.
+- **Downloaded file names (SPEC §4)** are built only from local data:
+  `<attachments folder>/<db>-<table>-<pk>-<field>.<ext>`, for example
+  `library-books-1-cover.jpg`. No part of the URL is used. `<ext>` comes from
+  the verified image type (png, jpg, gif, webp or svg, checked from the
+  response's leading bytes, not only its content-type header); anything else is
+  refused. A taken name gets a number (`-2`, `-3`…). The pk is made safe for a
+  file name (characters outside letters, digits, `-` and `_` replaced) since
+  text primary keys can hold anything. Tests cover URLs with `..`, encoded
+  slashes, leading dots and non-image types. The
   "Download web images" command does the same for every URL value in a
   database, in one save at the end.
 
@@ -566,10 +689,10 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 | Field types | Unit tests per type | coerce, validate, compare, CSV round trip, type conversion table |
 | Parse and validate | Fixture files in `test/fixtures/` with expected problem lists (severity, line, col) | bad indentation, unknown type, dangling ref, over-limit file |
 | Serializer | Golden files; round trip `parse → serialize → parse` must equal; serialize twice must be byte-identical | quoting of `"007"`, dates, unknown keys kept |
-| Query engine | Table-driven tests: SQL + fixture db → expected rows; error tests check message and column | joins, LEFT JOIN nulls, LIKE escapes, null ordering, params, COUNT(*) |
-| Template engine | Input/output pairs | escaping, nested `#if`, before/after/empty, `{{edit}}` markers |
-| Mutations | Unit tests on `planDelete`, `next_id`, unique, schema diff impact | restrict chain, cascade cycles, rename updates |
-| CSV | Quotes, commas, newlines in cells, BOM, `;` lists, preview counts | |
+| Query engine | Table-driven tests: SQL + fixture db → expected rows; error tests check message and column | many-to-one and one-to-many joins, LEFT JOIN nulls, the 10,000-row guard, column naming and clashes, LIKE escapes, null ordering, params, COUNT(*) |
+| Template engine | Input/output pairs | escaping, nested `#if` with `false`/`0`/`[]`, per-type rendering, link grammar and markers, before/after/empty, `{{edit}}` markers |
+| Mutations | Unit tests on `planDelete`, `next_id`, unique, schema diff impact | restrict blockers, self-references, id repair, field and table rename updates |
+| CSV | Quotes, commas, newlines in cells, BOM, `;` lists, preview counts | export then import into empty tables keeps ids and refs; taken ids renumbered; resolved-ref preview |
 | Save pipeline and note writes | Vault stand-in in `test/load.mjs` | conflict detection, `.bak` written first, queued saves, read-only refusal, view switcher refusing a changed note |
 | Sample vault | `test/samples.test.mjs` loads every database in `sample vault/Databases/`, expects no problems (except `broken.yaml`, which must give its expected list), runs every saved query and every `sdb` block in the example notes, and checks every field type appears at least once | runs with the unit tests |
 | Generated notes | A test checks `sample vault/Guide/` matches what `tools/vault-docs.mjs` would write | as in Threat Modelling |

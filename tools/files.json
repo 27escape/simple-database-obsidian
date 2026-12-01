@@ -3,7 +3,22 @@
   "manifest": "src/manifest.json",
   "main": "SimpleDbPlugin",
   "js": [
+    "src/vendor/yaml.js",
     "src/imports.js",
+    "src/core/model.js",
+    "src/core/problems.js",
+    "src/core/patterns.js",
+    "src/core/dates.js",
+    "src/core/field-types/text.js",
+    "src/core/field-types/numbers.js",
+    "src/core/field-types/lists.js",
+    "src/core/field-types/dates.js",
+    "src/core/field-types/links.js",
+    "src/core/parse.js",
+    "src/core/validate-schema.js",
+    "src/core/validate-rows.js",
+    "src/core/validate.js",
+    "src/core/serialize.js",
     "src/plugin.js"
   ],
   "css": [
