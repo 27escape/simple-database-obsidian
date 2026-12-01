@@ -23,7 +23,7 @@ async function sdbRenderTemplateView(parent, rs, info, shaped, env, texts, compo
     let before = compiled.template_before ? sdbRenderTemplate(compiled.template_before, outside) : '';
     if (before !== '' && !before.endsWith('\n')) before += '\n';
     const after = compiled.template_after ? sdbRenderTemplate(compiled.template_after, outside) : '';
-    const rows = shaped.rows.map((row) => sdbRenderTemplate(compiled.template, sdbTemplateRowContext(row, keys, info, env, markers, seed)));
+    const rows = shaped.rows.map((row) => sdbRenderTemplate(compiled.template, sdbTemplateRowContext(row, keys, info, env, markers, seed, rs.mainTable)));
     md = `${before}${rows.join('\n')}\n${after}`;
   }
   const div = parent.createDiv({ cls: 'sdb-template' });
@@ -33,18 +33,20 @@ async function sdbRenderTemplateView(parent, rs, info, shaped, env, texts, compo
   return div;
 }
 
-function sdbTemplateRowContext(row, keys, info, env, markers, seed) {
+function sdbTemplateRowContext(row, keys, info, env, markers, seed, mainTable) {
   const at = (name) => keys.indexOf(name);
+  const marker = (entry) => {
+    const token = `sdbm${seed}n${markers.size}z`;
+    markers.set(token, entry);
+    return token;
+  };
+  const canEdit = env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined;
   return {
     text(name) {
       const i = at(name);
       const v = row.cells[i];
       const link = info[i].field && info[i].field.type === 'link' ? sdbParseLink(v) : null;
-      if (link) {
-        const token = `sdbm${seed}n${markers.size}z`;
-        markers.set(token, link);
-        return token;
-      }
+      if (link) return marker({ link });
       return sdbEscapeMarkdown(sdbCellText(info[i], v, env.settings.dateFormat).text);
     },
     raw(name) {
@@ -53,7 +55,8 @@ function sdbTemplateRowContext(row, keys, info, env, markers, seed) {
       return sdbEscapeMarkdown(Array.isArray(v) ? v.join(', ') : String(v));
     },
     has: (name) => sdbHasValue(row.cells[at(name)]),
-    edit: () => '',
+    // {{edit}}: an edit button when the block can edit (M5); nothing otherwise.
+    edit: () => (canEdit ? marker({ edit: { table: mainTable, pk: row.pk } }) : ''),
   };
 }
 
@@ -75,8 +78,9 @@ function sdbReplaceMarkers(root, markers, seed, env) {
       let m;
       while ((m = re.exec(text))) {
         if (m.index > last) parentNode.insertBefore(document.createTextNode(text.slice(last, m.index)), child);
-        const link = markers.get(m[0]);
-        if (link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), link, env), child);
+        const entry = markers.get(m[0]);
+        if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), entry.link, env), child);
+        else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(entry.edit, env), child);
         else parentNode.insertBefore(document.createTextNode(m[0]), child);
         last = re.lastIndex;
       }
@@ -85,4 +89,17 @@ function sdbReplaceMarkers(root, markers, seed, env) {
     }
   };
   walk(root);
+}
+
+// The {{edit}} button: opens that row's form.
+function sdbEditButton(target, env) {
+  const b = document.createElement('button');
+  b.addClass('sdb-edit');
+  b.setAttr('aria-label', 'Edit row');
+  setIcon(b, 'pencil');
+  b.addEventListener('click', (e) => {
+    e.preventDefault();
+    env.edit.openRow(target.table, target.pk);
+  });
+  return b;
 }

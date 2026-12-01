@@ -7,6 +7,15 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
   const [first, ...rest] = shaped.columns;
   for (const row of shaped.rows) {
     const card = grid.createDiv({ cls: 'sdb-card' });
+    if (env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined) {
+      card.addClass('sdb-open-row');
+      card.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
+      const menu = card.createEl('button', { cls: 'sdb-card-menu', text: '⋯', attr: { 'aria-label': 'Row menu' } });
+      menu.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sdbOpenRowMenu(e, env.edit, rs.mainTable, row.pk);
+      });
+    }
     if (first !== undefined) sdbRenderCell(card.createDiv({ cls: 'sdb-card-title' }), info[first], row.cells[first], env);
     for (const c of rest) {
       const v = row.cells[c];

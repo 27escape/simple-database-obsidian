@@ -106,10 +106,10 @@ class SdbBlock extends MarkdownRenderChild {
       const first = db.problems.find((p) => p.severity === 'error');
       out.createDiv({ cls: 'sdb-banner', text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
     }
-    this.renderBar(out, shaped);
+    const edit = sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings);
+    this.renderBar(out, shaped, edit, settings, db, rs);
     const env = {
-      app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin,
-      edit: sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings),
+      app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin, edit,
       onPage: (p) => {
         this.state.page = p;
         this.rerender();
@@ -141,8 +141,20 @@ class SdbBlock extends MarkdownRenderChild {
     return texts;
   }
 
-  renderBar(out, shaped) {
+  renderBar(out, shaped, edit, settings, db, rs) {
     const bar = out.createDiv({ cls: 'sdb-bar' });
+    // Add row: only when editable, not turned off, and the result has rows to add to (not COUNT(*)).
+    const counting = rs.columns.length === 1 && rs.columns[0].source === null;
+    if (edit.canEdit && settings.add_button !== false && !counting) {
+      const t = db.tables.get(rs.mainTable);
+      const add = bar.createEl('button', { cls: 'sdb-add', text: 'Add row', attr: { 'aria-label': `Add a row to ${rs.mainTable}` } });
+      if (t && t.rows.length >= SDB_MAX_ROWS) {
+        add.disabled = true;
+        add.setAttr('title', `${t.name} has ${SDB_MAX_ROWS} rows, the limit`);
+      } else {
+        add.addEventListener('click', () => edit.addRow());
+      }
+    }
     for (const [view, label, icon] of SDB_SWITCHES) {
       const b = bar.createEl('button', { cls: 'sdb-switch', attr: { 'aria-label': label, title: label } });
       setIcon(b, icon);

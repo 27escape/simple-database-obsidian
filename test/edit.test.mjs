@@ -81,3 +81,38 @@ test('a read-only database or editable: false edits nothing', async () => {
     assert.equal(find(findAll(el, 'tr')[1], 'input').disabled, true);
   }
 });
+
+test('list and cards open the row form; the cards menu does not', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: list\n');
+  click(findAll(el, 'li')[2]);
+  await settle();
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 3 in books');
+  const c = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: cards\n');
+  menus.length = 0;
+  click(find(findAll(c.el, '.sdb-card')[0], 'button.sdb-card-menu'));
+  assert.equal(c.app.modals.length, 0);
+  assert.equal(menus.length, 1);
+});
+test('{{edit}} becomes an edit button only when editable', async () => {
+  const body = 'db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate: "{{title}} {{edit}}"\n';
+  const { app, el } = await show(body);
+  click(find(el, 'button.sdb-edit'));
+  await settle();
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in books');
+  const ro = await show(`${body}editable: false\n`);
+  assert.equal(findAll(ro.el, 'button.sdb-edit').length, 0);
+});
+test('Add row opens a new-row form; add_button: false hides it', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT title FROM books WHERE year > 1980\n');
+  click(find(el, 'button.sdb-add'));
+  await settle();
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'New row in books');
+  assert.equal(findAll((await show('db: library\nsql: SELECT title FROM books\nadd_button: false\n')).el, 'button.sdb-add').length, 0);
+});
+test('an edit that takes a row out of the WHERE removes it on re-render', async () => {
+  const { el, block, p } = await show("db: library\nsql: SELECT id, status FROM books WHERE status != 'read' ORDER BY id\n");
+  assert.equal(findAll(el, 'tr').length, 3);
+  await p.save('library', (d) => { d.tables.get('books').rows.find((r) => r.values.id === 2).values.status = 'read'; });
+  await block.rendering;
+  assert.equal(findAll(el, 'tr').length, 2);
+});
