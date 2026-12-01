@@ -5,6 +5,8 @@
   "js": [
     "src/vendor/yaml.js",
     "src/imports.js",
+    "src/core/model.js",
+    "src/core/problems.js",
     "src/plugin.js"
   ],
   "css": [
