@@ -124,10 +124,19 @@ class SdbRowFormModal extends Modal {
 
   // Every field's problem shows; only the changed fields' problems (all, for a new row) block Save, so a bad value
   // kept from the file doesn't stop an unrelated edit.
+  // A control's own problem (a half-typed date) always blocks, changed or not.
   check() {
     const r = sdbCheckRowValues(this.db, this.tableName, this.collect(), this.pk);
+    const own = [];
+    for (const [name, c] of this.controls) {
+      const problem = c.problem();
+      if (problem) {
+        r.errors[name] = problem;
+        own.push(name);
+      }
+    }
     for (const [name, errEl] of this.errorEls) errEl.setText(r.errors[name] || '');
-    const blocking = this.pk === null ? Object.keys(r.errors) : this.changedFields().filter((f) => r.errors[f]);
+    const blocking = this.pk === null ? Object.keys(r.errors) : this.changedFields().filter((f) => r.errors[f]).concat(own);
     this.valid = blocking.length === 0;
     for (const b of this.saveButtons) b.disabled = !this.valid || this.busy;
     return r;

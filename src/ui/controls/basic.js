@@ -12,6 +12,8 @@ function sdbCreateControl(parent, field, value, ctx) {
   const api = {
     el: wrap,
     getValue: () => value,
+    // A problem the value can't show, such as a half-typed date; null when there is none.
+    problem: () => null,
     setValue: () => {},
     focus: () => {},
     onChange: (cb) => listeners.change.push(cb),
@@ -111,7 +113,9 @@ function sdbChoiceControl(wrap, field, value, ctx, api) {
 }
 
 // One native date (or date and time) input: it opens a calendar and takes typing in the device's format (SPEC §4).
-// Its value is YYYY-MM-DD, or with T and the time, stored with the T as a space.
+// Its value is YYYY-MM-DD, or with T and the time, stored with the T as a space. A half-typed entry (16/mm/yyyy, or a
+// date without its time) reads as '' from the input, so the control reports it as a problem: a date is whole or
+// empty, even when the field isn't required.
 function sdbDateControl(wrap, field, value, ctx, api, withTime) {
   const valid = (s) => (withTime ? sdbIsDateTime(s) : sdbIsDate(s));
   const input = wrap.createEl('input', { cls: 'sdb-input sdb-date', attr: { type: withTime ? 'datetime-local' : 'date' } });
@@ -120,6 +124,12 @@ function sdbDateControl(wrap, field, value, ctx, api, withTime) {
   };
   set(value);
   sdbWireInput(input, api);
+  // Typing part of a date may not change the value, so check again as keys go up and when leaving the box.
+  input.addEventListener('keyup', () => api.fire('change'));
+  input.addEventListener('blur', () => api.fire('change'));
+  api.problem = () => (input.validity && input.validity.badInput
+    ? (withTime ? 'Finish the date and time, or clear them' : 'Finish the date, or clear it')
+    : null);
   api.getValue = () => (withTime ? input.value.replace('T', ' ') : input.value);
   api.setValue = set;
   api.focus = () => input.focus();

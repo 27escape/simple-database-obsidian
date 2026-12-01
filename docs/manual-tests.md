@@ -38,6 +38,8 @@ Open [[Editing]].
       and author are set; a bad year (`99`) shows "must be at least 1000" under the field.
 - [ ] "Save and add another" saves and clears the form for the next row.
 - [ ] A date field is one box: its calendar button picks a date, and typing a date in the device's format works.
+- [ ] Typing only part of a date (`16/mm/yyyy`) shows "Finish the date, or clear it" and Save stays disabled, even
+      for a date that isn't required; the same for a date and time missing its time; clearing the box is fine.
 - [ ] In a new author, the `note` field is labelled "note (link to a note)"; typing suggests notes from the vault;
       picking one stores `[[Note]]`; a name with no note yet is accepted, shows as an unresolved link in views, and
       clicking it creates the note.

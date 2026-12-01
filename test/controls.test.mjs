@@ -112,3 +112,21 @@ test('a link field suggests notes, stores [[Note]], and allows notes that don\'t
   input.value = '  ';
   assert.equal(c.getValue(), '');
 });
+
+// A half-typed date (16/mm/yyyy) reads as '' from a native input, so the control reports it instead.
+test('a half-typed date or datetime is a problem, not an empty value', () => {
+  const { el, c } = ctl('authors', 'born', null);
+  const input = find(el, 'input.sdb-date');
+  assert.equal(c.problem(), null);
+  input.value = '';
+  input.validity = { badInput: true };
+  assert.equal(c.problem(), 'Finish the date, or clear it');
+  input.validity = { badInput: false };
+  input.value = '1930-01-02';
+  assert.equal(c.problem(), null);
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.yaml');
+  const el2 = fakeDocument.createElement('div');
+  const c2 = sdbCreateControl(el2, d.tables.get('t').fields[1], null, { db: d, app: fakeApp({}).app, settings: {} });
+  find(el2, 'input.sdb-date').validity = { badInput: true };
+  assert.equal(c2.problem(), 'Finish the date and time, or clear them');
+});

@@ -179,3 +179,16 @@ test('a link inside a card opens the note, not the row form', async () => {
   dispatch(find(el, 'a.internal-link'), 'click', { stopPropagation() { stopped = true; } });
   assert.equal(stopped, true);
 });
+
+test('inline: a half-typed date is refused with the message', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, born FROM authors ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  const input = find(cell, 'input');
+  input.value = '';
+  input.validity = { badInput: true };
+  dispatch(input, 'keydown', { key: 'Enter' });
+  await settle();
+  assert.equal(textOf(find(cell, '.sdb-cell-error')), 'Finish the date, or clear it');
+  assert.match(app.vault.text(P), /born: "1929-10-21"/);
+});

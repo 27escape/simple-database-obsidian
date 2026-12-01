@@ -213,3 +213,20 @@ test('a link field\'s label says it links to a note', async () => {
   const m = await openForm(p, 'authors', 1);
   assert.equal(textOf(find(fieldEl(m, 'note'), 'label')), 'note (link to a note)');
 });
+
+test('a half-typed date blocks Save, even on an optional field that was empty', async () => {
+  const { app, p } = await start({ [P]: lib.replace(', born: "1948-04-28" }', ' }') });
+  const m = await openForm(p, 'authors', 2);
+  const date = find(fieldEl(m, 'born'), 'input');
+  date.validity = { badInput: true };
+  dispatch(date, 'input');
+  assert.equal(textOf(find(fieldEl(m, 'born'), '.sdb-field-error')), 'Finish the date, or clear it');
+  assert.equal(button(m, 'Save').disabled, true);
+  date.validity = { badInput: false };
+  date.value = '1948-04-28';
+  dispatch(date, 'input');
+  assert.equal(button(m, 'Save').disabled, false);
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /id: 2, name: Terry Pratchett, country: UK, born: "1948-04-28"/);
+});

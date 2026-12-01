@@ -45,6 +45,7 @@ export class FakeElement extends FakeNode {
     this.style = {};
     this.value = '';
     this.placeholder = '';
+    this.validity = { badInput: false };
   }
 
   focus() {

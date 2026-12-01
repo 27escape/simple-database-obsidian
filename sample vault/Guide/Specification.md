@@ -167,7 +167,9 @@ date (or date and time) control, which opens a calendar to pick from and also ac
 typing, in the device's date format (for example 21/10/1929 on a UK machine). Whatever
 way it is entered, the value is stored as `YYYY-MM-DD` for dates and `YYYY-MM-DD HH:MM`
 or `YYYY-MM-DD HH:MM:SS` for datetimes, always 24-hour (Decided); seconds are kept only
-when the control gives them.
+when the control gives them. A date is whole or empty: a partly entered one (such as
+`16/mm/yyyy`, or a datetime without its time) is refused with "Finish the date, or clear
+it", even when the field isn't required (Decided, 1 Dec 2026).
 
 Datetimes are stored in local time without a time zone, which fits a personal vault (Decided).
 

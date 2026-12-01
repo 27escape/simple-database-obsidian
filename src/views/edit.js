@@ -69,6 +69,11 @@ function sdbEditCell(td, info, value, row, column, env) {
   };
   const save = async () => {
     if (saving || done) return;
+    const problem = control.problem();
+    if (problem) {
+      errEl.setText(problem);
+      return;
+    }
     saving = true;
     const res = await env.edit.saveCell(row.pk, column.source.field, control.getValue());
     saving = false;
