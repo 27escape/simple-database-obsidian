@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { load, plain } from './load.mjs';
+
+const { sdbRunQuery, sdbLoadDatabase } = load(['sdbRunQuery', 'sdbLoadDatabase']);
+const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
+const db = sdbLoadDatabase(lib, 'library', 'l.yaml');
+const Q = (sql, params, d = db) => sdbRunQuery(d, sql, params);
+const cells = (r) => { assert.equal(r.ok, true, r.message); return plain(r.result.rows.map((x) => x.cells)); };
+test('plain select in key order', () => {
+  assert.deepEqual(cells(Q('SELECT id, title FROM books')), [[1, 'A Wizard of Earthsea'], [2, 'The Dispossessed'], [3, 'Guards! Guards!'], [5, 'Normal People']]);
+});
+test('many-to-one join, ResultSet shape', () => {
+  const r = Q('SELECT b.title, a.name AS author FROM books AS b JOIN authors AS a ON b.author_id = a.id ORDER BY author, b.title');
+  assert.deepEqual(cells(r), [['Normal People', 'Sally Rooney'], ['Guards! Guards!', 'Terry Pratchett'], ['A Wizard of Earthsea', 'Ursula K. Le Guin'], ['The Dispossessed', 'Ursula K. Le Guin']]);
+  assert.equal(r.result.mainTable, 'books');
+  assert.deepEqual(plain(r.result.rows[0].keys), { b: 5, a: 3 });
+  assert.equal(r.result.rows[0].pk, 5);
+  assert.deepEqual(plain(r.result.columns[1]), { key: 'author', label: 'author', source: { index: 1, alias: 'a', table: 'authors', field: 'name' }, editable: false });
+});
+test('one-to-many and LEFT JOIN', () => {
+  const extra = sdbLoadDatabase(lib.replace('      - { id: 3, name: Sally Rooney', '      - { id: 4, name: Nobody, country: UK }\n      - { id: 3, name: Sally Rooney').replace('next_id: 4', 'next_id: 5'), 'l', 'l.yaml');
+  assert.deepEqual(cells(Q('SELECT a.name, b.title FROM authors AS a LEFT JOIN books AS b ON b.author_id = a.id', {}, extra)), [
+    ['Ursula K. Le Guin', 'A Wizard of Earthsea'], ['Ursula K. Le Guin', 'The Dispossessed'], ['Terry Pratchett', 'Guards! Guards!'],
+    ['Sally Rooney', 'Normal People'], ['Nobody', null]]);
+  assert.equal(cells(Q('SELECT a.name, b.title FROM authors AS a JOIN books AS b ON b.author_id = a.id', {}, extra)).length, 4);
+});
+test('ORDER BY DESC keeps empty values last', () => {
+  assert.deepEqual(cells(Q('SELECT id, rating FROM books ORDER BY rating DESC')), [[3, 5], [1, 4.5], [2, null], [5, null]]);
+  assert.deepEqual(cells(Q('SELECT id, rating FROM books ORDER BY rating')), [[1, 4.5], [3, 5], [2, null], [5, null]]);
+});
+test('a bad value kept by M1 sorts after the good ones and never crashes', () => {
+  const bad = sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'l', 'l.yaml');
+  assert.deepEqual(cells(Q('SELECT id FROM books ORDER BY year DESC', {}, bad)), [[5], [3], [1], [2]]);
+});
+test('LIMIT and OFFSET', () => {
+  assert.deepEqual(cells(Q('SELECT id FROM books ORDER BY id LIMIT 2 OFFSET 1')), [[2], [3]]);
+});
+test('COUNT(*)', () => {
+  const r = Q('SELECT COUNT(*) AS n FROM books AS b JOIN authors AS a ON b.author_id = a.id');
+  assert.deepEqual(plain(r.result.rows), [{ pk: null, keys: {}, cells: [4] }]);
+});
+test('the 10,000-row guard stops a fan-out quickly', () => {
+  const rows = (n, f) => Array.from({ length: n }, (_, i) => `      - { id: ${i + 1}${f(i)} }`).join('\n');
+  const big = `version: 1\ntables:\n  p:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1 }\n  c:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n  d:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n`;
+  const bigDb = sdbLoadDatabase(big, 'big', 'big.yaml');
+  const t0 = Date.now();
+  const r = Q('SELECT c.id, d.id AS d_id FROM p JOIN c ON c.p_id = p.id JOIN d ON d.p_id = p.id', {}, bigDb);
+  assert.deepEqual(plain([r.ok, r.message]), [false, 'This query gives more than 10,000 rows; narrow it with WHERE or LIMIT, at column 1']);
+  assert.ok(Date.now() - t0 < 2000);
+  assert.equal(Q('SELECT c.id FROM p JOIN c ON c.p_id = p.id JOIN d ON d.p_id = p.id LIMIT 5', {}, bigDb).result.rows.length, 5);
+  assert.deepEqual(cells(Q('SELECT COUNT(*) FROM p JOIN c ON c.p_id = p.id JOIN d ON d.p_id = p.id', {}, bigDb)), [[250000]]);
+});
+test('errors come back, never thrown', () => {
+  assert.deepEqual(plain(Q('SELECT titel FROM books')), { ok: false, message: "Unknown field 'titel' (did you mean 'title'?), at column 8", line: 1, col: 8 });
+});

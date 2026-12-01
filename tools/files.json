@@ -23,6 +23,8 @@
     "src/query/parser.js",
     "src/query/values.js",
     "src/query/binder.js",
+    "src/query/conditions.js",
+    "src/query/executor.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",
