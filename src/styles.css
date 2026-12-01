@@ -90,3 +90,53 @@
 .sdb-template > .markdown-rendered > :first-child {
   margin-top: 0;
 }
+
+/* The sdb block */
+.sdb-block {
+  margin: var(--size-4-2) 0;
+}
+.sdb-error {
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--text-error);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+.sdb-banner {
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--text-warning);
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+}
+.sdb-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-switch {
+  padding: var(--size-4-1) var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+.sdb-switch.is-active {
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
+}
+.sdb-note,
+.sdb-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-hint {
+  margin-bottom: var(--size-4-2);
+}
+
+/* Touch targets of at least 44px on mobile (DESIGN §12). */
+.is-mobile .sdb-switch,
+.is-mobile .sdb-pager button {
+  min-width: 44px;
+  min-height: 44px;
+}

@@ -1,0 +1,163 @@
+// The sdb code block (SPEC §7–§9, DESIGN §8.1): read the block, find the database, run the query and draw the view,
+// with the view switcher bar, a banner over a read-only database, and the red error box for anything that stops it.
+// Re-renders when its database or a template note changes, keeping its page, sort and view. Never throws.
+
+/** A problem that stops the block; its message goes in the error box. */
+class SdbBlockError extends Error {}
+
+const SDB_SWITCHES = [['table', 'Table', 'table'], ['list', 'List', 'list'], ['cards', 'Cards', 'layout-grid'], ['template', 'Template', 'file-text']];
+const SDB_TEMPLATE_HINT = 'Add template: to this block to use the template view';
+
+class SdbBlock extends MarkdownRenderChild {
+  constructor(plugin, source, el, ctx) {
+    super(el);
+    this.plugin = plugin;
+    this.source = source;
+    this.ctx = ctx;
+    this.state = { page: 1 };
+    this.dbName = null;
+    this.templatePaths = new Set();
+    this.hint = null;
+    this.token = 0;
+    this.rendering = Promise.resolve();
+  }
+
+  onload() {
+    this.register(this.plugin.registry.onChange((name) => {
+      if (this.dbName !== null && name === this.dbName) this.rerender();
+    }));
+    this.registerEvent(this.plugin.app.vault.on('modify', (f) => {
+      if (f && this.templatePaths.has(f.path)) this.rerender();
+    }));
+    this.rerender();
+  }
+
+  rerender() {
+    this.rendering = this.render();
+    return this.rendering;
+  }
+
+  // Builds into a fresh element and swaps it in, so an older render that finishes late never wins.
+  async render() {
+    const token = ++this.token;
+    const out = document.createElement('div');
+    out.addClass('sdb-block');
+    try {
+      await this.build(out);
+    } catch (e) {
+      out.empty();
+      const known = e instanceof SdbBlockError || e instanceof SdbTemplateError;
+      out.createDiv({ cls: 'sdb-error', text: known ? e.message : `Simple DB couldn't show this block: ${e && e.message ? e.message : e}` });
+    }
+    if (token !== this.token) return;
+    const oldWrap = this.containerEl.querySelector('.sdb-table-wrap');
+    const scroll = oldWrap ? oldWrap.scrollLeft : 0;
+    this.containerEl.empty();
+    this.containerEl.appendChild(out);
+    const wrap = out.querySelector('.sdb-table-wrap');
+    if (wrap) wrap.scrollLeft = scroll;
+  }
+
+  async build(out) {
+    const fail = (message) => {
+      throw new SdbBlockError(message);
+    };
+    const parsed = sdbParseBlock(this.source);
+    if (!parsed.ok) fail(parsed.message);
+    const block = parsed.block;
+    this.dbName = block.db;
+    if (this.plugin.whenReady) await this.plugin.whenReady;
+    const got = await this.plugin.registry.get(block.db);
+    if (!got.ok) fail(got.message);
+    const db = got.db;
+    const file = got.path.split('/').pop();
+    const parseProblem = db.problems.find((p) => p.kind === 'parse');
+    if (parseProblem) fail(`${file} can't be read: ${sdbProblemText(parseProblem)}`);
+    const resolved = sdbResolveBlock(block, db);
+    if (!resolved.ok) fail(resolved.message);
+    const settings = resolved.settings;
+    this.hasTemplate = typeof settings.template === 'string' || typeof settings.template_file === 'string';
+    this.writable = settings.editable !== false && db.status === 'ok';
+    const texts = await this.readTemplates(settings, fail);
+    const run = sdbRunQuery(db, resolved.sql, resolved.params);
+    if (!run.ok) fail(run.message);
+    const rs = run.result;
+    const info = sdbColumnInfo(db, rs);
+    const plugin = this.plugin.settings;
+    const shaped = sdbShapeView(rs, info, settings, this.state, {
+      rowsPerPage: plugin.rowsPerPage, cardFallbackColumns: plugin.cardFallbackColumns, isPhone: !!Platform.isPhone,
+    });
+    if (db.status === 'readonly') {
+      const first = db.problems.find((p) => p.severity === 'error');
+      out.createDiv({ cls: 'sdb-banner', text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
+    }
+    this.renderBar(out, shaped);
+    const env = {
+      app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin,
+      onPage: (p) => {
+        this.state.page = p;
+        this.rerender();
+      },
+    };
+    if (shaped.view === 'list') sdbRenderList(out, rs, info, shaped, env);
+    else if (shaped.view === 'cards') sdbRenderCards(out, rs, info, shaped, env);
+    else if (shaped.view === 'template') await sdbRenderTemplateView(out, rs, info, shaped, env, texts, this);
+    else sdbRenderTable(out, rs, info, shaped, env, (key) => this.sortBy(key));
+  }
+
+  // Inline text wins over a template note; a note is found like a link and followed for changes.
+  async readTemplates(settings, fail) {
+    this.templatePaths = new Set();
+    const texts = {};
+    for (const part of SDB_TEMPLATE_PARTS) {
+      if (typeof settings[part] === 'string') {
+        texts[part] = settings[part];
+        continue;
+      }
+      const ref = settings[`${part}_file`];
+      if (typeof ref !== 'string') continue;
+      const name = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim();
+      const f = this.plugin.app.metadataCache.getFirstLinkpathDest(name, this.ctx.sourcePath);
+      if (!f) fail(`Template note '${name}' not found`);
+      this.templatePaths.add(f.path);
+      texts[part] = await this.plugin.app.vault.cachedRead(f);
+    }
+    return texts;
+  }
+
+  renderBar(out, shaped) {
+    const bar = out.createDiv({ cls: 'sdb-bar' });
+    for (const [view, label, icon] of SDB_SWITCHES) {
+      const b = bar.createEl('button', { cls: 'sdb-switch', attr: { 'aria-label': label, title: label } });
+      setIcon(b, icon);
+      if (view === shaped.view) b.addClass('is-active');
+      b.addEventListener('click', () => this.switchTo(view));
+    }
+    if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
+    if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
+  }
+
+  // Ascending, then descending, then off.
+  sortBy(key) {
+    const s = this.state.sort;
+    if (!s || s.key !== key) this.state.sort = { key, desc: false };
+    else if (!s.desc) this.state.sort = { key, desc: true };
+    else this.state.sort = undefined;
+    this.rerender();
+  }
+
+  // Shows the view now; writes view: into the block only when allowed and the block is unchanged (DESIGN §8.3).
+  async switchTo(view) {
+    if (view === 'template' && !this.hasTemplate) {
+      this.hint = SDB_TEMPLATE_HINT;
+      return this.rerender();
+    }
+    this.hint = null;
+    this.state.view = view;
+    await this.rerender();
+    if (!this.writable) return undefined;
+    const section = this.ctx.getSectionInfo ? this.ctx.getSectionInfo(this.containerEl) : null;
+    if (!section) return undefined;
+    return sdbWriteBlockView(this.plugin.app, this.ctx.sourcePath, section, this.source, view);
+  }
+}

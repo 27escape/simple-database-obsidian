@@ -33,6 +33,7 @@ class Plugin {
   async saveData(d) { this.app.pluginData = JSON.parse(JSON.stringify(d)); }
   registerEvent(ref) { this.events.push(ref); }
   addCommand(c) { this.commands.push(c); return c; }
+  registerMarkdownCodeBlockProcessor(lang, fn) { (this.processors = this.processors || {})[lang] = fn; }
 }
 
 /** Obsidian's MarkdownRenderChild: load() runs onload; unload() runs onunload and every registered callback. */

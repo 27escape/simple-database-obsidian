@@ -1,15 +1,22 @@
-// The plugin: wires the settings, the database registry and the save pipeline together. Views, forms, commands and
-// the settings tab arrive milestone by milestone (DESIGN.md §15).
+// The plugin: wires the settings, the database registry, the save pipeline and the sdb code block together. Forms,
+// commands and the settings tab arrive milestone by milestone (DESIGN.md §15).
 
 class SimpleDbPlugin extends Plugin {
   async onload() {
     this.settings = sdbLoadSettings(await this.loadData());
     this.registry = new SdbRegistry(this.app, () => this.settings);
-    // Indexed once the layout is ready, so the start-up flood of create events isn't taken for new files.
+    // Indexed once the layout is ready, so the start-up flood of create events isn't taken for new files. Blocks
+    // drawn before then wait for it.
+    let ready;
+    this.whenReady = new Promise((r) => {
+      ready = r;
+    });
     this.app.workspace.onLayoutReady(() => {
       this.registry.index();
       this.registry.listen(this);
+      ready();
     });
+    this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
   }
 
   async saveSettings() {

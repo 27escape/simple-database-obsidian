@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, TFile } from './load.mjs';
+
+const { SimpleDbPlugin, SdbBlock } = load(['SimpleDbPlugin', 'SdbBlock']);
+const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
+const setup = async (body, files = {}) => {
+  const note = `Intro\n\n\`\`\`sdb\n${body}\`\`\`\n`;
+  const { app, log } = fakeApp({ 'Databases/library.yaml': lib, 'Notes/n.md': note, ...files });
+  const p = new SimpleDbPlugin(app, { id: 'simple-db' });
+  await p.onload();
+  const el = fakeDocument.createElement('div');
+  let block;
+  const ctx = { sourcePath: 'Notes/n.md', getSectionInfo: () => ({ text: app.vault.text('Notes/n.md'), lineStart: 2, lineEnd: 2 + body.split('\n').length }), addChild: (c) => { block = c; c.load(); } };
+  p.processors.sdb(body, el, ctx);
+  await block.rendering;
+  return { app, log, el, block, plugin: p };
+};
+test('renders a saved query in its default view', async () => {
+  const { el } = await setup('db: library\nquery: unread_books\n');
+  assert.equal(findAll(el, '.sdb-card').length, 2);
+  assert.deepEqual(findAll(el, 'button.sdb-switch.is-active').map((b) => b.getAttr('aria-label')), ['Cards']);
+});
+test('errors stay inside the block', async () => {
+  for (const [body, want] of [
+    ['db: nope\nquery: x\n', 'No database named nope'],
+    ['db: library\nsql: SELECT titel FROM books\n', "Unknown field 'titel' (did you mean 'title'?), at column 8"],
+    ['db: library\nqeury: x\n', "Unknown key 'qeury' in the sdb block; did you mean 'query'?"],
+    ['db: library\nsql: SELECT title FROM books\nview: template\ntemplate: "{{titel}}"\n', "Unknown field 'titel' in template; the query gives title"],
+    ['db: library\nsql: SELECT title FROM books\nview: template\ntemplate_file: "[[Missing]]"\n', "Template note 'Missing' not found"],
+  ]) {
+    const { el } = await setup(body);
+    assert.equal(textOf(find(el, '.sdb-error')), want, body);
+  }
+});
+test('an unparseable database file shows the can\'t-be-read message', async () => {
+  const { el } = await setup('db: broken\nsql: SELECT x FROM t\n', { 'Databases/broken.yaml': 'tables: [\n' });
+  assert.match(textOf(find(el, '.sdb-error')), /^broken\.yaml can't be read: line \d+, column \d+: /);
+});
+test('a read-only database still renders, under a banner, and the switcher writes nothing', async () => {
+  const { el, app } = await setup('db: library\nsql: SELECT title FROM books\n', { 'Databases/library.yaml': lib.replace('on_delete: restrict', 'on_delete: cascade') });
+  assert.match(textOf(find(el, '.sdb-banner')), /^library\.yaml has problems, so it can't be changed: /);
+  assert.equal(findAll(el, 'tr').length, 5);
+  click(findAll(el, 'button.sdb-switch')[1]);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(findAll(el, 'ul.sdb-list').length, 1);
+  assert.equal(app.vault.text('Notes/n.md').includes('view: list'), false);
+});
+test('the switcher writes view: into the block', async () => {
+  const { el, app } = await setup('db: library\nsql: SELECT title FROM books\n');
+  click(findAll(el, 'button.sdb-switch')[2]);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(findAll(el, '.sdb-card').length, 4);
+  assert.equal(app.vault.text('Notes/n.md'), 'Intro\n\n```sdb\ndb: library\nview: cards\nsql: SELECT title FROM books\n```\n');
+});
+test('template without a template shows the hint and keeps the view', async () => {
+  const { el } = await setup('db: library\nsql: SELECT title FROM books\n');
+  click(findAll(el, 'button.sdb-switch')[3]);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(textOf(find(el, '.sdb-hint')), 'Add template: to this block to use the template view');
+  assert.equal(findAll(el, 'table.sdb-table').length, 1);
+});
+test('an outside change to the database re-renders; unload stops listening', async () => {
+  const { el, app, block } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id\n');
+  app.vault.set('Databases/library.yaml', lib.replace('Guards! Guards!', 'Mort'));
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  await block.rendering;
+  assert.equal(textOf(findAll(el, 'td')[2]), 'Mort');
+  block.unload();
+  app.vault.set('Databases/library.yaml', lib);
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  assert.equal(textOf(findAll(el, 'td')[2]), 'Mort');
+});
+test('a template note is read and followed', async () => {
+  const { el } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate_file: "[[Row]]"\n', { 'Templates/Row.md': '* {{title}}' });
+  assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue, '* A Wizard of Earthsea\n');
+});

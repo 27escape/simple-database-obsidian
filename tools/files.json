@@ -39,6 +39,7 @@
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",
+    "src/block.js",
     "src/plugin.js"
   ],
   "css": [
