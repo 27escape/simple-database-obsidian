@@ -40,5 +40,5 @@ function sdbShapeView(rs, info, settings, state, env) {
     view = 'cards';
     fellBack = true;
   }
-  return { view, fellBack, columns, rows: rows.slice((page - 1) * per, page * per), page, pageCount, total };
+  return { view, fellBack, columns, rows: rows.slice((page - 1) * per, page * per), page, pageCount, total, sort: state.sort || null };
 }

@@ -2,6 +2,9 @@
 // and return the named top-level values.
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { fakeDocument } from './dom.mjs';
+
+export { fakeDocument, FakeElement, find, findAll, textOf, click } from './dom.mjs';
 
 const o = JSON.parse(fs.readFileSync(new URL('../tools/files.json', import.meta.url), 'utf8'));
 class Stub {}
@@ -32,8 +35,44 @@ class Plugin {
   addCommand(c) { this.commands.push(c); return c; }
 }
 
+/** Obsidian's MarkdownRenderChild: load() runs onload; unload() runs onunload and every registered callback. */
+class MarkdownRenderChild {
+  constructor(containerEl) {
+    this.containerEl = containerEl;
+    this.cleanups = [];
+    this.loaded = false;
+  }
+  load() {
+    this.loaded = true;
+    if (this.onload) this.onload();
+  }
+  unload() {
+    if (!this.loaded) return;
+    this.loaded = false;
+    if (this.onunload) this.onunload();
+    for (const fn of this.cleanups.splice(0)) fn();
+  }
+  register(fn) { this.cleanups.push(fn); }
+  registerEvent(ref) { this.cleanups.push(() => ref.off && ref.off()); }
+}
+
+/** Renders Markdown as one text node in div.markdown-rendered, so tests can read the Markdown produced. */
+const MarkdownRenderer = {
+  render(app, md, el) {
+    const d = el.createDiv({ cls: 'markdown-rendered' });
+    d.appendChild(fakeDocument.createTextNode(md));
+    return Promise.resolve();
+  },
+};
+
+/** Tests may change these. */
+export const Platform = { isPhone: false, isMobile: false };
+const setIcon = (el, name) => el.setAttr('data-icon', name);
+
 const modules = {
-  obsidian: stubModule({ normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin }),
+  obsidian: stubModule({
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon,
+  }),
 };
 
 /**
@@ -89,7 +128,8 @@ export function fakeApp(files = {}, options = {}) {
     },
     on(name, cb) {
       (handlers[name] = handlers[name] || []).push(cb);
-      return { name, cb };
+      const ref = { name, cb, off: () => vault.offref(ref) };
+      return ref;
     },
     offref(ref) {
       handlers[ref.name] = (handlers[ref.name] || []).filter((cb) => cb !== ref.cb);
@@ -108,7 +148,20 @@ export function fakeApp(files = {}, options = {}) {
     text: (p) => store.get(p),
     trigger: (name, ...args) => Promise.all((handlers[name] || []).map((cb) => cb(...args))),
   };
-  const app = { vault, workspace: { onLayoutReady: (cb) => cb() }, settle: () => new Promise((r) => setTimeout(r, 30)) };
+  const app = {
+    vault,
+    opened: [],
+    workspace: { onLayoutReady: (cb) => cb(), openLinkText: (link, source) => app.opened.push([link, source]) },
+    metadataCache: {
+      getFirstLinkpathDest(link) {
+        const l = String(link);
+        for (const p of [l, `${l}.md`]) if (store.has(p)) return new TFile(p);
+        const hit = [...store.keys()].find((p) => p.split('/').pop().replace(/\.md$/, '') === l);
+        return hit ? new TFile(hit) : null;
+      },
+    },
+    settle: () => new Promise((r) => setTimeout(r, 30)),
+  };
   return { app, log };
 }
 const require = (r) => {
@@ -119,6 +172,6 @@ const require = (r) => {
 /** Every source file in build order; names: the top-level values to return. */
 export function load(names) {
   const code = o.js.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n') + `\n;({ ${names.join(', ')} })`;
-  return vm.runInNewContext(code, { require, module: {}, window: { setTimeout, clearTimeout }, setTimeout, clearTimeout, console });
+  return vm.runInNewContext(code, { require, module: {}, window: { setTimeout, clearTimeout }, document: fakeDocument, setTimeout, clearTimeout, console });
 }
 export const plain = (x) => JSON.parse(JSON.stringify(x));

@@ -1,1 +1,47 @@
 /* Simple DB styles: Obsidian's theme variables only, so light and dark themes both work. */
+
+/* Table view: scrolls sideways inside the block when wide. */
+.sdb-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.sdb-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.sdb-table th,
+.sdb-table td {
+  border: 1px solid var(--background-modifier-border);
+  padding: var(--size-4-1) var(--size-4-2);
+  text-align: left;
+  vertical-align: top;
+}
+.sdb-table th.sdb-sortable {
+  cursor: pointer;
+  user-select: none;
+  background: var(--background-secondary);
+}
+
+/* Cells */
+.sdb-chip {
+  display: inline-block;
+  margin: 0 var(--size-4-1) var(--size-4-1) 0;
+  padding: 0 var(--size-4-2);
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  font-size: var(--font-ui-smaller);
+}
+.sdb-bad {
+  text-decoration: underline wavy var(--text-error);
+  color: var(--text-error);
+}
+
+/* Pager */
+.sdb-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
