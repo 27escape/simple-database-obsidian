@@ -74,7 +74,8 @@ class SdbRowFormModal extends Modal {
     const keyName = this.table.primaryKey;
     for (const f of this.table.fields) {
       const box = el.createDiv({ cls: 'sdb-field', attr: { 'data-field': f.name } });
-      const label = box.createEl('label', { text: typeof f.label === 'string' && f.label ? f.label : f.name });
+      const name = typeof f.label === 'string' && f.label ? f.label : f.name;
+      const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name });
       if (f.required === true || (f.name === keyName && f.type !== 'autoindex')) label.addClass('sdb-required');
       const locked = this.pk !== null && f.name === keyName && f.type !== 'autoindex' && sdbKeyIsReferenced(this.db, this.tableName, this.pk);
       if (locked) {

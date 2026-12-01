@@ -672,8 +672,12 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 
 - No Node or Electron APIs (checked by `tools/check.mjs`); `requestUrl` instead of `fetch` for
   downloads; vault API for every file operation.
-- Native `<input type="date">` and `<input type="datetime-local">` for pickers,
-  with a text input beside them for typed values; seconds kept only if typed.
+- One native `<input type="date">` or `<input type="datetime-local">` per date
+  field: it opens a calendar and takes typing in the device's format; its value
+  (`YYYY-MM-DD`, or with `T` and the time) is stored with the `T` as a space.
+- A link field's box suggests vault notes (`metadataCache` file names) as you
+  type and stores `[[Note]]`; unresolved links are allowed and open (creating
+  the note) through `workspace.openLinkText`.
 - Touch targets at least 44 px; forms full-screen; dialogs styled as bottom
   sheets on `.is-mobile` (mockup J).
 - Card fallback for wide tables; horizontal scroll inside the block otherwise.

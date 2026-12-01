@@ -207,3 +207,9 @@ function sdbInsertRowFn(d) {
   a.rows.push({ values: { id: 4, name: 'Iain Banks' }, extra: {}, pos: null, cellPos: {} });
   a.nextId = 5;
 }
+
+test('a link field\'s label says it links to a note', async () => {
+  const { p } = await start();
+  const m = await openForm(p, 'authors', 1);
+  assert.equal(textOf(find(fieldEl(m, 'note'), 'label')), 'note (link to a note)');
+});

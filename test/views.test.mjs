@@ -106,3 +106,16 @@ test('template view pages: the pager sits outside the rendered Markdown', async 
 test('template errors propagate', async () => {
   await assert.rejects(tview('SELECT title FROM books', { template: '{{titel}}' }), { message: "Unknown field 'titel' in template; the query gives title" });
 });
+
+test('a link to a note that does not exist shows as unresolved, and still opens', () => {
+  const { app: withNote } = fakeApp({ 'People/Le Guin.md': '' });
+  const make = (a) => {
+    const { rs, info } = run('SELECT name, note FROM authors WHERE id = 1');
+    const el = fakeDocument.createElement('div');
+    V.sdbRenderTable(el, rs, info, V.sdbShapeView(rs, info, { view: 'table' }, { page: 1 }, { rowsPerPage: 50, cardFallbackColumns: 5, isPhone: false }), { ...env, app: a }, () => {});
+    return find(el, 'a.internal-link');
+  };
+  assert.equal(make(withNote).hasClass('is-unresolved'), false);
+  const missing = make(app);
+  assert.equal(missing.hasClass('is-unresolved'), true);
+});

@@ -110,33 +110,60 @@ function sdbChoiceControl(wrap, field, value, ctx, api) {
   api.focus = () => select.focus();
 }
 
-// A native picker beside a typed box, kept in step; the typed box is the value (DESIGN §12).
+// One native date (or date and time) input: it opens a calendar and takes typing in the device's format (SPEC §4).
+// Its value is YYYY-MM-DD, or with T and the time, stored with the T as a space.
 function sdbDateControl(wrap, field, value, ctx, api, withTime) {
-  const toPicker = (s) => (withTime ? s.replace(' ', 'T') : s);
-  const fromPicker = (s) => (withTime ? s.replace('T', ' ') : s);
   const valid = (s) => (withTime ? sdbIsDateTime(s) : sdbIsDate(s));
-  wrap.addClass('sdb-control-date');
-  const picker = wrap.createEl('input', { cls: 'sdb-picker', attr: { type: withTime ? 'datetime-local' : 'date', 'aria-label': 'Pick a date' } });
-  const typed = wrap.createEl('input', {
-    cls: 'sdb-typed sdb-input',
-    attr: { type: 'text', placeholder: withTime ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD', title: 'Or type it here', 'aria-label': 'Type a date' },
-  });
+  const input = wrap.createEl('input', { cls: 'sdb-input sdb-date', attr: { type: withTime ? 'datetime-local' : 'date' } });
   const set = (v) => {
-    typed.value = sdbAsText(v);
-    picker.value = valid(typed.value) ? toPicker(typed.value) : '';
+    input.value = typeof v === 'string' && valid(v) ? (withTime ? v.replace(' ', 'T') : v) : '';
   };
   set(value);
-  picker.addEventListener('change', () => {
-    typed.value = fromPicker(picker.value);
-    api.fire('change');
-  });
-  typed.addEventListener('input', () => {
-    if (valid(typed.value)) picker.value = toPicker(typed.value);
-  });
-  sdbWireInput(typed, api);
-  api.getValue = () => typed.value;
+  sdbWireInput(input, api);
+  api.getValue = () => (withTime ? input.value.replace('T', ' ') : input.value);
   api.setValue = set;
-  api.focus = () => typed.focus();
+  api.focus = () => input.focus();
+}
+
+// A link field (SPEC §4 "Link fields"): a box that suggests vault notes as you type. The value is [[Note]]: text
+// typed without brackets becomes a link to a note of that name, which may not exist yet.
+function sdbLinkControl(wrap, field, value, ctx, api) {
+  const input = wrap.createEl('input', { cls: 'sdb-input sdb-link-input', attr: { type: 'text', placeholder: 'A note, such as Le Guin' } });
+  const list = wrap.createDiv({ cls: 'sdb-link-list' });
+  const shown = (v) => {
+    const link = sdbParseLink(v);
+    return link && link.alias === null ? link.target : sdbAsText(v);
+  };
+  input.value = shown(value);
+  const notes = () => {
+    const files = ctx.app && ctx.app.vault && ctx.app.vault.getMarkdownFiles ? ctx.app.vault.getMarkdownFiles() : [];
+    return files.map((f) => f.basename).filter((n, i, all) => all.indexOf(n) === i).sort(sdbCompareText);
+  };
+  const draw = () => {
+    list.empty();
+    const q = input.value.trim().toLowerCase();
+    if (q === '' || q.startsWith('[[')) return;
+    for (const name of notes().filter((n) => n.toLowerCase().includes(q)).slice(0, 8)) {
+      const item = list.createDiv({ cls: 'sdb-link-option', text: name });
+      item.addEventListener('click', () => {
+        input.value = name;
+        list.empty();
+        api.fire('change');
+      });
+    }
+  };
+  input.addEventListener('input', draw);
+  sdbWireInput(input, api);
+  api.getValue = () => {
+    const t = input.value.trim();
+    if (t === '') return '';
+    return t.startsWith('[[') ? t : `[[${t}]]`;
+  };
+  api.setValue = (v) => {
+    input.value = shown(v);
+    list.empty();
+  };
+  api.focus = () => input.focus();
 }
 
 function sdbReadOnlyControl(wrap, field, value, ctx, api) {
@@ -146,7 +173,7 @@ function sdbReadOnlyControl(wrap, field, value, ctx, api) {
 
 Object.assign(sdbControlFactories, {
   text: sdbTextControl,
-  link: sdbTextControl,
+  link: sdbLinkControl,
   image: sdbTextControl,
   number: sdbNumberControl,
   float: sdbNumberControl,

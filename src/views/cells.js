@@ -31,6 +31,9 @@ function sdbRenderCell(parent, info, value, env) {
 /** An internal link to a note, built from a validated [[target|alias]]; a click opens the note. */
 function sdbRenderLink(parent, link, env) {
   const a = parent.createEl('a', { cls: 'internal-link', text: link.alias || link.target, attr: { 'data-href': link.target, href: link.target } });
+  // Like Obsidian's own links: a note that doesn't exist yet shows as unresolved, and opening it creates it.
+  const cache = env.app.metadataCache;
+  if (cache && cache.getFirstLinkpathDest && !cache.getFirstLinkpathDest(link.target, env.sourcePath)) a.addClass('is-unresolved');
   a.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation(); // the note opens, not the row form of the card or line around it

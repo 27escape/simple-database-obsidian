@@ -27,6 +27,9 @@ it when something here changes.
   checks, defaults, ref picker with "New …", tags that grow), inline cell editing, tickable checkboxes, row menus,
   `{{edit}}` buttons, "Add row", delete with `restrict`, the Reload / Overwrite prompt, and the Validate panel (a
   modal, opened from the read-only banner). Sample: `Examples/Editing.md`.
+- Changed after trying M5 in Obsidian (1 December 2026, SPEC §4): a date or datetime is one native input (calendar
+  plus typing), not a picker beside a typed box; link fields say "(link to a note)", suggest vault notes as you
+  type, store `[[Note]]`, and allow notes that don't exist yet (shown unresolved; clicking creates them).
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 

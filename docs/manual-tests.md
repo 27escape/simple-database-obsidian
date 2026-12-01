@@ -37,6 +37,10 @@ Open [[Editing]].
 - [ ] Add row: the form opens with the next id, `status: unread` and `owned` ticked; Save stays disabled until title
       and author are set; a bad year (`99`) shows "must be at least 1000" under the field.
 - [ ] "Save and add another" saves and clears the form for the next row.
+- [ ] A date field is one box: its calendar button picks a date, and typing a date in the device's format works.
+- [ ] In a new author, the `note` field is labelled "note (link to a note)"; typing suggests notes from the vault;
+      picking one stores `[[Note]]`; a name with no note yet is accepted, shows as an unresolved link in views, and
+      clicking it creates the note.
 - [ ] In the author picker, type to filter; "New authors…" opens a second form; saving it selects the new author.
       Cancel the book: a notice says the new author was kept.
 - [ ] Tap a title in the table: edit, Enter saves; Esc cancels; clicking away saves; an invalid value keeps the editor

@@ -27,9 +27,11 @@ test('choice, boolean and date', () => {
   const b = ctl('books', 'owned', true);
   assert.equal(b.c.getValue(), true);
   const d = ctl('authors', 'born', '1929-10-21');
-  const typed = find(d.el, 'input.sdb-typed');
-  typed.value = '1930-01-02';
-  dispatch(typed, 'input');
+  assert.equal(findAll(d.el, 'input').length, 1);
+  const date = find(d.el, 'input.sdb-date');
+  assert.deepEqual([date.getAttr('type'), date.value], ['date', '1929-10-21']);
+  date.value = '1930-01-02';
+  dispatch(date, 'change');
   assert.equal(d.c.getValue(), '1930-01-02');
 });
 test('change, submit and cancel callbacks', () => {
@@ -77,4 +79,36 @@ test('a number with a thousands comma is kept as typed, not read as a decimal', 
   const input = find(el, 'input');
   input.value = '1,000';
   assert.equal(c.getValue(), '1,000');
+});
+
+// SPEC §4, 1 Dec 2026: one date input; link fields suggest notes.
+test('a datetime is one input, stored with a space', () => {
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.yaml');
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, d.tables.get('t').fields[1], '2026-12-01 09:30', { db: d, app: fakeApp({}).app, settings: {} });
+  const input = find(el, 'input.sdb-date');
+  assert.deepEqual([findAll(el, 'input').length, input.getAttr('type'), input.value], [1, 'datetime-local', '2026-12-01T09:30']);
+  input.value = '2026-12-02T18:05';
+  assert.equal(c.getValue(), '2026-12-02 18:05');
+  input.value = '';
+  assert.equal(c.getValue(), '');
+});
+test('a link field suggests notes, stores [[Note]], and allows notes that don\'t exist', () => {
+  const { app } = fakeApp({ 'People/Le Guin.md': '', 'People/Pratchett.md': '', 'Databases/library.yaml': '' });
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, field('authors', 'note'), '[[Le Guin]]', { db, app, settings: {} });
+  const input = find(el, 'input.sdb-link-input');
+  assert.equal(input.value, 'Le Guin');
+  assert.equal(c.getValue(), '[[Le Guin]]');
+  input.value = 'prat';
+  dispatch(input, 'input');
+  assert.deepEqual(findAll(el, '.sdb-link-option').map(textOf), ['Pratchett']);
+  click(find(el, '.sdb-link-option'));
+  assert.equal(c.getValue(), '[[Pratchett]]');
+  input.value = 'Someone New';
+  assert.equal(c.getValue(), '[[Someone New]]');
+  input.value = '[[Le Guin|Ursula]]';
+  assert.equal(c.getValue(), '[[Le Guin|Ursula]]');
+  input.value = '  ';
+  assert.equal(c.getValue(), '');
 });

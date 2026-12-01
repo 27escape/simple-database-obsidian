@@ -177,6 +177,7 @@ export function fakeApp(files = {}, options = {}) {
   const vault = {
     fail: null,
     getFiles: () => [...store.keys()].map((p) => new TFile(p)),
+    getMarkdownFiles: () => [...store.keys()].filter((p) => p.endsWith('.md')).map((p) => new TFile(p)),
     getAbstractFileByPath: (p) => (store.has(p) ? new TFile(p) : null),
     read,
     cachedRead: (f) => vault.cachedReadImpl(f),

@@ -166,7 +166,7 @@
 .sdb-readonly {
   color: var(--text-muted);
 }
-/* Text boxes and dropdowns span the form; a date's picker and typed box share one line. */
+/* Text boxes, dates and dropdowns span the form. */
 .sdb-form .sdb-control {
   width: 100%;
 }
@@ -174,16 +174,17 @@
 .sdb-form .sdb-select {
   width: 100%;
 }
-.sdb-control-date {
-  display: flex;
-  gap: var(--size-4-2);
+.sdb-link-list:not(:empty) {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  margin-top: var(--size-4-1);
 }
-.sdb-control-date .sdb-picker {
-  flex: 0 0 auto;
+.sdb-link-option {
+  padding: var(--size-4-1) var(--size-4-2);
+  cursor: pointer;
 }
-.sdb-control-date .sdb-typed {
-  flex: 1 1 auto;
-  width: auto;
+.sdb-link-option:hover {
+  background: var(--background-modifier-hover);
 }
 .sdb-chip-remove {
   margin-left: var(--size-4-1);
