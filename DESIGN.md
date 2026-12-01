@@ -1,0 +1,721 @@
+# Simple DB for Obsidian: Implementation design
+
+> Companion to [SPEC.md](SPEC.md). The spec says **what** the plugin does; this
+> file says **how** it will be built. Nothing here changes a Decided item in the
+> spec. Where the design has to pick something the spec leaves open, it says so
+> and the choice is listed in section 16.
+
+## 1. Guiding principles
+
+1. **Mobile first in the code, not just the UI.** Only Obsidian's public API and
+   browser APIs. No `fs`, `path`, `child_process` or Electron imports anywhere in
+   `src/`. `isDesktopOnly: false` in the manifest. `tools/check.mjs` enforces this.
+2. **A pure core.** Parsing, validation, the query engine, templates, CSV and
+   schema-change analysis are plain JavaScript with no `obsidian` use, so they
+   run in unit tests under Node and stay reusable if a SQLite version comes later.
+3. **One way to write.** Every change (form, inline edit, delete, schema change,
+   CSV import, image download) goes through one save pipeline that validates,
+   writes the `.bak`, checks for conflicts and writes the file.
+4. **Small data, simple algorithms.** 500 rows and 15 fields per table means the
+   whole file lives in memory and queries can use straightforward loops. No
+   indexes on disk, no caching layers beyond "parsed file per path".
+
+## 2. Tech stack
+
+The plugin follows the conventions of Kevin's other plugins (Threat Modelling,
+Neon Work, Simple Glossary), as in `github.com/27escape/threat-model-obsidian`.
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language | Plain JavaScript, with JSDoc types where they help | Same as Kevin's other plugins; nothing to compile |
+| Build | No bundler. `tools/build.mjs` joins the files in `src/` in the order listed in `tools/files.json` into `dist/simple-db/main.js`, with a `/* @src path */` line before each file | Same build as Threat Modelling, no dependencies |
+| YAML | The [`yaml`](https://eemeli.org/yaml/) library (ISC licence), **vendored** as one committed file, `src/vendor/yaml.js` | Gives line and column for every error and node, needed for R8 and "Validate database". Vendoring keeps the build dependency-free |
+| UI | Plain DOM through Obsidian's `createEl` helpers, plus Obsidian components (`Modal`, `Setting`, `SuggestModal`, `ItemView`, `Menu`) | Looks native, follows the theme, no framework weight on mobile |
+| CSV | Small hand-written RFC 4180 reader and writer in `src/core/csv.js` | About 100 lines; avoids a dependency |
+| Tests | `node --test test/*.test.mjs`, with a small Obsidian stand-in in `test/load.mjs` | Built into Node, as in Threat Modelling |
+| Rules check | `tools/check.mjs` on the built `main.js` and `src/` | Catches desktop-only APIs, network use and writes in the wrong place (§13) |
+
+Because the build joins files into one scope rather than importing modules,
+every top-level name is prefixed `sdb` (for example `sdbParse`, `SdbBlock`) so
+nothing clashes. Type sketches in this document use TypeScript notation only
+because it is short to read; the code is JavaScript.
+
+### 2.1 Vendored YAML
+
+`tools/vendor-yaml.mjs` runs once (and again only to update the library): it
+installs a pinned `yaml` version with `npm install --no-save`, bundles it with
+`npx esbuild` into one file that defines a global `YAML`, adds the licence and
+version as a header comment, and writes `src/vendor/yaml.js`. The file is
+committed and listed first in `tools/files.json`, so the normal build needs no
+npm at all. `tools/check.mjs` skips the line-count limits for `src/vendor/` but
+still runs its banned-API checks on it.
+
+## 3. Architecture
+
+```
+            ┌───────────────────────── Obsidian ─────────────────────────┐
+            │ Vault events · MarkdownPostProcessor · Commands · Settings │
+            └───────────────┬──────────────────────────┬─────────────────┘
+                            │                          │
+                   ┌────────▼────────┐        ┌────────▼────────┐
+                   │ DatabaseRegistry│◄──────►│   UI layer      │
+                   │ (index + cache  │ events │ blocks, views,  │
+                   │  + save pipe)   │        │ forms, editors  │
+                   └────────┬────────┘        └────────┬────────┘
+                            │ uses                     │ uses
+            ┌───────────────▼──────────────────────────▼───────────────┐
+            │ core (pure TS): model · parse · validate · serialize ·   │
+            │ mutate · query engine · template · csv · schema-diff     │
+            └──────────────────────────────────────────────────────────┘
+```
+
+- **core** knows nothing about Obsidian. It turns text into a `Database`,
+  checks it, runs queries over it, applies changes to it, and turns it back
+  into text.
+- **DatabaseRegistry** is the only thing that reads or writes database files.
+  It finds them, caches parsed results, watches for changes and runs the save
+  pipeline.
+- **UI layer** renders code blocks and opens forms and editors. It asks the
+  registry for data and sends it changes. It never touches the vault directly.
+
+## 4. Modules and repo layout
+
+```
+simple-database-obsidian/
+├─ README.md, LICENSE, SPEC.md, DESIGN.md
+├─ CLAUDE.md                      # notes for Claude: read-first list, where things are, rules
+├─ MAP.md                         # every src file with its functions (node tools/map.mjs)
+├─ manifest.json, versions.json   # root manifest is written by the build (Obsidian's plugin list reads it)
+├─ .gitignore, .gitattributes
+├─ .github/workflows/release.yml  # tag push → build, test, attest, draft release
+├─ docs/
+│  ├─ status.md                   # what is released, decided, under consideration; checks to run
+│  ├─ architecture.md             # how the parts fit together (grows out of this file)
+│  ├─ manual-tests.md             # desktop and phone checklist per release
+│  └─ release-notes/X.Y.Z.md      # one per release; becomes the GitHub release text
+├─ src/
+│  ├─ _header.js                  # banner, const { Plugin, … } = require('obsidian')
+│  ├─ manifest.json               # the source manifest (id simple-db)
+│  ├─ vendor/yaml.js              # vendored YAML library (§2.1), never edited by hand
+│  ├─ core/                       # pure: no Obsidian use, tested under Node
+│  │  ├─ model.js                 # Database, Table, FieldDef, Row, Value shapes
+│  │  ├─ problems.js              # Problem: severity, message, line, col, path
+│  │  ├─ field-types/             # one file per type: parse, validate, format, compare, convert
+│  │  ├─ patterns.js              # regex presets and compile/check helpers
+│  │  ├─ dates.js                 # today/now, parsing, formatting (local time)
+│  │  ├─ parse.js                 # YAML text → Database + problems (with positions)
+│  │  ├─ validate.js              # schema checks, row checks, limits, integrity
+│  │  ├─ serialize.js             # Database → YAML text (deterministic)
+│  │  ├─ mutate.js                # insert/update/delete rows, on_delete resolution
+│  │  ├─ schema-diff.js           # staged schema changes → impact report → apply
+│  │  └─ csv.js                   # read/write CSV, import mapping and preview
+│  ├─ query/
+│  │  ├─ lexer.js, parser.js      # → AST with source positions
+│  │  ├─ binder.js                # resolves tables, aliases, fields, params
+│  │  └─ executor.js              # runs bound query → ResultSet
+│  ├─ template.js                 # {{field}}, {{#if}}, {{edit}}, {{count}}, escaping
+│  ├─ registry.js                 # DatabaseRegistry: index, cache, vault events
+│  ├─ save-pipeline.js            # conflict check, .bak, write (one of the few files that write)
+│  ├─ note-write.js               # writes view: back into a code block (§8.3)
+│  ├─ block-config.js             # parse + validate sdb block YAML, merge layout
+│  ├─ block.js                    # SdbBlock, a MarkdownRenderChild per code block
+│  ├─ views/                      # table.js, list.js, cards.js, template-view.js, cells.js, pager.js
+│  ├─ ui/
+│  │  ├─ controls/                # one input control per field type, shared by form + inline edit
+│  │  ├─ row-form.js              # data entry form
+│  │  ├─ delete-modal.js          # restrict / cascade / set_null confirmations
+│  │  ├─ schema-editor.js         # ItemView with staged changes
+│  │  ├─ validate-panel.js        # side panel listing problems
+│  │  ├─ database-picker.js       # SuggestModal for hotkey entry
+│  │  ├─ csv-import.js            # mapping + preview
+│  │  └─ conflict-modal.js        # Reload / Overwrite
+│  ├─ images/
+│  │  ├─ resolve.js               # vault link or URL → src, with checks
+│  │  └─ download.js              # requestUrl → createBinary → rewrite field
+│  ├─ csv-files.js                # export writes a .csv next to the database
+│  ├─ commands.js                 # static and per-database commands, ribbon button
+│  ├─ settings.js                 # settings, defaults, settings tab
+│  ├─ plugin.js                   # SimpleDbPlugin: wires everything up
+│  └─ styles.css                  # all plugin CSS, theme variables only
+├─ test/
+│  ├─ load.mjs                    # loads the real src files with an Obsidian stand-in
+│  ├─ *.test.mjs                  # parse, serialize, query, template, mutate, csv, samples…
+│  └─ fixtures/                   # small YAML files, good and broken, and golden outputs
+├─ tools/
+│  ├─ files.json                  # build order: header, manifest, js list, css list
+│  ├─ build.mjs                   # → dist/simple-db/{main.js,styles.css,manifest.json} + sample vault copy
+│  ├─ check.mjs                   # rules a test can't check (§13)
+│  ├─ map.mjs                     # writes MAP.md
+│  ├─ vault-docs.mjs              # copies README.md and docs into "sample vault/Guide/" as notes
+│  ├─ vendor-yaml.mjs             # refreshes src/vendor/yaml.js (§2.1)
+│  ├─ chinook/                    # convert.mjs, mapping.mjs, README.md (§14.2)
+│  ├─ setup-repo.sh               # git and GitHub set-up, once (§14.3)
+│  └─ release.sh                  # check, version, tag, push, publish (§14.3)
+└─ sample vault/                  # note the space, as in Kevin's other plugins
+   ├─ Welcome.md                  # the "Start here" note
+   ├─ Guide/                      # README and docs as notes, generated by the build: never edit
+   ├─ Examples/                   # one note per feature (views, joins, params, templates…)
+   ├─ Databases/
+   │  ├─ library.yaml, contacts.yaml, projects.yaml, recipes.yaml, broken.yaml
+   │  ├─ store.yaml, music.yaml, LICENSE-chinook.md
+   │  └─ import-me.csv
+   ├─ Attachments/                # small freely licensed images
+   └─ .obsidian/
+      ├─ community-plugins.json   # ["simple-db"]
+      └─ plugins/simple-db/        # the build's copy, git-ignored; no data.json needed (defaults fit)
+```
+
+The plugin is named Simple DB, with id `simple-db` (Decided). Files have one job
+each, with a target of 400 lines and a cap of 500, checked by `tools/check.mjs`.
+
+## 5. Data model (src/core/model.js)
+
+```ts
+type FieldType = 'text' | 'boolean' | 'autoindex' | 'choice' | 'tags' | 'number'
+  | 'float' | 'ref' | 'date' | 'datetime' | 'link' | 'multichoice' | 'image';
+
+interface FieldDef {
+  name: string; type: FieldType; label?: string;
+  required: boolean; unique: boolean; default?: unknown;
+  options: Record<string, unknown>;      // type-specific: max_length, patterns, table, on_delete…
+  pos: SourcePos;                        // where it was declared, for messages
+}
+
+interface Table {
+  name: string; label?: string;
+  fields: FieldDef[];                    // schema order
+  primaryKey: string;                    // autoindex field or primary_key
+  nextId?: number;
+  rows: Row[];
+  extraKeys: Map<Row, Record<string, unknown>>; // unknown row keys, kept untouched
+}
+
+type Row = { values: Record<string, Value>; pos: SourcePos };
+type Value = string | number | boolean | string[] | null;
+
+interface Database {
+  name: string; path: string; version: number;
+  tables: Map<string, Table>;
+  queries: Map<string, SavedQuery>;
+  views: Map<string, SavedView>;
+  defaultTable?: string;
+  status: 'ok' | 'readonly';             // readonly after parse or schema errors
+  problems: Problem[];
+  sourceHash: string;                    // hash of the text it came from (conflict check)
+}
+```
+
+**Field types are plug-ins inside core.** Each file in `core/field-types/`
+implements one interface:
+
+```ts
+interface FieldTypeImpl {
+  validateDef(def: FieldDef, db: Database): Problem[];  // options make sense?
+  coerce(raw: unknown): Value | Invalid;                // YAML value → Value
+  validate(v: Value, def: FieldDef, ctx: RowContext): string | null;
+  compare(a: Value, b: Value): number;                  // ORDER BY, < > BETWEEN
+  toYaml(v: Value): unknown;                            // stable output form
+  toCsv(v: Value): string; fromCsv(s: string): Value | Invalid;
+  convertFrom(v: Value, from: FieldType): Value | Invalid; // schema type change
+}
+```
+
+The form controls (`ui/controls/`) and display cells (`views/cells.js`) are the
+matching UI half, also one per type. Adding a type later (for example `link` or
+`multichoice` if accepted) means one core file, one control and one cell.
+
+## 6. YAML parsing, validation and saving
+
+### 6.1 Load
+
+1. `registry` reads the text with `vault.cachedRead`.
+2. `parse.js` uses `YAML.parseDocument` (vendored library) with a `LineCounter`. Any YAML error
+   becomes a `Problem` with line and column, and the database is marked
+   `readonly` (spec: never write a file you can't parse).
+3. The document is walked into the model. Every table, field and row keeps its
+   source position, so later problems can name a line.
+4. `validate.js` runs three passes, each producing problems with a severity:
+   - **Schema (error → read-only):** unknown type, bad options, bad name, two
+     autoindex fields, missing primary key, ref to a missing table or to a table
+     without a primary key, a pattern that doesn't compile.
+   - **Limits (warning, blocks adds only):** more than 15 fields (the autoindex
+     field counts) or 500 rows.
+   - **Version:** a missing `version` is a warning and is read as 1; the plugin
+     writes `version: 1` on the next save. A version higher than the plugin
+     knows makes the file read-only, with a message to update the plugin.
+   - **Data (warning):** value fails its type or options, duplicate unique
+     value, dangling ref, unknown row key, duplicate database name.
+5. Result is cached by path together with `sourceHash`.
+
+### 6.2 Serialize (deterministic output)
+
+Output is generated, not patched, so it is the same for the same data:
+
+- Top-level key order: `version`, `default_table`, `tables`, `queries`, `views`.
+- Table key order: `label`, `primary_key` or `next_id`, `fields`, `rows`.
+- Fields in schema order with keys in a fixed order (`type`, `label`,
+  `required`, `unique`, `default`, then type options alphabetically).
+- **Rows as one flow mapping per line** (Decided), as in the spec example:
+  `- { id: 1, title: A Wizard of Earthsea, ... }`. One row per line keeps git and
+  sync diffs to one line per edited row. Keys in schema order, empty values
+  omitted, unknown keys appended at the end unchanged.
+- Rows sorted by primary key.
+- Strings are quoted only when YAML needs it, plus always for dates, datetimes
+  and anything that looks like a number, boolean or null, so a value never
+  changes type on a round trip (`"1929-10-21"`, `"007"`, `"yes"`).
+- Saved query SQL uses a folded block (`sql: >`) when it is longer than one line.
+
+Because the file is regenerated, comments in it are lost on save (Decided).
+Golden-file tests pin this format.
+
+### 6.3 Save pipeline (src/save-pipeline.js)
+
+Every write calls `save(db, mutateFn)`:
+
+1. Refuse if the database is `readonly`.
+2. Apply `mutateFn` to a **copy** of the model (core `mutate.js`), then run full
+   validation on the copy. Errors stop the save and are returned to the caller
+   (the form or cell shows them). The cached model is untouched.
+3. Serialize the copy.
+4. Read the file from disk (`vault.read`, not the cache). If its hash differs
+   from `sourceHash`, stop and show the Reload / Overwrite prompt.
+5. If `.bak` is on, write the current disk text to `name.yaml.bak`
+   (`vault.adapter.write`, replacing the previous one).
+6. Write the new text with `vault.modify`, in one call.
+7. Update the cache and `sourceHash`, then emit `changed(dbName)`.
+
+Saves to the same file are queued, so two quick edits never race each other.
+The registry ignores the `modify` vault event caused by its own write (matched
+by hash) so blocks don't re-render twice.
+
+### 6.4 Watching the folder
+
+The registry listens to vault `create`, `modify`, `rename` and `delete` for
+`.yaml` and `.yml` files under the database folder. On any change it drops the cache entry,
+re-indexes names (for the duplicate-name rule and per-database commands) and
+emits `changed`. Files are parsed lazily, on first use.
+
+## 7. Query engine (src/query)
+
+### 7.1 Pipeline
+
+`sql text → lexer → parser (AST) → binder (checked against schema) → executor → ResultSet`
+
+- **Lexer:** keywords are case-insensitive; identifiers are case-sensitive
+  (matching field names); strings in single quotes with `''` escape; numbers;
+  `:param`; `--` comments. Every token keeps its offset so errors give line and
+  column.
+- **Parser:** recursive descent for exactly the grammar in SPEC §6. Precedence:
+  `OR` < `AND` < `NOT` < comparison / `LIKE` / `IN` / `BETWEEN` / `IS`. Anything
+  outside the subset gets a friendly error ("GROUP BY is not supported in Simple
+  DB queries, at column 41").
+- **Binder:** resolves `FROM` and `JOIN` tables and aliases, expands `*`,
+  resolves every field reference (bare names must be unambiguous), checks each
+  `JOIN ... ON` is a ref field equal to the target's primary key, checks
+  parameters are supplied, and types literals against the field they meet
+  (`date` fields compare with date strings, `today` and `now` are resolved once
+  per run). Unknown names get a "did you mean" hint by edit distance.
+- **Executor:** works on the in-memory rows.
+  1. Start from the `FROM` table's rows.
+  2. Each join looks up the target row through a `Map` from primary key to row,
+     built once per run. Inner join drops rows with no match; `LEFT JOIN` keeps
+     them with nulls. Cost is linear, far under the spec's "few thousand pairs".
+  3. Filter with `WHERE`. Comparisons with null are false; only `IS NULL` /
+     `IS NOT NULL` see nulls. `LIKE` compiles to a case-insensitive regex.
+     `CONTAINS` checks list membership (case-insensitive).
+  4. Sort with each field type's `compare`; nulls sort last in both directions;
+     ties keep primary key order so output is stable.
+  5. Apply `LIMIT` / `OFFSET`, then project.
+
+### 7.2 ResultSet
+
+```ts
+interface ResultSet {
+  columns: { key: string; label: string; source?: { table: string; field: string };
+             editable: boolean }[];
+  rows: { pk: Value; cells: Value[] }[];   // pk of the FROM table, always present
+  mainTable: string;                       // FROM table, for Add row and edits
+}
+```
+
+`editable` is true only for plain columns from the `FROM` table that are not the
+autoindex field (spec §9). Joined columns carry their source so the view can
+link to that row's form.
+
+`COUNT(*)` (Decided) is a small special case: the parser accepts it as the only
+item in the `SELECT` list (with an optional `AS name`), and the executor runs
+joins and `WHERE` as usual, then returns one row holding the count, with no
+pk and nothing editable. `ORDER BY` and `LIMIT` are refused with it.
+
+## 8. Code blocks and views
+
+### 8.1 Block lifecycle
+
+`registerMarkdownCodeBlockProcessor('sdb', …)` creates an `SdbBlock`
+(`MarkdownRenderChild`) for each block:
+
+1. Parse the block body as YAML and check its keys (`block-config.js`). Unknown
+   keys are an error with a hint.
+2. Merge settings: saved view (`layout`) ← saved query's default view ← block keys.
+3. Ask the registry for the database. Unknown name, duplicate name or a
+   read-only file render the red error box (spec §7) and stop.
+4. Bind and run the query, render the chosen view.
+5. Subscribe to `changed(db)`; on change, re-run and re-render, keeping scroll
+   position and the current page. Unsubscribe on unload.
+
+Errors are always caught inside the block, so one bad block never breaks the note.
+
+### 8.2 Views
+
+All four views take the same input: `ResultSet`, merged view settings and an
+`EditContext` (database, main table, editable flag).
+
+- **Table:** an HTML `<table>`. Header tap sorts in memory for this session.
+  Editable cells open the inline editor (8.4). A row `⋯` menu (Obsidian `Menu`)
+  has Edit row and Delete row. Pagination at the "rows per page" setting.
+- **List:** title field plus up to two secondary fields; tap opens the form.
+- **Cards:** CSS grid of cards; tap opens the form; menu has Delete.
+- **Template:** see 8.5.
+- **Mobile fallback:** when `Platform.isMobile` and the table has more than N
+  visible columns (setting, default 5), render Cards instead unless
+  `mobile_fallback: false`.
+
+Display cells come from `views/cells.js`: checkbox for boolean (tickable in
+place), display field for ref (with a link to the target row), chips for tags,
+wikilink for link, image element for image, formatted date.
+
+### 8.3 View switcher (writes back to the note)
+
+The block's header bar has table, list, cards and template buttons (mockup C).
+Choosing one re-renders at once and then writes `view: <type>` into the code
+block itself (Decided):
+
+1. `ctx.getSectionInfo(el)` from the code block processor gives the note's
+   path and the block's first and last lines.
+2. `app.vault.process(note, fn)` reads the note and, inside `fn`, checks the
+   lines still hold the same block text that was rendered. If the note changed
+   meanwhile, the write is skipped and the view only changes for now.
+3. `fn` replaces an existing top-level `view:` line in the block or adds one
+   after `db:`, leaving every other line as typed.
+
+Obsidian re-renders the block after the note changes, with the new view. If
+`getSectionInfo` returns nothing (for example in an embedded note) or the block
+has `editable: false`, the switch is temporary. Choosing template on a block
+with no template shows a hint instead.
+
+### 8.4 Inline editing
+
+Clicking an editable cell swaps it for the same control the form uses
+(`ui/controls/`). Enter or blur saves, Esc cancels. Saving calls
+`registry.save(db, d => updateRow(d, table, pk, { field: value }))`. A
+validation error keeps the editor open with the message under it. On success,
+the `changed` event re-runs the query, so a row that no longer matches the
+`WHERE` disappears (spec §9). Boolean checkboxes save on tick without an editor.
+
+### 8.5 Template view
+
+`template.js` is a small purpose-built engine, not Handlebars:
+
+- Tokens: `{{field}}`, `{{alias}}`, `{{field.text}}`, `{{#if field}}…{{/if}}`
+  (nesting allowed), `{{edit}}`, and `{{count}}` in before and after only.
+- Values are escaped for Markdown and HTML before insertion, so a value can't
+  inject formatting.
+- `{{edit}}` and image values can't be expressed in Markdown safely, so the
+  engine emits a unique placeholder token for each one (a short random marker
+  per render). After the generated Markdown is rendered with
+  `MarkdownRenderer.render`, a post-pass finds the markers in the DOM and
+  replaces them with an edit button (bound to that row's pk) or an `<img>`
+  element sized for the view.
+- Rows are joined with a single newline; `template_before` and
+  `template_after` wrap them; `template_empty` replaces all three when there are
+  no rows. `*_file` variants are read through the vault and cached until that
+  note changes.
+- The whole output is rendered as one Markdown string, so a Markdown table
+  built from before, rows and after stays one table.
+
+## 9. Editing flows
+
+### 9.1 Row form (RowFormModal)
+
+- Built from the table's fields in schema order, one control per type.
+  Autoindex shows the next id, read-only. Defaults (`today`, `now`, fixed values)
+  are filled when the form opens.
+- Validation runs on each change using the same core `validate` as the save,
+  with messages under the field. Save is disabled until the row is valid.
+- Buttons: Cancel, Save and add another, Save.
+- Ref fields use a searchable picker over the target's display field. Its last
+  entry is "New *label*…" (Decided), which opens a second `RowFormModal` for the
+  target table on top. Saving that form runs its own save at once, because the
+  new row must exist before anything can point to it, and the picker then
+  selects the new key. If the first form is cancelled afterwards, the new
+  target row stays, and a notice says so. Nesting stops at one level: the
+  picker inside the second form has no "New…" entry.
+- Tags fields accept new values; on save, new values are appended to the
+  field's `options` in the same write.
+- On mobile the modal is full-screen (CSS on `.is-mobile`).
+
+### 9.2 Delete (delete-modal.js + core/mutate.js)
+
+`planDelete(db, table, pk)` walks every ref field pointing at the table and
+returns a plan: rows to delete, rows to clear, and any `restrict` blockers. It
+follows cascades transitively and guards against cycles (self-references). If
+any blocker exists the whole delete is refused and the modal lists the blocking
+rows with links. Otherwise the modal shows what will happen and the plan is
+applied in one save. In v1 only `restrict` is selectable, but the planner
+handles all three so accepting cascade and set_null later is a UI change only.
+
+### 9.3 Schema editor (SchemaEditorView)
+
+An `ItemView` tab per database, with a sub-tab per table (mockup A).
+
+- Changes are **staged** as a list of operations (`addField`, `removeField`,
+  `renameField`, `changeType`, `changeOptions`, `reorder`, `addTable`,
+  `removeTable`, `renameTable`).
+- `schemaDiff.analyse(db, ops)` (pure) returns the impact report: rows losing
+  data, rows that fail `required`, failed type conversions, now-invalid values,
+  dangling refs, saved queries and views that mention a removed or renamed
+  field (found by parsing their SQL with the query parser, not by text search).
+- For a rename, the editor offers to update those saved queries and views in
+  the same save (Decided). The query text is rewritten only at the identifier
+  tokens the lexer found, so spacing and the rest of the SQL stay as typed.
+  Code blocks in notes are never rewritten.
+- The warning box shows the report; Apply calls `save` with
+  `schemaDiff.apply`. The 15-field meter and limit come from the same core limits.
+- Removing a table referenced by others is refused, as the spec says.
+
+### 9.4 CSV
+
+- **Export:** `csv.write(table or ResultSet)` → `vault.create` next to the
+  database file (name `library-books.csv`, suffixed with a number if taken).
+- **Import:** pick a CSV in the vault, pick a table. `csv.preview` maps headers
+  to fields, coerces and validates every row (ref by key or by display value),
+  and counts how many fit under 500. The modal shows mapping, failing rows and
+  reasons; confirm imports valid rows in one save.
+
+## 10. Images
+
+- `images/resolve.js` turns a stored value into a display source: a vault link
+  goes through `metadataCache.getFirstLinkpathDest` then `vault.getResourcePath`;
+  an https URL is used directly unless "Block images from the web" is on.
+  Extension checks (png, jpg, gif, webp, svg) happen in validation and here.
+- `<img loading="lazy" decoding="async">` gives lazy loading on all platforms;
+  pages of 50 rows limit how many exist at once. `onerror` swaps in the
+  placeholder.
+- Sizes are CSS classes per view (`sdb-img-small|medium|large`) or an inline
+  height when a pixel value is set. The file is never changed.
+- Download and store uses `requestUrl` (works on mobile, avoids CORS), checks
+  the content type, writes with `vault.createBinary` into the attachments
+  folder (de-duplicating names), then rewrites the field through `save`. The
+  "Download web images" command does the same for every URL value in a
+  database, in one save at the end.
+
+## 11. Settings, commands and hotkeys
+
+- `settings.js` holds the settings table from SPEC §10 plus a per-database
+  "show quick entry command" map. The tab shows a found-file count under the
+  folder setting (mockup H) and states that comments are not kept and that
+  `.bak` is a single copy.
+- Static commands: New database, Edit schema, Browse table, Validate database,
+  Insert query block, Open database list, Export table to CSV, Import CSV into
+  table, Download web images.
+- One "Add row to *name*" command per database (Decided), registered from the
+  registry index and opening `default_table` or asking for a table. Obsidian
+  has no public way to remove a command, so on rename or delete the old command
+  stays registered until reload but does nothing except show "Database not
+  found"; new databases are added immediately (Decided: accepted).
+- The database list (`DatabasePicker`, a `SuggestModal`): Enter opens the entry
+  form, Shift+Enter browses the table (Decided). Shown in the modal's
+  instructions footer.
+- No default hotkeys are shipped. The "Start here" note in the sample vault
+  explains how to bind them.
+- **Open default database** (Decided): a command plus a ribbon button (the
+  ribbon is also how phones reach it). `resolveTargetDb()` picks the database:
+  1. the active Markdown note's frontmatter, read with
+     `app.metadataCache.getFileCache(file)?.frontmatter?.simpledb`; if it is a
+     string that matches a database name in the registry index, use it;
+  2. otherwise the "Default database" setting;
+  3. otherwise open the database list.
+  A property that matches no database shows a notice naming the value and
+  opens the database list. A duplicate database name shows the usual
+  duplicate-name error. The chosen database then opens its `default_table`
+  form, or the table picker. The property name is the fixed string
+  `simpledb`, matching the `sdb` naming.
+- The settings tab's "Default database" is a dropdown of the databases in the
+  registry index, plus "None". If the chosen file is renamed, the setting
+  follows the rename (registry rename event); if it is deleted, the setting
+  falls back to None.
+
+## 12. Mobile considerations
+
+- No Node or Electron APIs (checked by `tools/check.mjs`); `requestUrl` instead of `fetch` for
+  downloads; vault API for every file operation.
+- Native `<input type="date">` and `<input type="datetime-local">` for pickers,
+  with a text input beside them for typed values; seconds kept only if typed.
+- Touch targets at least 44 px; forms full-screen; dialogs styled as bottom
+  sheets on `.is-mobile` (mockup J).
+- Card fallback for wide tables; horizontal scroll inside the block otherwise.
+- Pagination and lazy images keep 500-row tables light. Parsing a 500-row file
+  is a few milliseconds; the registry caches it so typing in a note doesn't
+  re-parse.
+- Manual test pass on iOS and Android before each release (§13).
+
+## 13. Testing approach
+
+| Layer | How | Examples |
+|---|---|---|
+| Field types | Unit tests per type | coerce, validate, compare, CSV round trip, type conversion table |
+| Parse and validate | Fixture files in `test/fixtures/` with expected problem lists (severity, line, col) | bad indentation, unknown type, dangling ref, over-limit file |
+| Serializer | Golden files; round trip `parse → serialize → parse` must equal; serialize twice must be byte-identical | quoting of `"007"`, dates, unknown keys kept |
+| Query engine | Table-driven tests: SQL + fixture db → expected rows; error tests check message and column | joins, LEFT JOIN nulls, LIKE escapes, null ordering, params, COUNT(*) |
+| Template engine | Input/output pairs | escaping, nested `#if`, before/after/empty, `{{edit}}` markers |
+| Mutations | Unit tests on `planDelete`, `next_id`, unique, schema diff impact | restrict chain, cascade cycles, rename updates |
+| CSV | Quotes, commas, newlines in cells, BOM, `;` lists, preview counts | |
+| Save pipeline and note writes | Vault stand-in in `test/load.mjs` | conflict detection, `.bak` written first, queued saves, read-only refusal, view switcher refusing a changed note |
+| Sample vault | `test/samples.test.mjs` loads every database in `sample vault/Databases/`, expects no problems (except `broken.yaml`, which must give its expected list), runs every saved query and every `sdb` block in the example notes, and checks every field type appears at least once | runs with the unit tests |
+| Generated notes | A test checks `sample vault/Guide/` matches what `tools/vault-docs.mjs` would write | as in Threat Modelling |
+| UI | Manual checklist in `docs/manual-tests.md`, run on desktop and one phone per release, using the sample vault | inline edit, form, schema apply, mobile fallback |
+
+`tools/check.mjs` (run after the build) checks what a test can't, following
+Threat Modelling's:
+
+- the built `main.js` has no `eval`, `new Function`, shell or file-system
+  access, system notifications or HTML strings (`innerHTML` and friends);
+- network use (`requestUrl`) appears only in `src/images/download.js`;
+- vault writes (`vault.modify`, `create`, `createBinary`, `process`,
+  `adapter.write`, `fileManager`) appear only in `save-pipeline.js`,
+  `note-write.js`, `csv-files.js`, `images/download.js` and the New database
+  command;
+- every `src` file is listed in `tools/files.json`, and file sizes are within
+  the target and cap (except `src/vendor/`).
+
+The release workflow runs the build, `node --test` and `tools/check.mjs`.
+
+## 14. Sample vault, Chinook, setup and release
+
+### 14.1 Sample vault (following Threat Modelling)
+
+- The folder is `sample vault/` (with a space). Open it in Obsidian as a vault
+  and the plugin is already there and enabled.
+- `node tools/build.mjs` copies `main.js`, `styles.css` and `manifest.json` into
+  `sample vault/.obsidian/plugins/simple-db/`. Those three files are
+  **git-ignored**, so the repo never holds a stale build; anyone who clones it
+  runs the build once. No `data.json` is committed: the default settings, with the
+  database folder `Databases/`, are what the sample vault needs.
+- `.gitignore` also leaves out Obsidian's own per-user files in the vault
+  (`workspace*.json`, `app.json`, `appearance.json`, `core-plugins*.json`,
+  `graph.json`, `.trash/`), plus files made while trying the plugin: `*.bak`
+  next to the sample databases and CSV exports.
+- The build also runs `tools/vault-docs.mjs`, which copies `README.md` and the
+  user docs into `sample vault/Guide/` as notes, with links fixed for
+  Obsidian. They are generated: never edit them there.
+- `Welcome.md` is the "Start here" note: what each database and example shows,
+  and which hotkeys to bind.
+- Hand-made databases from SPEC §12 cover every field type; `Examples/` has
+  one note per feature so each can be read on its own.
+
+### 14.2 Chinook conversion (tools/chinook)
+
+- **Source:** the SQLite file from the `lerocha/chinook-database` GitHub
+  repository, pinned to a release tag and checked by SHA-256. It is downloaded
+  into `tools/chinook/source/` (git-ignored); the converted YAML is committed.
+- **Reader:** `sql.js` (SQLite compiled to WebAssembly), installed only when
+  the script runs, with `npm install --no-save`, so the repo has no
+  dependencies to install and no native build is needed.
+- **Trimming:** artists ordered by id; keep adding artists while the running
+  track count stays under 500, up to 25 artists. Albums and tracks follow those
+  artists. Genres keep all 25. Invoices keep all 412. The script prints the final
+  counts and fails if they differ from SPEC §12.
+- **Mapping:** declared in `mapping.mjs`, one entry per output field (source
+  column, target name in snake_case, type, options). Notable rules:
+  - Employees: 15 columns minus Fax = 14 fields; `title` becomes a `choice` from
+    the distinct values; `reports_to` is a self `ref`; dates trimmed to
+    `YYYY-MM-DD`.
+  - Customers: `support_rep_id` is a `ref` to employees; `country` is `tags`
+    with the distinct countries as starting options (holding one value);
+    email, phone and postcode get patterns. Chinook phone numbers are in many
+    national formats, so the phone pattern is a permissive custom one; the
+    script validates every value against the patterns and fails on any miss.
+  - Invoices: `customer_id` ref, `invoice_date` as `date`, `total` as `float`
+    with 2 decimals. Billing address columns kept.
+  - Tracks: `album_id` and `genre_id` refs; `media_type` as `choice` from the
+    MediaType names; `milliseconds` and `bytes` as `number`; `unit_price` as
+    `float`; `playlists` as `tags` built from PlaylistTrack.
+- **Output:** written through the plugin's own `src/core/serialize.js` (loaded
+  the same way as the tests load it), then parsed and validated with
+  `src/core/validate.js`, so the sample files are exactly what the plugin would
+  write and are guaranteed valid. `LICENSE-chinook.md` is copied from the
+  source repository.
+
+### 14.3 Setup and release tools
+
+Adapted from Threat Modelling's `tools/`, reading the plugin's name, id and
+manifest path from `tools/files.json` and the manifest, so they aren't tied to
+one repo. Threat Modelling's web-app, Pele and diagram tools
+(`build-web.mjs`, `web-check.mjs`, `doc-images.mjs`, `dom-check.mjs`,
+`render-check.mjs`) have no counterpart here and are left out.
+
+- **`tools/setup-repo.sh [--dry-run] [--yes] [--name] [--owner] [--private] [--topic]`**,
+  run once and safe to rerun: `git init -b main` and a first commit (or adopt
+  an existing GitHub repo's history without overwriting local files), set
+  `origin` and create the public GitHub repo with `gh` if it's missing, set
+  the description from the manifest and the topics `obsidian`,
+  `obsidian-plugin` plus extras (`yaml`, `database`), and check the release
+  workflow is there.
+- **`tools/release.sh [X.Y.Z] [--dry-run] [--yes] [--no-push]`**: needs
+  `docs/release-notes/X.Y.Z.md` and a clean tree; runs the unit tests, build and
+  `tools/check.mjs`; sets the version in `src/manifest.json` and `versions.json`
+  and commits "Release X.Y.Z"; regenerates `MAP.md`; fast-forwards `main`,
+  tags `X.Y.Z` (no "v"), pushes, waits for GitHub Actions to draft the release,
+  then publishes it with `gh` (or says where to click). Safe to rerun after a
+  stop. The sample vault's build is git-ignored, so there is nothing of it to
+  commit.
+- **`.github/workflows/release.yml`**: on a tag push, checks the tag matches the
+  manifest version, builds, runs `node --test` and `tools/check.mjs`, attests
+  `main.js`, `manifest.json` and `styles.css`, and drafts the release with
+  them and the release notes. A ready-to-open sample vault could be added
+  later as a fourth release file, `sample-vault.zip`, if wanted.
+- **`CLAUDE.md`**, **`MAP.md`** and **`docs/status.md`**, kept up to date the same
+  way as in Threat Modelling. Commits carry no Claude attribution lines.
+
+## 15. Build milestones
+
+Each milestone ends with tests passing and something usable in the sample vault.
+
+| # | Milestone | Delivers |
+|---|---|---|
+| M0 | Scaffold and tools | `tools/` (files.json, build, check, map, vault-docs, vendor-yaml, setup-repo, release), release workflow, CLAUDE.md, docs/status.md, `.gitignore`, empty sample vault with the plugin enabled; run `setup-repo.sh` |
+| M1 | Core model | Field types, parse with positions, validate, deterministic serialize, golden tests; `library.yaml` in the sample vault |
+| M2 | Registry and saving | Folder index, cache, vault events, save pipeline with `.bak` and conflict check, duplicate-name rule |
+| M3 | Query engine | Lexer, parser, binder, executor, `COUNT(*)`, error messages with columns |
+| M4 | Read-only views | `sdb` block, table/list/cards/template views, before/after, layouts, error box, pagination, mobile fallback, view switcher writing back to the note |
+| M5 | Editing | Field controls, row form, "New…" from the ref picker, inline edit, tags growth, delete with restrict, Validate panel |
+| M6 | Schema editor | Staged ops, impact report, apply, rename with saved-query update, new database and new table |
+| M7 | Commands and settings | Settings tab, all commands, database picker, per-database quick entry, default database command and ribbon button with `simpledb` override, Insert query block |
+| M8 | Images | Resolve, lazy load, placeholders, sizes, download and store, Download web images, Block web images |
+| M9 | CSV | Export table and block result, import with preview |
+| M10 | Sample content | All hand-made databases and example notes, `Welcome.md`, Chinook conversion script and output, sample tests |
+| M11 | Mobile and release | iOS and Android pass, accessibility pass, README, release notes, first release with `tools/release.sh` |
+
+M10's hand-made databases grow alongside M1 to M9 (each milestone adds the
+sample that shows its feature); M10 is where they are finished and Chinook is
+added.
+
+## 16. Design decisions
+
+Kevin settled these on 1 December 2026. They are already reflected above.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Keep YAML comments when saving? | No. The file is regenerated in a fixed layout, so comments are lost (§6.2) |
+| 2 | Row layout in the file | One row per line as a flow mapping (§6.2) |
+| 3 | Built plugin in the sample vault | Follow Threat Modelling: the build copies it in and it is git-ignored (§14.1) |
+| 4 | Per-database commands that can't be removed until reload | Accepted (§11) |
+| 5 | Name and id | Simple DB, `simple-db` (check for a clash in the community list before release) |
+| 6 | Second key in the database list | Shift+Enter browses the table (§11) |
+| 7 | Quick entry commands | One per database, using `default_table` (§11) |
+| 8 | "New author…" in the ref picker | Yes, one level deep (§9.1) |
+| 9 | View switcher | Writes `view:` back into the code block (§8.3) |
+| 10 | Remaining spec questions | number and float stay separate; `version` key required; `COUNT(*)` in v1; `.yml` accepted; autoindex counts toward 15; `link` and `multichoice` accepted; two joins, no dot shortcut; renames offer to update saved queries |
+| 11 | Default database | A setting, a command and a ribbon button; the note's `simpledb` property overrides it (§11) |
+| 12 | Setup and release tools | Adapted from Threat Modelling's `tools/` (§14.3) |
+| 13 | Code stack | Plain JavaScript, no bundler, with the `yaml` library vendored as `src/vendor/yaml.js` (§2) |

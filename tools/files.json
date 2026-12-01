@@ -1,0 +1,17 @@
+{
+  "header": "src/_header.js",
+  "manifest": "src/manifest.json",
+  "main": "SimpleDbPlugin",
+  "js": [
+    "src/imports.js",
+    "src/plugin.js"
+  ],
+  "css": [
+    "src/styles.css"
+  ],
+  "vendor": "src/vendor/yaml.js",
+  "vaultDocs": {
+    "README.md": "README",
+    "SPEC.md": "Specification"
+  }
+}
