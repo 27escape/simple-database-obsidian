@@ -7,6 +7,8 @@
     "src/imports.js",
     "src/core/model.js",
     "src/core/problems.js",
+    "src/core/patterns.js",
+    "src/core/field-types/text.js",
     "src/plugin.js"
   ],
   "css": [
