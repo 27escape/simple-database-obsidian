@@ -29,6 +29,7 @@
     "src/views/display.js",
     "src/template.js",
     "src/views/shape.js",
+    "src/note-write.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",

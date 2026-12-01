@@ -71,6 +71,15 @@ export function fakeApp(files = {}, options = {}) {
       if (options.late) setTimeout(() => vault.trigger('modify', new TFile(f.path)), 0);
       else await vault.trigger('modify', new TFile(f.path));
     },
+    async process(f, fn) {
+      const old = need(f.path);
+      const text = fn(old);
+      if (text !== old) {
+        store.set(f.path, text);
+        log.push(`process:${f.path}`);
+      }
+      return text;
+    },
     adapter: {
       async write(p, text) {
         if (vault.fail === 'write') throw new Error('disk full');
