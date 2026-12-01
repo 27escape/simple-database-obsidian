@@ -19,6 +19,7 @@
     "src/core/validate-rows.js",
     "src/core/validate.js",
     "src/core/serialize.js",
+    "src/core/mutate.js",
     "src/query/lexer.js",
     "src/query/parser.js",
     "src/query/values.js",
