@@ -59,6 +59,11 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
   } catch (e) {
     return sdbSaveFail('write', `${file} couldn't be saved: ${e && e.message ? e.message : e}`);
   }
+  // Never write over a file that can't be read now, whatever the caller asked (SPEC §9, R8).
+  if (disk !== old.text) {
+    const onDisk = sdbParse(disk, name, path).problems.find((p) => p.kind === 'parse');
+    if (onDisk) return sdbSaveFail('unreadable', `${file} can't be read on disk, so it wasn't overwritten: ${sdbProblemText(onDisk)}`);
+  }
   if (settings.warnOnConflict && !options.force && sdbHash(disk) !== db.sourceHash) {
     return sdbSaveFail('conflict', `${file} changed on disk since it was loaded`);
   }

@@ -58,10 +58,14 @@ function sdbTextControl(wrap, field, value, ctx, api) {
   api.focus = () => input.focus();
 }
 
-/** A typed number: spaces dropped, one comma read as a decimal point; anything else kept as typed; blank is ''. */
+/**
+ * A typed number: spaces dropped, one comma read as a decimal point; anything else kept as typed; blank is ''.
+ * A comma before exactly three digits (1,000) could be a thousands separator, so it is kept as typed, not guessed.
+ */
 function sdbReadNumber(text) {
   const t = String(text).replace(/\s+/g, '');
   if (t === '') return '';
+  if (/^[-+]?\d{1,3}(,\d{3})+$/.test(t)) return text;
   const n = /^[-+]?\d+,\d+$/.test(t) ? t.replace(',', '.') : t;
   return /^[-+]?(\d+(\.\d*)?|\.\d+)$/.test(n) ? Number(n) : text;
 }
@@ -91,7 +95,12 @@ function sdbBooleanControl(wrap, field, value, ctx, api) {
 function sdbChoiceControl(wrap, field, value, ctx, api) {
   const select = wrap.createEl('select', { cls: 'sdb-select dropdown' });
   select.createEl('option', { text: '', attr: { value: '' } });
-  for (const o of (field.options || {}).options || []) select.createEl('option', { text: o, attr: { value: o } });
+  const options = (field.options || {}).options || [];
+  for (const o of options) select.createEl('option', { text: o, attr: { value: o } });
+  // A hand-entered value that isn't an option stays selectable, so the form never quietly changes it.
+  if (typeof value === 'string' && value !== '' && !options.includes(value)) {
+    select.createEl('option', { text: `${value} (not an option)`, attr: { value } });
+  }
   select.value = sdbAsText(value);
   sdbWireInput(select, api);
   api.getValue = () => select.value;

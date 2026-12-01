@@ -16,13 +16,13 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
         sdbOpenRowMenu(e, env.edit, rs.mainTable, row.pk);
       });
     }
-    if (first !== undefined) sdbRenderCell(card.createDiv({ cls: 'sdb-card-title' }), info[first], row.cells[first], env);
+    if (first !== undefined) sdbRenderViewCell(card.createDiv({ cls: 'sdb-card-title' }), rs, info, row, first, env);
     for (const c of rest) {
       const v = row.cells[c];
       if (!sdbHasValue(v) && v !== false) continue;
       const field = card.createDiv({ cls: 'sdb-card-field' });
       field.createSpan({ cls: 'sdb-card-label', text: rs.columns[c].label });
-      sdbRenderCell(field.createSpan({ cls: 'sdb-card-value' }), info[c], v, env);
+      sdbRenderViewCell(field.createSpan({ cls: 'sdb-card-value' }), rs, info, row, c, env);
     }
   }
   sdbRenderPager(parent, shaped, env.onPage);

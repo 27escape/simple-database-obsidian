@@ -36,6 +36,14 @@ it when something here changes.
   - The Validate panel is a modal; the "Validate database" command and the database picker are M7's.
   - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Images show as their stored text until M8.
+  - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is
+    lost in the re-render; double-tapping "New …" opens two nested forms; the id a new-row form shows can differ from
+    the one it saves after a concurrent insert; whitespace-only text passes `required` and text keys aren't trimmed;
+    `-0` and integers above 2^53 aren't refused; a tags field without `options` starts its list from the new values
+    only; comma-to-add in tags may not fire on Android keyboards and Enter isn't guarded during IME composition; the
+    delete modal repeats its error on retries; joined boolean cells don't open their row; some touch targets (chip
+    remove, multichoice and table checkboxes) are under 44px, the Add-row limit reason is only a tooltip, and
+    full-screen modals use `100vh`; inline choice edits save on pick (fine) but other selects only on blur or Enter.
   - Small M4 gaps found in review, not yet fixed: a bad saved view used through `layout:` can give an unclear
     message; template notes are followed for edits but not renames or deletes, and `[[Note#Heading]]` isn't
     stripped; a non-Markdown `template_file` is read as text; two quick view switches can leave the note and the

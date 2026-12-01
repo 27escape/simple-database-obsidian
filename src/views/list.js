@@ -11,13 +11,13 @@ function sdbRenderList(parent, rs, info, shaped, env) {
       li.addClass('sdb-open-row');
       li.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
     }
-    if (first !== undefined) sdbRenderCell(li.createSpan({ cls: 'sdb-list-title' }), info[first], row.cells[first], env);
+    if (first !== undefined) sdbRenderViewCell(li.createSpan({ cls: 'sdb-list-title' }), rs, info, row, first, env);
     const shown = secondary.filter((c) => sdbHasValue(row.cells[c]) || row.cells[c] === false);
     if (shown.length === 0) continue;
     const sub = li.createSpan({ cls: 'sdb-list-sub' });
     shown.forEach((c, i) => {
       if (i > 0) sub.createSpan({ cls: 'sdb-list-sep', text: ' · ' });
-      sdbRenderCell(sub.createSpan(), info[c], row.cells[c], env);
+      sdbRenderViewCell(sub.createSpan(), rs, info, row, c, env);
     });
   }
   sdbRenderPager(parent, shaped, env.onPage);

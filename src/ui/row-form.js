@@ -1,7 +1,8 @@
 // The row form (SPEC §9, DESIGN §9.1): one control per field in schema order, checked as you type with the same
-// rules as the save; Save stays disabled until the row is valid and while a save runs. Saves go through
-// sdbSaveOrAsk, so a change on disk asks Reload or Overwrite. "New <label>…" in a ref picker opens a nested form
-// (one level) that saves at once.
+// rules as the save; Save stays disabled until the changed fields are valid and while a save runs. An edit writes
+// only the fields that were changed, so a change made elsewhere to another field is kept; one made to the same field
+// asks Reload or Overwrite, and the save re-checks the values against the latest data. "New <label>…" in a ref picker
+// opens a nested form (one level) that saves at once.
 
 class SdbRowFormModal extends Modal {
   /** pk: the row to edit, or null for a new row. options: { nested, onSaved(pk) }. */
@@ -62,7 +63,9 @@ class SdbRowFormModal extends Modal {
     return undefined;
   }
 
+  // The form, filled from values. For an edit, values is also the snapshot a save compares the file with.
   build(values) {
+    this.snapshot = Object.assign({}, values);
     const el = this.contentEl;
     el.empty();
     this.errorEl = el.createDiv({ cls: 'sdb-form-error' });
@@ -99,7 +102,15 @@ class SdbRowFormModal extends Modal {
     const save = buttons.createEl('button', { cls: 'mod-cta', text: 'Save' });
     save.addEventListener('click', () => this.submit(false));
     this.saveButtons.push(save);
+    this.initial = new Map([...this.controls].map(([name, c]) => [name, JSON.stringify(c.getValue())]));
     this.check();
+  }
+
+  // Fields the user changed (every field of a new row).
+  changedFields() {
+    const all = [...this.controls.keys()];
+    if (this.pk === null) return all;
+    return all.filter((name) => JSON.stringify(this.controls.get(name).getValue()) !== this.initial.get(name));
   }
 
   collect() {
@@ -110,10 +121,13 @@ class SdbRowFormModal extends Modal {
     return values;
   }
 
+  // Every field's problem shows; only the changed fields' problems (all, for a new row) block Save, so a bad value
+  // kept from the file doesn't stop an unrelated edit.
   check() {
     const r = sdbCheckRowValues(this.db, this.tableName, this.collect(), this.pk);
     for (const [name, errEl] of this.errorEls) errEl.setText(r.errors[name] || '');
-    this.valid = Object.keys(r.errors).length === 0;
+    const blocking = this.pk === null ? Object.keys(r.errors) : this.changedFields().filter((f) => r.errors[f]);
+    this.valid = blocking.length === 0;
     for (const b of this.saveButtons) b.disabled = !this.valid || this.busy;
     return r;
   }
@@ -126,38 +140,85 @@ class SdbRowFormModal extends Modal {
     this.busy = true;
     for (const b of this.saveButtons) b.disabled = true;
     this.errorEl.setText('');
-    const values = r.values;
+    this.saving = this.save(r.values, again).finally(() => {
+      this.busy = false;
+      if (this.controls) this.check();
+    });
+    return this.saving;
+  }
+
+  async save(values, again) {
+    const changed = this.changedFields();
+    const changes = {};
+    for (const f of changed) changes[f] = values[f];
+    let force = false;
+    if (this.pk !== null) {
+      const clash = await this.changedElsewhere(changed);
+      if (clash === null) return this.errorEl.setText("The change wasn't saved: That row no longer exists");
+      if (clash.length) {
+        const choice = await new Promise((resolve) => new SdbConflictModal(this.app,
+          `Someone else changed ${clash.join(', ')} in this row since the form opened`, resolve).open());
+        if (choice === 'reload') return this.refill("Reloaded the row; your change wasn't saved");
+        if (choice !== 'overwrite') return this.errorEl.setText("The change wasn't saved");
+        force = true;
+      }
+    }
     let savedKey = this.pk;
     const mutate = this.pk === null
       ? (d) => {
+        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, values, null), Object.keys(values));
         savedKey = sdbInsertRow(d, this.tableName, values);
       }
       : (d) => {
-        sdbUpdateRow(d, this.tableName, this.pk, values);
+        const row = sdbFindRow(d.tables.get(this.tableName), this.pk);
+        if (!row) throw new Error('That row no longer exists');
+        const moved = changed.filter((f) => JSON.stringify(sdbNullish(row.values[f])) !== JSON.stringify(sdbNullish(this.snapshot[f])));
+        if (moved.length && !force) throw new Error(`Someone else changed ${moved.join(', ')} in this row; reload the form`);
+        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, Object.assign({}, row.values, changes), this.pk), changed);
+        sdbUpdateRow(d, this.tableName, this.pk, changes);
         const keyName = this.table.primaryKey;
-        if (keyName && values[keyName] !== null && values[keyName] !== undefined) savedKey = values[keyName];
+        if (keyName && changes[keyName] !== null && changes[keyName] !== undefined) savedKey = changes[keyName];
       };
-    this.saving = (async () => {
-      const res = await sdbSaveOrAsk(this.plugin, this.dbName, mutate);
-      this.busy = false;
-      if (!res.ok) {
-        this.errorEl.setText(res.message);
-        this.check();
-        return;
-      }
-      this.saved = true;
-      if (this.options.onSaved) this.options.onSaved(savedKey);
-      if (again) {
-        this.saved = false;
-        this.keptNested = [];
-        this.db = res.db;
-        this.table = this.db.tables.get(this.tableName);
-        this.build(sdbDefaultValues(this.db, this.tableName, new Date()));
-      } else {
-        this.close();
-      }
-    })();
-    return this.saving;
+    const res = await sdbSaveOrAsk(this.plugin, this.dbName, mutate);
+    if (!res.ok) {
+      if (res.reason === 'reloaded') return this.refill(res.message);
+      return this.errorEl.setText(res.message);
+    }
+    this.saved = true;
+    if (this.options.onSaved) this.options.onSaved(savedKey);
+    if (again) {
+      this.saved = false;
+      this.keptNested = [];
+      this.db = res.db;
+      this.table = this.db.tables.get(this.tableName);
+      this.build(sdbDefaultValues(this.db, this.tableName, new Date()));
+    } else {
+      this.close();
+    }
+    return undefined;
+  }
+
+  // The changed fields that someone else changed since the form opened ([] when none), or null if the row is gone.
+  async changedElsewhere(changed) {
+    const got = await this.plugin.registry.get(this.dbName);
+    if (!got.ok) return [];
+    const row = sdbFindRow(got.db.tables.get(this.tableName), this.pk);
+    if (!row) return null;
+    return changed.filter((f) => JSON.stringify(sdbNullish(row.values[f])) !== JSON.stringify(sdbNullish(this.snapshot[f])));
+  }
+
+  // Fill the form again from the row as it is in the file now, and say why.
+  async refill(message) {
+    const got = await this.plugin.registry.get(this.dbName);
+    if (got.ok) {
+      this.db = got.db;
+      this.table = this.db.tables.get(this.tableName);
+      const row = this.pk === null ? null : sdbFindRow(this.table, this.pk);
+      if (this.pk !== null && !row) return this.showOnly('That row no longer exists');
+      this.build(row ? Object.assign({}, row.values) : sdbDefaultValues(this.db, this.tableName, new Date()));
+    }
+    this.errorEl.setText(message);
+    return undefined;
   }
 
   // "New <label>…": a nested form for the target table; its save happens at once, then the picker selects the key.
@@ -178,4 +239,9 @@ class SdbRowFormModal extends Modal {
     form.open();
     return form;
   }
+}
+
+// Inside a save: throw the first problem among fields, so the save is refused with it.
+function sdbThrowRowErrors(check, fields) {
+  for (const f of fields) if (check.errors[f]) throw new Error(`${f}: ${check.errors[f]}`);
 }

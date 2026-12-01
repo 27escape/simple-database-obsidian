@@ -169,3 +169,17 @@ test('a read failure is a refused save, not a rejected promise', async () => {
   const r = await save(rename('Z'));
   assert.deepEqual(plain([r.ok, r.reason, r.message]), [false, 'read', "library.yaml couldn't be read: ENOENT"]);
 });
+
+test('a file that can no longer be read on disk is never overwritten, even with force', async () => {
+  const { app, log, save } = setup();
+  await save(rename('First'));
+  log.length = 0;
+  app.vault.set(P, 'tables: [\n');
+  for (const o of [{}, { force: true }]) {
+    const r = await save(rename('Second'), o);
+    assert.equal(r.reason, 'unreadable');
+    assert.match(r.message, /^library\.yaml can't be read on disk, so it wasn't overwritten: line \d+/);
+  }
+  assert.deepEqual(plain(log), []);
+  assert.equal(app.vault.text(P), 'tables: [\n');
+});

@@ -71,3 +71,10 @@ test('multichoice: ticked options in options order', () => {
   dispatch(boxes[0], 'change');
   assert.deepEqual(plain(c.getValue()), ['a', 'c']);
 });
+
+test('a number with a thousands comma is kept as typed, not read as a decimal', () => {
+  const { el, c } = ctl('books', 'year', null);
+  const input = find(el, 'input');
+  input.value = '1,000';
+  assert.equal(c.getValue(), '1,000');
+});

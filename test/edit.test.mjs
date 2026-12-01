@@ -116,3 +116,66 @@ test('an edit that takes a row out of the WHERE removes it on re-render', async 
   await block.rendering;
   assert.equal(findAll(el, 'tr').length, 2);
 });
+
+// Final review fixes.
+test('an inline save that changes nothing closes the editor, and the next edit saves', async () => {
+  const { app, el, block } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
+  let cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  dispatch(find(cell, 'input'), 'keydown', { key: 'Enter' });
+  await settle();
+  assert.equal(findAll(cell, 'input').length, 0);
+  cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  const input = find(cell, 'input');
+  input.value = 'Earthsea';
+  dispatch(input, 'keydown', { key: 'Enter' });
+  await settle();
+  await block.rendering;
+  assert.match(app.vault.text(P), /title: Earthsea/);
+});
+test('inline: a ref saves when an option is picked, even after the search box lost focus', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, author_id FROM books ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  find(cell, 'input').blur();
+  click(findAll(cell, '.sdb-ref-option').find((o) => textOf(o) === 'Sally Rooney'));
+  await new Promise((r) => setTimeout(r, 250));
+  assert.match(app.vault.text(P), /id: 1, title: A Wizard of Earthsea, author_id: 3/);
+});
+test('inline: leaving a text cell saves it', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  const input = find(cell, 'input');
+  input.value = 'Blurred';
+  input.blur();
+  await new Promise((r) => setTimeout(r, 250));
+  assert.match(app.vault.text(P), /title: Blurred/);
+});
+test('a failed tick is undone and says why', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, owned FROM books ORDER BY id\n');
+  app.vault.fail = 'modify';
+  const box = find(findAll(el, 'tr')[3], 'input');
+  box.checked = true;
+  dispatch(box, 'change');
+  await settle();
+  assert.equal(box.checked, false);
+  assert.match(textOf(find(findAll(el, 'tr')[3], '.sdb-cell-error')), /couldn't be saved: disk full/);
+});
+test('checkboxes tick in cards and lists too', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT title, owned FROM books ORDER BY id\nview: cards\n');
+  const box = find(findAll(el, '.sdb-card')[2], 'input');
+  assert.equal(box.disabled, false);
+  box.checked = true;
+  dispatch(box, 'change');
+  await settle();
+  assert.match(app.vault.text(P), /id: 3, title: Guards! Guards!, author_id: 2, year: 1989, genre: \[fantasy, comedy\], status: read, owned: true/);
+  assert.equal(app.modals.length, 0);
+});
+test('a link inside a card opens the note, not the row form', async () => {
+  const { el } = await show('db: library\nsql: SELECT name, note FROM authors ORDER BY id\nview: cards\n');
+  let stopped = false;
+  dispatch(find(el, 'a.internal-link'), 'click', { stopPropagation() { stopped = true; } });
+  assert.equal(stopped, true);
+});

@@ -33,6 +33,7 @@ function sdbRenderLink(parent, link, env) {
   const a = parent.createEl('a', { cls: 'internal-link', text: link.alias || link.target, attr: { 'data-href': link.target, href: link.target } });
   a.addEventListener('click', (e) => {
     e.preventDefault();
+    e.stopPropagation(); // the note opens, not the row form of the card or line around it
     env.app.workspace.openLinkText(link.target, env.sourcePath);
   });
   return a;

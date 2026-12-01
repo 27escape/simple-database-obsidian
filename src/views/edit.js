@@ -12,17 +12,23 @@ function sdbEditContext(plugin, dbName, db, mainTable, settings) {
     openRow: (tableName, pk) => plugin.openRowForm(dbName, tableName, pk),
     deleteRow: (tableName, pk) => plugin.openDelete(dbName, tableName, pk),
     addRow: () => plugin.openRowForm(dbName, mainTable, null),
-    // Check the one field against the row as it is now; save it, or return the message.
+    // Check the one field against the row as it is now, and again inside the save against the latest data.
+    // Returns { ok: true, value } or { ok: false, message }.
     async saveCell(pk, field, raw) {
       const got = await plugin.registry.get(dbName);
-      if (!got.ok) return got.message;
-      const t = got.db.tables.get(mainTable);
-      const row = sdbFindRow(t, pk);
-      if (!row) return 'That row no longer exists';
-      const r = sdbCheckRowValues(got.db, mainTable, Object.assign({}, row.values, { [field]: raw }), pk);
-      if (r.errors[field]) return r.errors[field];
-      const res = await sdbSaveOrAsk(plugin, dbName, (d) => sdbUpdateRow(d, mainTable, pk, { [field]: r.values[field] }));
-      return res.ok ? null : res.message;
+      if (!got.ok) return { ok: false, message: got.message };
+      const row = sdbFindRow(got.db.tables.get(mainTable), pk);
+      if (!row) return { ok: false, message: 'That row no longer exists' };
+      const first = sdbCheckRowValues(got.db, mainTable, Object.assign({}, row.values, { [field]: raw }), pk);
+      if (first.errors[field]) return { ok: false, message: first.errors[field] };
+      const res = await sdbSaveOrAsk(plugin, dbName, (d) => {
+        const now = sdbFindRow(d.tables.get(mainTable), pk);
+        if (!now) throw new Error('That row no longer exists');
+        const r = sdbCheckRowValues(d, mainTable, Object.assign({}, now.values, { [field]: raw }), pk);
+        if (r.errors[field]) throw new Error(r.errors[field]);
+        sdbUpdateRow(d, mainTable, pk, { [field]: r.values[field] });
+      });
+      return res.ok ? { ok: true, value: first.values[field] } : { ok: false, message: res.message };
     },
   };
 }
@@ -36,10 +42,17 @@ function sdbOpenRowMenu(e, edit, tableName, pk) {
   return menu;
 }
 
+// Whether node is el or inside it.
+function sdbInside(el, node) {
+  for (let n = node; n; n = n.parentNode) if (n === el) return true;
+  return false;
+}
+
 /**
- * Swap a cell for its field's control. Enter or blur saves once (a second Enter while saving is ignored); an error
- * keeps the editor open with the message under it; Escape puts the cell back. Success leaves the re-render to the
- * database's change event.
+ * Swap a cell for its field's control. Enter saves once (a second Enter while saving is ignored); leaving the
+ * control saves, checked a moment later so a click inside it (a tag's remove button, a date picker) doesn't count; a
+ * ref or a choice saves as soon as one is picked. An error keeps the editor open with the message under it; Escape
+ * puts the cell back. Once saved the cell shows the new value (a re-render follows when the file changed).
  */
 function sdbEditCell(td, info, value, row, column, env) {
   if (td.editing) return;
@@ -49,47 +62,79 @@ function sdbEditCell(td, info, value, row, column, env) {
   const errEl = td.createDiv({ cls: 'sdb-cell-error' });
   let saving = false;
   let done = false;
-  const restore = () => {
+  const show = (v) => {
     td.editing = false;
     td.empty();
-    sdbRenderCell(td, info, value, env);
+    sdbRenderCell(td, info, v, env);
   };
   const save = async () => {
     if (saving || done) return;
     saving = true;
-    const message = await env.edit.saveCell(row.pk, column.source.field, control.getValue());
+    const res = await env.edit.saveCell(row.pk, column.source.field, control.getValue());
     saving = false;
-    if (message) errEl.setText(message);
-    else done = true;
+    if (!res.ok) {
+      errEl.setText(res.message);
+      return;
+    }
+    done = true;
+    show(res.value);
   };
   control.onSubmit(save);
   control.onCancel(() => {
     if (saving) return;
     done = true;
-    restore();
+    show(value);
   });
-  for (const input of control.el.querySelectorAll('input').concat(control.el.querySelectorAll('select'))) {
-    input.addEventListener('blur', () => {
-      if (!done) save();
-    });
+  const type = info.field.type;
+  if (type === 'ref' || type === 'choice') control.onChange(save);
+  if (type !== 'ref') {
+    for (const input of control.el.querySelectorAll('input').concat(control.el.querySelectorAll('select'))) {
+      input.addEventListener('blur', () => setTimeout(() => {
+        if (done || saving || sdbInside(control.el, document.activeElement)) return;
+        save();
+      }, 150));
+    }
   }
   control.focus();
 }
 
-/** A checkbox for a boolean cell; when onToggle is given it is tickable, and ignores ticks while a save runs. */
+/**
+ * A checkbox for a boolean cell. With onToggle (checked → Promise<{ ok, message }>) it is tickable, ignores ticks
+ * while a save runs, and undoes a tick that couldn't be saved, saying why. Its clicks stay its own.
+ */
 function sdbRenderCheckbox(parent, value, onToggle) {
   const box = parent.createEl('input', { cls: 'sdb-check', attr: { type: 'checkbox' } });
   box.checked = value === true;
   box.disabled = !onToggle;
   if (!onToggle) return box;
+  box.addEventListener('click', (e) => e.stopPropagation());
   let busy = false;
   box.addEventListener('change', async () => {
     if (busy) return;
     busy = true;
     box.disabled = true;
-    await onToggle(box.checked === true);
+    const checked = box.checked === true;
+    const res = await onToggle(checked);
     busy = false;
     box.disabled = false;
+    const old = parent.querySelector('.sdb-cell-error');
+    if (old) old.remove();
+    if (!res.ok) {
+      box.checked = !checked;
+      parent.createDiv({ cls: 'sdb-cell-error', text: res.message });
+    }
   });
   return box;
+}
+
+/** A value in a list line or card: a boolean of an editable column is a tickable checkbox (SPEC §8). */
+function sdbRenderViewCell(parent, rs, info, row, c, env) {
+  const edit = env.edit && env.edit.canEdit ? env.edit : null;
+  const column = rs.columns[c];
+  const value = row.cells[c];
+  if (edit && info[c].kind === 'bool' && column.editable && row.pk !== null && row.pk !== undefined && (value === null || value === true || value === false)) {
+    sdbRenderCheckbox(parent, value, (checked) => edit.saveCell(row.pk, column.source.field, checked));
+    return;
+  }
+  sdbRenderCell(parent, info[c], value, env);
 }

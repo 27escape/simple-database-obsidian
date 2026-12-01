@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus, TFile } from './load.mjs';
 
 const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -143,3 +143,67 @@ test('no problems', async () => {
   await m.ready;
   assert.equal(textOf(find(m.contentEl, '.sdb-no-problems')), 'No problems found');
 });
+
+// Final review fixes: the form writes only what was changed, and never over a change made elsewhere.
+test('a change synced to another field while the form is open is kept', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 1);
+  app.vault.set(P, lib.replace('owned: true, rating: 4.5', 'owned: true, rating: 2.0'));
+  await app.vault.trigger('modify', new TFile(P));
+  setText(m, 'title', 'Earthsea');
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /title: Earthsea, author_id: 1, year: 1968, genre: \[fantasy\], status: read, owned: true, rating: 2\.0/);
+});
+test('the same field changed elsewhere asks; Reload shows the new value and writes nothing', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 1);
+  await p.save('library', (d) => { d.tables.get('books').rows[0].values.title = 'Theirs'; });
+  setText(m, 'title', 'Mine');
+  click(button(m, 'Save'));
+  await new Promise((r) => setTimeout(r, 10));
+  const ask = app.modals[app.modals.length - 1];
+  assert.match(textOf(find(ask.contentEl, 'p')), /changed title in this row since the form opened/);
+  click(findAll(ask.contentEl, 'button').find((b) => textOf(b) === 'Reload'));
+  await m.saving;
+  assert.equal(find(fieldEl(m, 'title'), 'input').value, 'Theirs');
+  assert.match(app.vault.text(P), /title: Theirs/);
+  assert.doesNotMatch(app.vault.text(P), /Mine/);
+});
+test('Reload after a file conflict refills the form from the file', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', 1);
+  app.vault.set(P, lib.replace('A Wizard of Earthsea', 'From Sync'));
+  setText(m, 'title', 'Mine');
+  click(button(m, 'Save'));
+  await new Promise((r) => setTimeout(r, 10));
+  click(findAll(app.modals[app.modals.length - 1].contentEl, 'button').find((b) => textOf(b) === 'Reload'));
+  await m.saving;
+  assert.equal(find(fieldEl(m, 'title'), 'input').value, 'From Sync');
+});
+test('values the user never touched are written back as they were, even bad ones', async () => {
+  const { app, p } = await start({ [P]: lib.replace('status: unread, owned: true }', 'status: finished, owned: "yes" }') });
+  const m = await openForm(p, 'books', 5);
+  setText(m, 'title', 'Normal People 2');
+  assert.equal(button(m, 'Save').disabled, false);
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /title: Normal People 2, author_id: 3, year: 2018, genre: \[literary\], status: finished, owned: "yes" \}/);
+});
+test('a ref to a row deleted meanwhile is refused at save', async () => {
+  const { app, p } = await start();
+  await p.save('library', (d) => { sdbInsertRowFn(d); });
+  const m = await openForm(p, 'books', null);
+  setText(m, 'title', 'X');
+  click(findAll(fieldEl(m, 'author_id'), '.sdb-ref-option').find((o) => textOf(o) === 'Iain Banks'));
+  await p.save('library', (d) => { d.tables.get('authors').rows = d.tables.get('authors').rows.filter((r) => r.values.id !== 4); });
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), "The change wasn't saved: author_id: no row in authors has this key");
+  assert.doesNotMatch(app.vault.text(P), /title: X/);
+});
+function sdbInsertRowFn(d) {
+  const a = d.tables.get('authors');
+  a.rows.push({ values: { id: 4, name: 'Iain Banks' }, extra: {}, pos: null, cellPos: {} });
+  a.nextId = 5;
+}
