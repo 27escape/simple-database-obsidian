@@ -22,6 +22,7 @@
     "src/query/lexer.js",
     "src/query/parser.js",
     "src/query/values.js",
+    "src/query/binder.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",

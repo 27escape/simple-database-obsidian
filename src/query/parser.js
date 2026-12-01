@@ -147,13 +147,13 @@ class SdbQueryParser {
     if (t.type !== 'ident') this.fail('Expected a table name');
     this.next();
     let alias = null;
-    if (this.accept('AS')) {
-      if (this.peek().type !== 'ident') this.fail('Expected a name after AS');
-      alias = this.next().value;
-    } else if (this.peek().type === 'ident') {
+    let aliasOffset = null;
+    if (this.accept('AS') && this.peek().type !== 'ident') this.fail('Expected a name after AS');
+    if (this.peek().type === 'ident') {
+      aliasOffset = this.peek().offset;
       alias = this.next().value;
     }
-    return { table: t.value, alias, offset: t.offset };
+    return { table: t.value, alias, offset: t.offset, aliasOffset };
   }
 
   joins(q) {
@@ -191,7 +191,7 @@ class SdbQueryParser {
     const f = this.peek();
     if (f.type !== 'ident' && f.type !== 'kw') this.fail('Expected a field name');
     this.next();
-    return { table: t.value, field: this.raw(f), offset: f.offset };
+    return { table: t.value, field: this.raw(f), offset: f.offset, tableOffset: t.offset };
   }
 
   or() {
