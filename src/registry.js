@@ -10,6 +10,7 @@ class SdbRegistry {
     this.names = new Map(); // name -> sorted paths
     this.cache = new Map(); // path -> { text, db }
     this.listeners = new Set();
+    this.saveQueue = new Map(); // path -> the last save's promise (save-pipeline.js)
   }
 
   /** Call cb(name) on every change to a database. Returns a function that stops it. */

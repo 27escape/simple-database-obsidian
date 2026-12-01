@@ -21,6 +21,7 @@
     "src/core/serialize.js",
     "src/settings.js",
     "src/registry.js",
+    "src/save-pipeline.js",
     "src/plugin.js"
   ],
   "css": [
