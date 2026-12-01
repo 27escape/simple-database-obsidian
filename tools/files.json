@@ -9,6 +9,7 @@
     "src/core/problems.js",
     "src/core/patterns.js",
     "src/core/field-types/text.js",
+    "src/core/field-types/numbers.js",
     "src/plugin.js"
   ],
   "css": [
