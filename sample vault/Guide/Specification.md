@@ -160,13 +160,14 @@ value that fails is not saved, and the form or view shows which field failed and
 
 `date` and `datetime` fields can default to the current moment: `default: today`
 for a date, `default: now` for a datetime. The value is filled in when the form
-opens and can be changed before saving. Every date and datetime input offers both:
+opens and can be changed before saving.
 
-- a picker (the platform's native date and time picker on desktop and mobile), and
-- keyboard entry, accepting `YYYY-MM-DD` for dates and `YYYY-MM-DD HH:MM` or
-  `YYYY-MM-DD HH:MM:SS` for datetimes, always 24-hour (Decided). Typed values are
-  stored in exactly that form, seconds are kept only if entered, and the picker
-  fills in the same form.
+Each date or datetime field is **one input** (Decided, 1 Dec 2026): the platform's own
+date (or date and time) control, which opens a calendar to pick from and also accepts
+typing, in the device's date format (for example 21/10/1929 on a UK machine). Whatever
+way it is entered, the value is stored as `YYYY-MM-DD` for dates and `YYYY-MM-DD HH:MM`
+or `YYYY-MM-DD HH:MM:SS` for datetimes, always 24-hour (Decided); seconds are kept only
+when the control gives them.
 
 Datetimes are stored in local time without a time zone, which fits a personal vault (Decided).
 
@@ -199,6 +200,16 @@ postcode:
     - regex: '[A-Z]{2}[0-9]{4}'
       message: Or a 2-letter, 4-digit site code, such as AB1234
 ```
+
+### Link fields (Decided, 1 Dec 2026)
+
+A `link` field holds a link to a note in the vault, stored as `[[Note]]` or `[[Note|text]]`.
+
+- In the form its label says so, for example "note (link to a note)", whatever the field is called.
+- Its box suggests notes from the vault as you type, and picking one stores `[[Note]]`.
+- A link to a note that doesn't exist yet is allowed. In a view it shows like Obsidian's own
+  unresolved links, and clicking it creates and opens the note, as Obsidian does.
+- Plain text typed without brackets is stored as a link to a note of that name (`Le Guin` becomes `[[Le Guin]]`).
 
 ### Images (Decided)
 
@@ -496,7 +507,7 @@ only until the note is reopened.
 
 - `boolean` shows as a checkbox, which can be ticked in place in table, list and card views. Template view shows ✓ or ✗ (see above).
 - `ref` shows the target's display field, not the raw id.
-- `link` renders as a clickable wikilink. A `link` value must be exactly `[[target]]` or `[[target|alias]]`, checked on save like any other value; anything else is a data problem and shows as plain text.
+- `link` renders as a clickable wikilink. A `link` value must be exactly `[[target]]` or `[[target|alias]]`, checked on save like any other value; anything else is a data problem and shows as plain text. A link to a note that doesn't exist yet shows as unresolved, and clicking it creates the note (see Link fields).
 - `tags` and `multichoice` show as chips.
 
 **Mobile fallback (Decided).** On a phone screen, a table with more than 5
