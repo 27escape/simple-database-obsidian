@@ -252,10 +252,14 @@ function sdbParseQueries(cx, queriesPair) {
 // A > folded block turns line breaks into spaces, so a -- comment would swallow the rest of the query. When the
 // text has one, the block is read again as | literal, keeping its line breaks; otherwise it folds as usual.
 function sdbParseSql(cx, node) {
-  const v = sdbParseJS(cx, node);
-  if (typeof v !== 'string' || !v.includes('--') || !YAML.isScalar(node) || node.type !== 'BLOCK_FOLDED') return v;
-  const literal = YAML.parse(cx.body.slice(node.range[0], node.range[2]).replace(/^>/, '|'));
-  return typeof literal === 'string' ? literal : v;
+  return sdbSqlFromNode(cx.body, node, sdbParseJS(cx, node));
+}
+
+/** value, or for a > folded scalar holding '--', the same block read as | literal from text (the YAML it came from). */
+function sdbSqlFromNode(text, node, value) {
+  if (typeof value !== 'string' || !value.includes('--') || !YAML.isScalar(node) || node.type !== 'BLOCK_FOLDED') return value;
+  const literal = YAML.parse(text.slice(node.range[0], node.range[2]).replace(/^>/, '|'));
+  return typeof literal === 'string' ? literal : value;
 }
 
 function sdbParseViews(cx, viewsPair) {

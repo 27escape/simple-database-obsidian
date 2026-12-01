@@ -25,6 +25,7 @@
     "src/query/binder.js",
     "src/query/conditions.js",
     "src/query/executor.js",
+    "src/block-config.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",
