@@ -19,3 +19,4 @@ export function load(names) {
   const code = o.js.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n') + `\n;({ ${names.join(', ')} })`;
   return vm.runInNewContext(code, { require, module: {}, window: { setTimeout, clearTimeout }, setTimeout, clearTimeout, console });
 }
+export const plain = (x) => JSON.parse(JSON.stringify(x));

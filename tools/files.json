@@ -3,6 +3,7 @@
   "manifest": "src/manifest.json",
   "main": "SimpleDbPlugin",
   "js": [
+    "src/vendor/yaml.js",
     "src/imports.js",
     "src/plugin.js"
   ],

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load } from './load.mjs';
+import { load, plain } from './load.mjs';
 
 const o = JSON.parse(fs.readFileSync(new URL('../tools/files.json', import.meta.url), 'utf8'));
 const manifest = JSON.parse(fs.readFileSync(new URL(`../${o.manifest}`, import.meta.url), 'utf8'));
@@ -26,4 +26,12 @@ test('every file in tools/files.json exists', () => {
 test('the plugin class loads', () => {
   const { SimpleDbPlugin } = load([o.main]);
   assert.equal(typeof SimpleDbPlugin, 'function');
+});
+
+test('the vendored YAML library loads and keeps positions', () => {
+  const { YAML } = load(['YAML']);
+  const lc = new YAML.LineCounter();
+  const doc = YAML.parseDocument('a: 1\nb: [x, y]\n', { lineCounter: lc });
+  assert.deepEqual(plain(doc.toJS()), { a: 1, b: ['x', 'y'] });
+  assert.deepEqual(plain(lc.linePos(doc.contents.items[1].key.range[0])), { line: 2, col: 1 });
 });
