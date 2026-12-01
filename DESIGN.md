@@ -104,7 +104,9 @@ simple-database-obsidian/
 │  │  ├─ patterns.js              # regex presets and compile/check helpers
 │  │  ├─ dates.js                 # today/now, parsing, formatting (local time)
 │  │  ├─ parse.js                 # YAML text → Database + problems (with positions)
-│  │  ├─ validate.js              # schema checks, row checks, limits, integrity
+│  │  ├─ validate.js              # runs the passes: version, limits, primary keys and repair
+│  │  ├─ validate-schema.js       # names, field definitions, refs, saved queries and views
+│  │  ├─ validate-rows.js         # values, required, unique, dangling refs, unknown keys
 │  │  ├─ serialize.js             # Database → YAML text (deterministic)
 │  │  ├─ mutate.js                # insert/update/delete rows, on_delete resolution
 │  │  ├─ schema-diff.js           # staged schema changes → impact report → apply
@@ -187,10 +189,15 @@ interface Table {
   primaryKey: string;                    // autoindex field or primary_key
   nextId?: number;
   rows: Row[];
-  extraKeys: Map<Row, Record<string, unknown>>; // unknown row keys, kept untouched
+  pos: SourcePos;
 }
 
-type Row = { values: Record<string, Value>; pos: SourcePos };
+type Row = {
+  values: Record<string, Value>;         // checked values; a value that fails its
+                                         // type is kept raw, with a data warning
+  extra: Record<string, unknown>;        // unknown row keys, kept untouched
+  pos: SourcePos; cellPos: Record<string, SourcePos>;
+};
 type Value = string | number | boolean | string[] | null;
 
 interface Database {
@@ -206,19 +213,25 @@ interface Database {
 ```
 
 **Field types are plug-ins inside core.** Each file in `core/field-types/`
-implements one interface:
+registers one object in `sdbFieldTypes` (defined in `model.js`):
 
 ```ts
 interface FieldTypeImpl {
-  validateDef(def: FieldDef, db: Database): Problem[];  // options make sense?
-  coerce(raw: unknown): Value | Invalid;                // YAML value → Value
-  validate(v: Value, def: FieldDef, ctx: RowContext): string | null;
-  compare(a: Value, b: Value): number;                  // ORDER BY, < > BETWEEN
-  toYaml(v: Value): unknown;                            // stable output form
-  toCsv(v: Value): string; fromCsv(s: string): Value | Invalid;
-  convertFrom(v: Value, from: FieldType): Value | Invalid; // schema type change
+  options: string[];                                    // its own option keys, in file order
+  checkDef(def: FieldDef, db: Database): string[];      // option problems (schema errors)
+  check(raw: unknown, def: FieldDef, db: Database)      // a non-empty YAML value → Value,
+    : { ok: true; value: Value } | { ok: false; message: string }; // type and options
+  // added by later milestones, when first needed:
+  compare(a: Value, b: Value): number;                  // M3: ORDER BY, < > BETWEEN
+  convertFrom(v: Value, from: FieldType): Value | Invalid; // M6: schema type change
+  toCsv(v: Value): string; fromCsv(s: string): Value | Invalid; // M9
 }
 ```
+
+Empty values (null, `''`, `[]`) never reach `check`: `required` is checked once,
+generically. Unknown keys in a field definition, a table or the top level are
+schema errors with a "did you mean" hint, so only unknown **row** keys are
+kept and written back.
 
 The form controls (`ui/controls/`) and display cells (`views/cells.js`) are the
 matching UI half, also one per type. Adding a type later means one core file,
@@ -262,20 +275,32 @@ Output is generated, not patched, so it is the same for the same data:
 
 - Top-level key order: `version`, `default_table`, `tables`, `queries`, `views`.
 - Table key order: `label`, `primary_key` or `next_id`, `fields`, `rows`.
-- Fields in schema order with keys in a fixed order (`type`, `label`,
-  `required`, `unique`, `default`, then type options alphabetically).
+- Fields in schema order with keys in a fixed order: `type`, `label`, the
+  type's own options in the order its field-type file lists them (for `ref`:
+  `table`, `display`, `on_delete`), then `required`, `unique`, `default`.
+  This is the order SPEC §11's example uses. `required` and `unique` are
+  written only when true.
 - **Rows as one flow mapping per line** (Decided), as in the spec example:
   `- { id: 1, title: A Wizard of Earthsea, ... }`. One row per line keeps git and
   sync diffs to one line per edited row. Keys in schema order, empty values
   omitted, unknown keys appended at the end unchanged.
-- Rows sorted by primary key: numbers numerically, text by plain code-point
-  comparison (`a < b`), never `localeCompare` or `Intl.Collator`, so every
-  device writes the same order (SPEC §3). This is the file order only; views
+- Rows sorted by primary key: numbers numerically, text by Unicode code point
+  (`sdbCompareCodePoints`, which walks `codePointAt`; plain `a < b` compares
+  UTF-16 code units and puts 😀 before ～), never `localeCompare` or
+  `Intl.Collator`, so every device writes the same order (SPEC §3). This is the file order only; views
   sort with each type's `compare`.
 - Strings are quoted only when YAML needs it, plus always for dates, datetimes
   and anything that looks like a number, boolean or null, so a value never
   changes type on a round trip (`"1929-10-21"`, `"007"`, `"yes"`).
-- Saved query SQL uses a folded block (`sql: >`) when it is longer than one line.
+- Saved query SQL is trimmed on load and written on one line; SQL that holds
+  line breaks is written as a literal block (`sql: |-`). Long lines are not
+  folded, so a saved query never changes on a round trip.
+- Floats with `decimals` are written with exactly that many decimals
+  (`rating: 5.0`); other numbers in their shortest form.
+- The output is built with the vendored library's Document API (flow style
+  set on rows and option lists, double quotes forced where listed above,
+  `lineWidth: 0` so nothing is folded), not by hand-written string
+  concatenation.
 
 Because the file is regenerated, comments in it are lost on save (Decided).
 Golden-file tests pin this format.
