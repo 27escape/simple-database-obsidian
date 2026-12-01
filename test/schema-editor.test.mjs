@@ -57,3 +57,47 @@ test('a schema save re-renders a block showing the database', async () => {
   await block.rendering;
   assert.equal(findAll(el, 'th').map(textOf).includes('rating'), false);
 });
+
+const fe = (m) => find(m.contentEl, '.sdb-field-editor');
+const setKey = (el, key, value) => { const i = findAll(el, 'input').concat(findAll(el, 'select')).find((x) => x.getAttr('data-key') === key); if (i.getAttr('type') === 'checkbox') i.checked = value; else i.value = value; dispatch(i, 'change'); dispatch(i, 'input'); };
+test('add a choice field', async () => {
+  const { app, p } = await start();
+  const m = await open(p);
+  click(btn(m.contentEl, 'Add field'));
+  setKey(fe(m), 'name', 'format');
+  setKey(fe(m), 'type', 'choice');
+  setKey(fe(m), 'options', 'paperback, hardback ,ebook');
+  setKey(fe(m), 'default', 'paperback');
+  click(btn(fe(m), 'Stage change'));
+  assert.deepEqual(findAll(m.contentEl, '.sdb-staged-op').map((o) => textOf(o).replace(/×$/, '').trim()), ['Add field books.format (choice)']);
+  click(btn(m.contentEl, 'Apply'));
+  await m.saving;
+  assert.match(app.vault.text(P), /      format:\n        type: choice\n        options: \[paperback, hardback, ebook\]\n        default: paperback\n/);
+  assert.match(app.vault.text(P), /owned: true, rating: 4\.5, format: paperback \}/);
+});
+test('rename and retype in one edit; a bad name stages nothing', async () => {
+  const { p } = await start();
+  const m = await open(p);
+  click(btn(field(m, 'year'), 'Edit'));
+  setKey(fe(m), 'name', '9year');
+  click(btn(fe(m), 'Stage change'));
+  assert.match(textOf(fe(m)), /'9year' isn't a valid name/);
+  setKey(fe(m), 'name', 'published');
+  setKey(fe(m), 'type', 'text');
+  click(btn(fe(m), 'Stage change'));
+  assert.deepEqual(findAll(m.contentEl, '.sdb-staged-op').map((o) => textOf(o).replace(/×$/, '').trim()), ['Rename field books.year to published', 'Change books.published to text']);
+  assert.ok(find(m.contentEl, 'label.sdb-update-queries'));
+});
+test('a ref field: table and display', async () => {
+  const { app, p } = await start();
+  const m = await open(p, 'authors');
+  click(btn(m.contentEl, 'Add field'));
+  setKey(fe(m), 'name', 'favourite');
+  setKey(fe(m), 'type', 'ref');
+  setKey(fe(m), 'table', 'books');
+  setKey(fe(m), 'display', 'title');
+  click(btn(fe(m), 'Stage change'));
+  click(btn(m.contentEl, 'Apply'));
+  await m.saving;
+  assert.match(app.vault.text(P), /      favourite:\n        type: ref\n        table: books\n        display: title\n/);
+});
