@@ -78,7 +78,7 @@ class SdbSchemaModal extends Modal {
       if (op.op === 'removeTable' || op.op === 'renameTable') names.push({ table: op.table });
       if (op.op === 'removeField' || op.op === 'renameField') names.push({ table: op.table, field: op.field });
     }
-    if (!names.length || typeof sdbFindBlocksUsing !== 'function') {
+    if (!names.length) {
       this.scanItems = [];
       this.scanning = Promise.resolve();
       return this.scanning;
@@ -111,7 +111,7 @@ class SdbSchemaModal extends Modal {
       this.mode = 'table';
       this.draw();
     });
-    if (this.mode === 'table' && typeof sdbRenderTableEditor === 'function') {
+    if (this.mode === 'table') {
       sdbRenderTableEditor(root, this.draft, (ops) => this.stage(ops), () => this.cancelMode());
     } else if (this.mode === 'field' && this.current) {
       const t = this.draft.tables.get(this.current);

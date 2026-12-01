@@ -101,3 +101,38 @@ test('a ref field: table and display', async () => {
   await m.saving;
   assert.match(app.vault.text(P), /      favourite:\n        type: ref\n        table: books\n        display: title\n/);
 });
+
+test('new table with a text key; rename a table; remove a table', async () => {
+  const { app, p } = await start();
+  const m = await open(p);
+  click(btn(m.contentEl, 'New table'));
+  const te = find(m.contentEl, '.sdb-table-editor');
+  setKey(te, 'name', 'shops');
+  setKey(te, 'key_type', 'text');
+  setKey(te, 'key_name', 'code');
+  click(btn(te, 'Stage change'));
+  assert.equal(textOf(find(m.contentEl, '.sdb-schema-tab.is-active')), 'shops');
+  click(btn(m.contentEl, 'Apply'));
+  await m.saving;
+  assert.match(app.vault.text(P), /  shops:\n    primary_key: code\n    fields:\n      code:\n        type: text\n        required: true\n        unique: true\n    rows: \[\]/);
+  const m2 = await open(p, 'shops');
+  click(btn(m2.contentEl, 'Remove table'));
+  click(btn(m2.contentEl, 'Apply'));
+  await m2.saving;
+  assert.doesNotMatch(app.vault.text(P), /shops/);
+});
+test('renaming a table lists notes whose blocks will break', async () => {
+  const { app } = fakeApp({ [P]: lib, 'Notes/a.md': '```sdb\ndb: library\nsql: SELECT name FROM authors\n```\n', 'Notes/b.md': '```sdb\ndb: library\nsql: SELECT title FROM books\n```\n' });
+  app.modals = [];
+  const p = new SimpleDbPlugin(app, { id: 'simple-db' });
+  await p.onload();
+  const m = await open(p, 'authors');
+  click(btn(m.contentEl, 'Rename table'));
+  const box = find(m.contentEl, 'input.sdb-rename-table');
+  box.value = 'writers';
+  click(btn(m.contentEl, 'Stage rename'));
+  await m.scanning;
+  const texts = findAll(m.contentEl, '.sdb-impact-item').map(textOf);
+  assert.ok(texts.includes("Notes/a.md has an sdb block that uses authors, which won't work after this change"));
+  assert.equal(texts.some((t) => t.startsWith('Notes/b.md')), false);
+});

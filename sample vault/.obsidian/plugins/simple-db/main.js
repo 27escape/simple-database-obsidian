@@ -11130,6 +11130,36 @@ class SdbValidateModal extends Modal {
     buttons.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
   }
 }
+/* @src src/ui/schema-scan.js */
+// Notes whose sdb blocks will break after a schema change (SPEC §9: code blocks in notes are never rewritten, so the
+// schema editor lists them). A block's inline SQL is bound against the schema as it is now, so only real uses of a
+// table or field count.
+
+/** [{ path, table, field? }] for blocks on dbName whose inline SQL uses one of names ([{ table, field? }]). */
+async function sdbFindBlocksUsing(app, dbName, db, names) {
+  const out = [];
+  for (const f of app.vault.getMarkdownFiles()) {
+    let text;
+    try {
+      text = await app.vault.cachedRead(f);
+    } catch (e) {
+      continue;
+    }
+    for (const m of text.matchAll(/^```sdb[^\n]*\r?\n([\s\S]*?)^```/gm)) {
+      const parsed = sdbParseBlock(m[1]);
+      if (!parsed.ok || parsed.block.db !== dbName || typeof parsed.block.sql !== 'string') continue;
+      const refs = sdbQueryRefs(db, parsed.block.sql);
+      if (!refs) continue;
+      for (const n of names) {
+        const used = refs.some((r) => r.table === n.table && (n.field ? r.kind === 'field' && r.field === n.field : r.kind === 'table'));
+        if (used && !out.some((o) => o.path === f.path && o.table === n.table && o.field === n.field)) {
+          out.push(n.field ? { path: f.path, table: n.table, field: n.field } : { path: f.path, table: n.table });
+        }
+      }
+    }
+  }
+  return out;
+}
 /* @src src/ui/field-editor.js */
 // The field editor in the schema editor: name, type, label, required, unique, default, and the options of the type
 // (SPEC §4). It works out the staged changes: a new field, or for an existing one a rename, a type change and the
@@ -11287,6 +11317,35 @@ function sdbFieldEditorOps(tableName, field, name, read) {
   if (Object.keys(set).length) ops.push({ op: 'changeField', table: tableName, field: name, set });
   return ops;
 }
+
+/** The new-table editor: a name and the key (an id autoindex, or a text or number key field). */
+function sdbRenderTableEditor(parent, db, onStage, onCancel) {
+  const box = parent.createDiv({ cls: 'sdb-table-editor' });
+  box.createEl('h4', { text: 'New table' });
+  const field = (label) => {
+    const r = box.createDiv({ cls: 'sdb-field' });
+    r.createEl('label', { text: label });
+    return r;
+  };
+  const name = field('Name').createEl('input', { cls: 'sdb-input', attr: { type: 'text', 'data-key': 'name' } });
+  const keyType = field('Key').createEl('select', { cls: 'dropdown', attr: { 'data-key': 'key_type' } });
+  for (const [value, text] of [['autoindex', 'A number given to each row (autoindex)'], ['text', 'A text key you type'], ['number', 'A number key you type']]) {
+    keyType.createEl('option', { text, attr: { value } });
+  }
+  keyType.value = 'autoindex';
+  const keyName = field('Key field name').createEl('input', { cls: 'sdb-input', attr: { type: 'text', 'data-key': 'key_name' } });
+  keyName.value = 'id';
+  const errorEl = box.createDiv({ cls: 'sdb-form-error' });
+  const bar = box.createDiv({ cls: 'modal-button-container' });
+  bar.createEl('button', { text: 'Cancel' }).addEventListener('click', onCancel);
+  bar.createEl('button', { cls: 'mod-cta', text: 'Stage change' }).addEventListener('click', () => {
+    const table = name.value.trim();
+    const key = keyName.value.trim();
+    for (const n of [table, key]) if (!SDB_NAME_RE.test(n)) return errorEl.setText(sdbSchemaBadName(n));
+    if (db.tables.has(table)) return errorEl.setText(`There is already a table called ${table}`);
+    return onStage([{ op: 'addTable', table, key: { name: key, type: keyType.value } }]);
+  });
+}
 /* @src src/ui/schema-editor.js */
 // The schema editor (SPEC §9, DESIGN §9.3): one database's tables as tabs, each table's fields, and changes staged as
 // a list of operations. After every change the impact report says what it affects, and Apply saves them all in one
@@ -11368,7 +11427,7 @@ class SdbSchemaModal extends Modal {
       if (op.op === 'removeTable' || op.op === 'renameTable') names.push({ table: op.table });
       if (op.op === 'removeField' || op.op === 'renameField') names.push({ table: op.table, field: op.field });
     }
-    if (!names.length || typeof sdbFindBlocksUsing !== 'function') {
+    if (!names.length) {
       this.scanItems = [];
       this.scanning = Promise.resolve();
       return this.scanning;
@@ -11401,7 +11460,7 @@ class SdbSchemaModal extends Modal {
       this.mode = 'table';
       this.draw();
     });
-    if (this.mode === 'table' && typeof sdbRenderTableEditor === 'function') {
+    if (this.mode === 'table') {
       sdbRenderTableEditor(root, this.draft, (ops) => this.stage(ops), () => this.cancelMode());
     } else if (this.mode === 'field' && this.current) {
       const t = this.draft.tables.get(this.current);

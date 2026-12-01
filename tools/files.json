@@ -50,6 +50,7 @@
     "src/ui/delete-modal.js",
     "src/views/edit.js",
     "src/ui/validate-panel.js",
+    "src/ui/schema-scan.js",
     "src/ui/field-editor.js",
     "src/ui/schema-editor.js",
     "src/settings.js",
