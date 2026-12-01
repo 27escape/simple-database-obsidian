@@ -115,8 +115,12 @@ function sdbDateControl(wrap, field, value, ctx, api, withTime) {
   const toPicker = (s) => (withTime ? s.replace(' ', 'T') : s);
   const fromPicker = (s) => (withTime ? s.replace('T', ' ') : s);
   const valid = (s) => (withTime ? sdbIsDateTime(s) : sdbIsDate(s));
-  const picker = wrap.createEl('input', { cls: 'sdb-picker', attr: { type: withTime ? 'datetime-local' : 'date' } });
-  const typed = wrap.createEl('input', { cls: 'sdb-typed sdb-input', attr: { type: 'text', placeholder: withTime ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD' } });
+  wrap.addClass('sdb-control-date');
+  const picker = wrap.createEl('input', { cls: 'sdb-picker', attr: { type: withTime ? 'datetime-local' : 'date', 'aria-label': 'Pick a date' } });
+  const typed = wrap.createEl('input', {
+    cls: 'sdb-typed sdb-input',
+    attr: { type: 'text', placeholder: withTime ? 'YYYY-MM-DD HH:MM' : 'YYYY-MM-DD', title: 'Or type it here', 'aria-label': 'Type a date' },
+  });
   const set = (v) => {
     typed.value = sdbAsText(v);
     picker.value = valid(typed.value) ? toPicker(typed.value) : '';
