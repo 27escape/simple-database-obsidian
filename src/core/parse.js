@@ -7,6 +7,8 @@ const SDB_TABLE_KEYS = ['fields', 'rows', 'primary_key', 'next_id', 'label'];
 const SDB_FIELD_LIFTED = ['type', 'label', 'required', 'unique', 'default'];
 const SDB_QUERY_KEYS = ['description', 'sql', 'view'];
 const SDB_ALIAS_MESSAGE = "Anchors and aliases (& and *) aren't supported";
+const SDB_KEY_MESSAGE = "Keys must be text: put quotes round this one, such as 'null'";
+const SDB_TAG_MESSAGE = "Tagged values such as !!timestamp or !!set aren't supported; write the value as plain text";
 
 /** Parse a database file. Returns a Database without status (sdbValidate sets it). */
 function sdbParse(text, name, path) {
@@ -55,7 +57,8 @@ function sdbParseErrorPos(err, lc) {
   return Array.isArray(err.pos) ? lc.linePos(err.pos[0]) : null;
 }
 
-// Report every alias, and mark each node holding one so the walk skips it. Nothing is expanded.
+// Report every alias, and mark each node holding one so the walk skips it. Nothing is expanded. Map keys are
+// checked on the way.
 function sdbParseFindAliases(cx, node, path) {
   if (YAML.isAlias(node)) {
     cx.db.problems.push(sdbProblem('error', 'schema', SDB_ALIAS_MESSAGE, sdbParsePos(cx, node), path));
@@ -63,6 +66,7 @@ function sdbParseFindAliases(cx, node, path) {
   }
   let found = false;
   if (YAML.isMap(node)) {
+    sdbParseCheckKeys(cx, node, path);
     for (const pair of node.items) {
       const p = path.concat(YAML.isScalar(pair.key) ? String(pair.key.value) : '?');
       if (pair.key && sdbParseFindAliases(cx, pair.key, p)) found = true;
@@ -75,6 +79,30 @@ function sdbParseFindAliases(cx, node, path) {
   }
   if (found) cx.tainted.add(node);
   return found;
+}
+
+// Every key in a map must be text (a null, list or map key would be dropped on save), and no two keys may read as
+// the same text (1 and "1" would silently keep only the last).
+function sdbParseCheckKeys(cx, map, path) {
+  const seen = new Set();
+  for (const pair of map.items) {
+    if (YAML.isAlias(pair.key)) continue;
+    const pos = sdbParsePos(cx, pair.key) || sdbParsePos(cx, pair.value) || sdbParsePos(cx, map);
+    const key = sdbParseKey(pair);
+    if (key === null) {
+      cx.db.problems.push(sdbProblem('error', 'schema', SDB_KEY_MESSAGE, pos, path));
+    } else if (seen.has(key)) {
+      cx.db.problems.push(sdbProblem('error', 'parse', `The key '${key}' is used twice here`, pos, path.concat(key)));
+    } else seen.add(key);
+  }
+}
+
+// A value made only of text, numbers, booleans, null, lists and plain maps: not a Date, Set, Map or bytes from a tag.
+function sdbParseIsPlain(v) {
+  if (v === null || typeof v !== 'object') return true;
+  if (Array.isArray(v)) return v.every(sdbParseIsPlain);
+  const proto = Object.getPrototypeOf(v);
+  return (proto === Object.prototype || proto === null) && Object.values(v).every(sdbParseIsPlain);
 }
 
 // The pair's key as text, or null when the key is missing, not a scalar, or holds an alias.
@@ -91,7 +119,11 @@ function sdbParsePos(cx, node) {
 // never converted (that would expand it), whatever the caller checked: it reads as undefined.
 function sdbParseJS(cx, node) {
   if (!node) return null;
-  return sdbParseSkip(cx, node) ? undefined : node.toJS(cx.doc);
+  if (sdbParseSkip(cx, node)) return undefined;
+  const v = node.toJS(cx.doc);
+  if (sdbParseIsPlain(v)) return v;
+  cx.db.problems.push(sdbProblem('error', 'schema', SDB_TAG_MESSAGE, sdbParsePos(cx, node), []));
+  return undefined;
 }
 
 function sdbParseIsNull(node) {

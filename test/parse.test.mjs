@@ -147,3 +147,39 @@ test('saved queries and views', () => {
   const v = db.views.get('v');
   assert.deepEqual(plain([v.name, v.settings, v.pos]), ['v', { type: 'list', columns: ['a'] }, { line: 10, col: 3 }]);
 });
+
+// Final review fixes: keys that aren't text, keys that read as the same text, tagged values.
+const KEYS = "Keys must be text: put quotes round this one, such as 'null'";
+test('a key that reads as null is a schema error, not dropped', () => {
+  for (const t of [
+    'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      null: { type: text }\n',
+    'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1, ~: x }\n',
+    'version: 1\ntables:\n  ~:\n    fields:\n      id: { type: autoindex }\n',
+  ]) {
+    const db = P(t);
+    assert.ok(db.problems.some((p) => p.severity === 'error' && p.kind === 'schema' && p.message === KEYS), JSON.stringify(messages(db)));
+  }
+});
+test('a key that is a list or map is a schema error', () => {
+  const db = P('version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1, [a]: x }\n');
+  assert.ok(messages(db).includes(KEYS), JSON.stringify(messages(db)));
+  assert.equal(db.problems.find((p) => p.message === KEYS).line, 7);
+});
+test('two keys that read as the same text are an error naming the line', () => {
+  const db = P('version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1, 1: a, "1": b }\n');
+  const p = db.problems.find((x) => x.message === "The key '1' is used twice here");
+  assert.ok(p, JSON.stringify(messages(db)));
+  assert.equal(p.severity, 'error');
+  assert.equal(p.line, 7);
+});
+test('tagged values such as !!timestamp or !!set are a schema error', () => {
+  const TAG = 'Tagged values such as !!timestamp or !!set aren\'t supported; write the value as plain text';
+  for (const t of [
+    'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      d: { type: date }\n    rows:\n      - { id: 1, d: !!timestamp 2026-01-01 }\n',
+    'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1, s: !!set { a, b } }\n',
+    'version: 1\ntables: {}\nviews:\n  v:\n    type: table\n    when: !!timestamp 2026-01-01\n',
+  ]) {
+    const db = P(t);
+    assert.ok(db.problems.some((p) => p.severity === 'error' && p.message === TAG), JSON.stringify(messages(db)));
+  }
+});

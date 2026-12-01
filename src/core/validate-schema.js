@@ -21,7 +21,9 @@ function sdbValidateSchema(db) {
     const type = v.settings && typeof v.settings === 'object' ? v.settings.type : undefined;
     if (!SDB_VIEW_TYPES.includes(type)) add('error', `Saved view '${v.name}' needs a type: table, list, cards or template`, v.pos, ['views', v.name]);
   }
-  if (db.defaultTable !== undefined && db.defaultTable !== null && !db.tables.has(db.defaultTable)) {
+  if (db.defaultTable !== undefined && db.defaultTable !== null && typeof db.defaultTable !== 'string') {
+    add('error', 'default_table must be the name of a table', null, ['default_table']);
+  } else if (typeof db.defaultTable === 'string' && !db.tables.has(db.defaultTable)) {
     add('warning', `default_table names a missing table '${db.defaultTable}'`, null, ['default_table']);
   }
 }
@@ -38,6 +40,7 @@ function sdbSchemaTable(db, t, declaredKey, add) {
   const say = (message, severity = 'error', pos = t.pos, path = tpath) => add(severity, `${t.name}: ${message}`, pos, path);
   if (!SDB_NAME_RE.test(t.name)) add('error', sdbSchemaBadName(t.name), t.pos, tpath);
   for (const u of t.unknownKeys) say(sdbUnknownKeyMessage(u.key, SDB_TABLE_KEYS), 'error', u.pos);
+  if (t.label !== undefined && t.label !== null && typeof t.label !== 'string') say('label must be text');
   for (const f of t.fields) {
     if (!SDB_NAME_RE.test(f.name)) add('error', `${t.name}.${f.name}: ${sdbSchemaBadName(f.name)}`, f.pos, tpath.concat('fields', f.name));
     sdbSchemaField(db, t, f, add);
@@ -95,6 +98,9 @@ function sdbSchemaField(db, t, f, add) {
 function sdbSchemaQuery(q, add) {
   const path = ['queries', q.name];
   if (typeof q.sql !== 'string' || q.sql === '') add('error', `Saved query '${q.name}' needs sql`, q.pos, path);
+  if (q.description !== undefined && q.description !== null && typeof q.description !== 'string') {
+    add('error', `Saved query '${q.name}': description must be text`, q.pos, path);
+  }
   if (q.view !== undefined && q.view !== null && !SDB_VIEW_TYPES.includes(q.view)) {
     add('error', `Saved query '${q.name}': view must be table, list, cards or template`, q.pos, path);
   }

@@ -260,3 +260,19 @@ test('hand-added row without id is repaired in memory', () => {
   assert.equal(t.nextId, 7);
   assert.equal(db.status, 'ok');
 });
+
+// Final review fixes: default_table, table label and query description must be text.
+test('default_table that is not text is a schema error', () => {
+  for (const v of ['[books]', '{ a: 1 }', '5']) {
+    const db = S(T() + `default_table: ${v}\n`);
+    assert.deepEqual(messages(db), ['default_table must be the name of a table']);
+    assert.equal(db.problems[0].severity, 'error');
+  }
+});
+test('table label must be text', () => {
+  one(T('', '    label: { a: 1 }\n'), 'books: label must be text');
+  one(T('', '    label: [x, y]\n'), 'books: label must be text');
+});
+test('saved query description must be text', () => {
+  one(T() + 'queries:\n  q:\n    sql: SELECT 1\n    description: [a, b]\n', "Saved query 'q': description must be text");
+});
