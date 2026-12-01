@@ -30,13 +30,21 @@ it when something here changes.
 - Changed after trying M5 in Obsidian (1 December 2026, SPEC §4): a date or datetime is one native input (calendar
   plus typing), not a picker beside a typed box; link fields say "(link to a note)", suggest vault notes as you
   type, store `[[Note]]`, and allow notes that don't exist yet (shown unresolved; clicking creates them).
+- M6 (schema editor) done (1 December 2026), on branch `m6-schema-editor` (built on `m5-editing`): staged schema
+  changes (add, remove, rename, retype and reorder fields; add, rename and remove tables) with an impact report
+  before saving, renames that follow into keys, refs and (optionally) saved queries and views, type conversion, notes
+  whose blocks will break, and the "New database" command. The editor is a modal, opened from each block's Edit
+  schema button and after New database. Sample: `Examples/Schema.md`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M6 (schema editor) from DESIGN.md §15. Notes carried over:
+- M7 (commands and settings) from DESIGN.md §15. Notes carried over:
   - The Validate panel is a modal; the "Validate database" command and the database picker are M7's.
+  - The schema editor is a modal opened from blocks (Edit schema) and after New database; the Edit schema command
+    and the database picker are M7's. `src/commands.js` exists (New database) for M7 to add the rest. Text
+    `patterns` are edited in the YAML for v1.
   - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Images show as their stored text until M8.
   - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is

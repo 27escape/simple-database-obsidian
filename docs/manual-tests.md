@@ -60,3 +60,28 @@ Open [[Editing]].
 On a phone:
 
 - [ ] Forms are full-screen; buttons, picker rows and the `⋯` menus are easy to tap.
+
+## Schema editor (M6)
+
+Open [[Schema]] and use the block's Edit schema button.
+
+- [ ] The tabs show authors and books; the meter says "8 of 15 fields"; the key (`id`) has no Remove.
+- [ ] Add field `shelf` (text, default `A1`), Apply: every book row gets `shelf: A1`; the block shows the column.
+- [ ] Rename `authors.name` to `full_name` with "Also update saved queries and views" ticked: Apply, then check that
+      `display:` and the saved queries in `library.yaml` say `full_name`. Rename it back with the box unticked: the
+      report says which saved queries will break.
+- [ ] Change `books.status` to boolean: the report lists the rows that can't convert; Undo (×) the change.
+- [ ] Remove `authors.name`: the report says `books.author_id` will show keys. Undo it.
+- [ ] Remove table `authors`: refused, because `books.author_id` refers to it.
+- [ ] New table `shops` with a text key `code`; Apply; it appears with `primary_key: code`. Remove it again.
+- [ ] Rename table `authors` to `writers`: the report lists [[Schema]] and other notes whose blocks will break
+      (blocks are not rewritten). Undo.
+- [ ] Command palette → New database → `recipes`: `Databases/recipes.yaml` is created and the editor opens on New
+      table. A taken name (`library`) or a bad one (`my db`) shows why.
+- [ ] Edit `library.yaml` by hand while the editor is open, then Apply: the Reload / Overwrite prompt appears.
+- [ ] With `on_delete: cascade` set by hand, the Edit schema button is gone and opening the editor says to fix the
+      file first.
+
+On a phone:
+
+- [ ] The editor is full-screen; tabs, field buttons and Apply are easy to tap.
