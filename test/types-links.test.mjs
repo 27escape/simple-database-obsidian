@@ -56,14 +56,14 @@ test('link', () => {
 });
 
 test('image', () => {
-  for (const v of ['[[cover.jpg]]', '[[img/a.PNG]]', 'covers/a.jpeg', 'a.webp', 'https://example.com/a', 'https://example.com/a.svg', '[[a.gif]]']) {
+  for (const v of ['[[cover.jpg]]', '[[img/a.PNG]]', 'covers/a.jpeg', 'a.webp', 'https://example.com/a', 'https://example.com/a.svg', '[[a.gif]]', '[[covers/a.png]]']) {
     assert.deepEqual(run('image', v), ok(v), v);
   }
   assert.deepEqual(run('image', 'http://example.com/a.png'), bad('web images must use https'));
   const ext = 'must be a png, jpg, gif, webp or svg image';
   for (const v of ['[[doc.pdf]]', 'covers/a.txt', 'noext', '[[noext]]']) assert.deepEqual(run('image', v), bad(ext), v);
   const other = 'must be a vault link such as [[cover.jpg]], a vault path, or an https URL';
-  for (const v of ['[[a.png|alt]]', '/abs/a.png', 'covers/../x.png', '../x.png', 'a/[[b.png', 'ftp://x/a.png', '', 7, true]) {
+  for (const v of ['[[a.png|alt]]', '/abs/a.png', 'covers/../x.png', '../x.png', 'a/[[b.png', 'ftp://x/a.png', '[[../x.png]]', '[[/etc/a.png]]', '[[..\\x.png]]', '..\\x.png', '\\abs\\a.png', 'C:\\a.png', '[[C:/a.png]]', 'C:/a.png', '', 7, true]) {
     assert.deepEqual(run('image', v), bad(other), String(v));
   }
 });

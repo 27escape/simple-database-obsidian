@@ -10,6 +10,11 @@ function sdbRefKeyField(db, tableName) {
   return t.fields.find((f) => f.name === t.primaryKey) || null;
 }
 
+// A vault path must stay inside the vault: not absolute, no drive prefix, no '..' segment.
+function sdbSafeVaultPath(p) {
+  return !(/^[\\/]/.test(p) || /^[A-Za-z]:/.test(p) || p.split(/[\\/]/).includes('..'));
+}
+
 sdbFieldTypes.ref = {
   options: ['table', 'display', 'on_delete'],
 
@@ -70,9 +75,10 @@ sdbFieldTypes.image = {
     if (m) {
       if (m[2] !== undefined) return other;
       path = m[1];
-    } else if (raw.includes('[[') || raw.includes(']]') || raw.includes('://') || raw.startsWith('/') || raw.split(/[\\/]/).includes('..')) {
+    } else if (raw.includes('[[') || raw.includes(']]') || raw.includes('://')) {
       return other;
     }
+    if (!sdbSafeVaultPath(path)) return other;
     return SDB_IMAGE_EXT.test(path) ? { ok: true, value: raw } : badExt;
   },
 };
