@@ -87,3 +87,22 @@ test('ref picker: duplicate display text gets the key', async () => {
   const m = await openForm(p, 'books', null);
   assert.deepEqual(findAll(fieldEl(m, 'author_id'), '.sdb-ref-option').map(textOf), ['Ursula K. Le Guin', 'Terry Pratchett (#2)', 'Terry Pratchett (#3)', 'New authors…']);
 });
+
+test('New authors… saves the author at once and selects it; cancelling the book keeps the author', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', null);
+  click(find(fieldEl(m, 'author_id'), '.sdb-ref-new'));
+  await new Promise((r) => setTimeout(r, 10));
+  const inner = app.modals[app.modals.length - 1];
+  await inner.ready;
+  assert.equal(findAll(inner.contentEl, '.sdb-ref-new').length, 0);
+  setText(inner, 'name', 'Iain Banks');
+  click(button(inner, 'Save'));
+  await inner.saving;
+  await new Promise((r) => setTimeout(r, 10));
+  assert.match(app.vault.text(P), /- \{ id: 4, name: Iain Banks \}/);
+  assert.equal(textOf(find(fieldEl(m, 'author_id'), '.sdb-ref-option.is-selected')), 'Iain Banks');
+  notices.length = 0;
+  click(button(m, 'Cancel'));
+  assert.deepEqual(plain(notices), ['The new row in authors was kept']);
+});
