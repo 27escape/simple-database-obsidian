@@ -28,6 +28,7 @@
     "src/block-config.js",
     "src/views/display.js",
     "src/template.js",
+    "src/views/shape.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",
