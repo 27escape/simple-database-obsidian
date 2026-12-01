@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp } from './load.mjs';
+import { load, plain, fakeApp, TFile } from './load.mjs';
 
 const { SdbRegistry, sdbLoadSettings, sdbSave } = load(['SdbRegistry', 'sdbLoadSettings', 'sdbSave']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -119,4 +119,53 @@ test('a failed write keeps the old cache and says why', async () => {
   const r = await save(rename('X'));
   assert.deepEqual(plain([r.reason, r.message]), ['write', "library.yaml couldn't be saved: disk full"]);
   assert.equal((await reg.get('library')).db, before);
+});
+
+// Final review fixes.
+const lateSetup = () => {
+  const { app, log } = fakeApp({ [P]: lib }, { late: true });
+  const s = sdbLoadSettings({});
+  const reg = new SdbRegistry(app, () => s);
+  reg.index();
+  reg.listen({ registerEvent() {} });
+  const events = [];
+  reg.onChange((n) => events.push(n));
+  return { app, log, reg, events, save: (fn, o) => sdbSave(reg, s, 'library', fn, o) };
+};
+test('with real event timing, two quick saves are not taken for outside edits', async () => {
+  const { app, reg, events, save } = lateSetup();
+  const [a, b] = await Promise.all([save(rename('One')), save(rename('Two'))]);
+  assert.equal(a.ok && b.ok, true);
+  await app.settle();
+  assert.deepEqual(plain(events), ['library', 'library']);
+  assert.ok(reg.entry(P), 'the cache is kept');
+});
+test('with real event timing, an outside edit after a save is still noticed', async () => {
+  const { app, reg, events, save } = lateSetup();
+  await save(rename('One'));
+  await app.settle();
+  app.vault.set(P, app.vault.text(P).replace('Guards! Guards!', 'Mort'));
+  await app.vault.trigger('modify', new TFile(P));
+  assert.deepEqual(plain(events), ['library', 'library']);
+  assert.equal(reg.entry(P), undefined);
+});
+test('a listener that throws does not fail the save or stop other listeners', async () => {
+  const { reg, save } = setup();
+  const seen = [];
+  const orig = console.error;
+  console.error = () => {};
+  reg.onChange(() => { throw new Error('render bug'); });
+  reg.onChange((n) => seen.push(n));
+  try {
+    assert.equal((await save(rename('Z'))).ok, true);
+  } finally {
+    console.error = orig;
+  }
+  assert.deepEqual(plain(seen), ['library']);
+});
+test('a read failure is a refused save, not a rejected promise', async () => {
+  const { app, save } = setup();
+  app.vault.cachedReadImpl = async () => { throw new Error('ENOENT'); };
+  const r = await save(rename('Z'));
+  assert.deepEqual(plain([r.ok, r.reason, r.message]), [false, 'read', "library.yaml couldn't be read: ENOENT"]);
 });

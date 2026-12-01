@@ -26,7 +26,7 @@ function sdbSaveFail(reason, message, problems) {
 
 async function sdbSaveNow(registry, settings, name, mutate, options) {
   const got = await registry.get(name);
-  if (!got.ok) return sdbSaveFail(got.message.startsWith('Two files') ? 'duplicate' : 'unknown', got.message);
+  if (!got.ok) return sdbSaveFail(got.reason, got.message);
   const { path, db } = got;
   const file = path.split('/').pop();
   const firstError = (d) => d.problems.find((p) => p.severity === 'error');
@@ -70,6 +70,7 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
     if (settings.keepBackup) await vault.adapter.write(`${path}.bak`, disk);
     // Stored first, so the modify event this write causes matches the cache by hash and is ignored.
     registry.store(path, text, next);
+    registry.noteOwnWrite(path, text);
     await vault.modify(tfile, text);
   } catch (e) {
     registry.store(path, old.text, old.db);

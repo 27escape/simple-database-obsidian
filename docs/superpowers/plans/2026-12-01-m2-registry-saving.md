@@ -69,9 +69,9 @@ Tests: `test/settings.test.mjs`, `test/registry.test.mjs`, `test/save.test.mjs`,
 //             blockWebImages: false, defaultDatabase: '', hiddenQuickEntry: [] }
 //             attachmentFolder '' = Obsidian's attachment folder; defaultDatabase '' = none
 // Registry entry (per path): { text, db }     db from sdbLoadDatabase(text, name, path)
-// GetResult:  { ok: true, db, path } | { ok: false, message }
+// GetResult:  { ok: true, db, path } | { ok: false, reason: 'unknown'|'duplicate'|'read', message }
 // SaveResult: { ok: true, db } | { ok: false, reason, message, problems? }
-//             reason: 'unknown'|'duplicate'|'missing'|'readonly'|'error'|'invalid'|'limit'|'conflict'|'write'
+//             reason: 'unknown'|'duplicate'|'read'|'missing'|'readonly'|'error'|'invalid'|'limit'|'conflict'|'write'
 ```
 
 ---

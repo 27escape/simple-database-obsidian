@@ -33,11 +33,11 @@ test('get loads once and caches', async () => {
   assert.equal((await reg.get('library')).db, a.db);
 });
 test('unknown name', async () => {
-  assert.deepEqual(plain(await R({}).reg.get('nope')), { ok: false, message: 'No database named nope' });
+  assert.deepEqual(plain(await R({}).reg.get('nope')), { ok: false, reason: 'unknown', message: 'No database named nope' });
 });
 test('duplicate names are refused, never picked', async () => {
   const { reg } = R({ 'Databases/library.yaml': lib, 'Databases/library.yml': lib, 'Databases/B/library.yaml': lib });
-  assert.deepEqual(plain(await reg.get('library')), { ok: false,
+  assert.deepEqual(plain(await reg.get('library')), { ok: false, reason: 'duplicate',
     message: 'Two files are named library: Databases/B/library.yaml, Databases/library.yaml and Databases/library.yml. Rename one of them.' });
   assert.equal(reg.list()[0].duplicate, true);
 });
@@ -94,4 +94,25 @@ test('onChange returns an unsubscribe function', () => {
   off();
   reg.emit('b');
   assert.deepEqual(plain(seen), ['a']);
+});
+
+test('an outside edit during the first load is not cached over', async () => {
+  const { reg, app, events } = watch({ 'Databases/library.yaml': lib });
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  app.vault.cachedReadImpl = async (f) => { const t = app.vault.text(f.path); await gate; return t; };
+  const loading = reg.get('library');
+  app.vault.set('Databases/library.yaml', lib.replace('Guards! Guards!', 'Mort'));
+  app.vault.cachedReadImpl = async (f) => app.vault.text(f.path);
+  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  release();
+  await loading;
+  assert.deepEqual(plain(events), ['library']);
+  const again = await reg.get('library');
+  assert.equal(again.db.tables.get('books').rows[2].values.title, 'Mort');
+});
+test('a read failure is reported, not thrown', async () => {
+  const { reg, app } = R({ 'Databases/library.yaml': lib });
+  app.vault.cachedReadImpl = async () => { throw new Error('ENOENT'); };
+  assert.deepEqual(plain(await reg.get('library')), { ok: false, reason: 'read', message: "library.yaml couldn't be read: ENOENT" });
 });

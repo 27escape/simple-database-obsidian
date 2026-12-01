@@ -10,6 +10,8 @@ class SdbRegistry {
     this.names = new Map(); // name -> sorted paths
     this.cache = new Map(); // path -> { text, db }
     this.listeners = new Set();
+    this.generation = new Map(); // path -> count of forgets, so a load that raced a change isn't cached
+    this.ownWrites = new Map(); // path -> hashes of texts the save pipeline wrote, not yet seen as modify events
     this.saveQueue = new Map(); // path -> the last save's promise (save-pipeline.js)
   }
 
@@ -19,8 +21,22 @@ class SdbRegistry {
     return () => this.listeners.delete(cb);
   }
 
+  // A listener that throws is logged and skipped: it must never fail a save that is already written.
   emit(name) {
-    for (const cb of [...this.listeners]) cb(name);
+    for (const cb of [...this.listeners]) {
+      try {
+        cb(name);
+      } catch (e) {
+        console.error('Simple DB: a change listener failed', e);
+      }
+    }
+  }
+
+  /** The save pipeline calls this just before it writes the file, so the modify event that write causes is ignored. */
+  noteOwnWrite(path, text) {
+    const hashes = this.ownWrites.get(path) || [];
+    hashes.push(sdbHash(text));
+    this.ownWrites.set(path, hashes.slice(-8));
   }
 
   /** Follow vault changes to database files. plugin.registerEvent removes the handlers on unload. */
@@ -49,16 +65,27 @@ class SdbRegistry {
     for (const name of new Set(paths.map(sdbDatabaseName))) this.emit(name);
   }
 
-  // The plugin's own write leaves the file matching the cached entry's hash: that is not a change.
+  // The plugin's own writes are not changes. In real Obsidian the event, and this read, can finish after the next
+  // queued save has stored newer text, so the text is matched against every write not yet seen, not just the cache.
   async onModify(file) {
     if (!file || !this.isDatabasePath(file.path)) return;
     if (this.cache.has(file.path)) {
-      const text = await this.app.vault.read(file);
-      // Compared with what is cached once the read is done, since a save may have stored a newer entry meanwhile.
+      let hash = null;
+      try {
+        hash = sdbHash(await this.app.vault.read(file));
+      } catch (e) {
+        // Unreadable: treat it as a change, so the next get() reports the problem.
+      }
+      const own = this.ownWrites.get(file.path) || [];
+      const i = own.indexOf(hash);
+      if (i >= 0) {
+        own.splice(i, 1);
+        return;
+      }
       const now = this.cache.get(file.path);
-      if (now && sdbHash(text) === now.db.sourceHash) return;
-      this.forget(file.path);
+      if (now && hash === now.db.sourceHash) return;
     }
+    this.forget(file.path);
     this.emit(sdbDatabaseName(file.path));
   }
 
@@ -86,23 +113,36 @@ class SdbRegistry {
       .map((name) => ({ name, paths: this.names.get(name).slice(), duplicate: this.names.get(name).length > 1 }));
   }
 
-  /** The database called name: { ok: true, db, path }, or { ok: false, message }. Loads it on first use. */
+  /**
+   * The database called name: { ok: true, db, path }, or { ok: false, reason, message } with reason 'unknown',
+   * 'duplicate' or 'read'. Loads it on first use.
+   */
   async get(name) {
     const paths = this.names.get(name);
-    if (!paths) return { ok: false, message: `No database named ${name}` };
+    const unknown = { ok: false, reason: 'unknown', message: `No database named ${name}` };
+    if (!paths) return unknown;
     if (paths.length > 1) {
       const all = `${paths.slice(0, -1).join(', ')} and ${paths[paths.length - 1]}`;
-      return { ok: false, message: `Two files are named ${name}: ${all}. Rename one of them.` };
+      return { ok: false, reason: 'duplicate', message: `Two files are named ${name}: ${all}. Rename one of them.` };
     }
     const path = paths[0];
     let entry = this.cache.get(path);
     if (!entry) {
       const file = this.app.vault.getAbstractFileByPath(path);
-      if (!(file instanceof TFile)) return { ok: false, message: `No database named ${name}` };
-      const text = await this.app.vault.cachedRead(file);
-      // Another load may have finished while this one waited.
-      entry = this.cache.get(path) || { text, db: sdbLoadDatabase(text, name, path) };
-      this.cache.set(path, entry);
+      if (!(file instanceof TFile)) return unknown;
+      const gen = this.generation.get(path) || 0;
+      let text;
+      try {
+        text = await this.app.vault.cachedRead(file);
+      } catch (e) {
+        return { ok: false, reason: 'read', message: `${file.name} couldn't be read: ${e && e.message ? e.message : e}` };
+      }
+      // Another load may have finished while this one waited; a change during the read means the text is old.
+      entry = this.cache.get(path);
+      if (!entry) {
+        entry = { text, db: sdbLoadDatabase(text, name, path) };
+        if ((this.generation.get(path) || 0) === gen) this.cache.set(path, entry);
+      }
     }
     return { ok: true, db: entry.db, path };
   }
@@ -118,6 +158,7 @@ class SdbRegistry {
 
   forget(path) {
     this.cache.delete(path);
+    this.generation.set(path, (this.generation.get(path) || 0) + 1);
   }
 }
 

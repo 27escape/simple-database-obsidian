@@ -40,8 +40,10 @@ const modules = {
  * A fake app with an in-memory vault of { path: text }. log records writes ('write:<path>', 'modify:<path>').
  * vault.fail = 'modify' or 'write' makes that call throw. Test helpers: set (no event), text, trigger, and rename and
  * remove, which change the files and then trigger the event as Obsidian does.
+ * options.late: real Obsidian timing. Reads take a tick, and modify fires its event later without waiting for the
+ * handlers, so a handler's read can finish after the next save has started. Await app.settle() to let it all run.
  */
-export function fakeApp(files = {}) {
+export function fakeApp(files = {}, options = {}) {
   const store = new Map(Object.entries(files));
   const handlers = {};
   const log = [];
@@ -49,18 +51,25 @@ export function fakeApp(files = {}) {
     if (!store.has(p)) throw new Error(`no file ${p}`);
     return store.get(p);
   };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const read = async (f) => {
+    if (options.late) await tick();
+    return need(f.path);
+  };
   const vault = {
     fail: null,
     getFiles: () => [...store.keys()].map((p) => new TFile(p)),
     getAbstractFileByPath: (p) => (store.has(p) ? new TFile(p) : null),
-    read: async (f) => need(f.path),
-    cachedRead: async (f) => need(f.path),
+    read,
+    cachedRead: (f) => vault.cachedReadImpl(f),
+    cachedReadImpl: read,
     async modify(f, text) {
       if (vault.fail === 'modify') throw new Error('disk full');
       need(f.path);
       store.set(f.path, text);
       log.push(`modify:${f.path}`);
-      await vault.trigger('modify', new TFile(f.path));
+      if (options.late) setTimeout(() => vault.trigger('modify', new TFile(f.path)), 0);
+      else await vault.trigger('modify', new TFile(f.path));
     },
     adapter: {
       async write(p, text) {
@@ -90,7 +99,7 @@ export function fakeApp(files = {}) {
     text: (p) => store.get(p),
     trigger: (name, ...args) => Promise.all((handlers[name] || []).map((cb) => cb(...args))),
   };
-  const app = { vault, workspace: { onLayoutReady: (cb) => cb() } };
+  const app = { vault, workspace: { onLayoutReady: (cb) => cb() }, settle: () => new Promise((r) => setTimeout(r, 30)) };
   return { app, log };
 }
 const require = (r) => {
