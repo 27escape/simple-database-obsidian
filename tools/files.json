@@ -28,6 +28,7 @@
     "src/query/binder.js",
     "src/query/conditions.js",
     "src/query/executor.js",
+    "src/query/refs.js",
     "src/block-config.js",
     "src/views/display.js",
     "src/template.js",

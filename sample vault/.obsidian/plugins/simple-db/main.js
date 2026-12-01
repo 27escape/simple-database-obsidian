@@ -8642,6 +8642,7 @@ class SdbBinder {
   }
 
   bind(ctx) {
+    this.ctx = ctx;
     const ast = this.ast;
     this.addTable(ast.from);
     const joins = ast.joins.map((j) => this.join(j));
@@ -8662,8 +8663,14 @@ class SdbBinder {
       throw new SdbQueryError(`Two tables are called '${alias}'; give one a different AS name`, ref.aliasOffset !== null && ref.aliasOffset !== undefined ? ref.aliasOffset : ref.offset);
     }
     const keyField = table.primaryKey ? table.fields.find((f) => f.name === table.primaryKey) || null : null;
-    this.tables.push({ alias, table, keyField });
+    this.tables.push({ alias, table, keyField, aliased: !!ref.alias });
+    this.report('table', table.name, null, ref.offset, ref.table.length);
     return this.tables.length - 1;
+  }
+
+  // Tell ctx.onResolve (if any) where a table or field name stands in the SQL; schema renames use it (query/refs.js).
+  report(kind, table, field, offset, length) {
+    if (this.ctx && this.ctx.onResolve) this.ctx.onResolve(kind, table, field, offset, length);
   }
 
   // A field reference: { index, field, kind }.
@@ -8677,6 +8684,9 @@ class SdbBinder {
       if (!field) {
         throw new SdbQueryError(`Unknown field '${ref.field}' in ${t.name}${sdbHint(ref.field, t.fields.map((f) => f.name))}`, ref.offset);
       }
+      // A qualifier that is the table's own name (no AS) is a table reference too, for renames.
+      if (!this.tables[index].aliased) this.report('table', t.name, null, at, ref.table.length);
+      this.report('field', t.name, field.name, ref.offset, ref.field.length);
       return { index, field, kind: sdbKindOf(field, this.db) };
     }
     const found = [];
@@ -8692,6 +8702,7 @@ class SdbBinder {
       const aliases = found.map((x) => this.tables[x.index].alias);
       throw new SdbQueryError(`'${ref.field}' is in more than one table (${aliases.join(', ')}); write ${sdbOrList(aliases.map((a) => `${a}.${ref.field}`))}`, ref.offset);
     }
+    this.report('field', this.tables[found[0].index].table.name, found[0].field.name, ref.offset, ref.field.length);
     return { index: found[0].index, field: found[0].field, kind: sdbKindOf(found[0].field, this.db) };
   }
 
@@ -9167,6 +9178,39 @@ function sdbValidateQueries(db) {
     const err = sdbCheckQuery(db, q.sql);
     if (err) db.problems.push(sdbProblem('warning', 'query', `Saved query '${q.name}': ${err.message}`, q.pos, ['queries', q.name]));
   }
+}
+/* @src src/query/refs.js */
+// Where saved SQL names a table or a field (DESIGN §9.3), found by parsing and binding it, not by searching the text,
+// so a rename changes only real references: never an alias, a string or a comment.
+
+/** Every table and field reference in sql, with its real table: [{ kind, table, field?, start, end }], or null. */
+function sdbQueryRefs(db, sql) {
+  const refs = [];
+  try {
+    const now = new Date();
+    const onResolve = (kind, table, field, offset, length) => {
+      const ref = { kind, table, start: offset, end: offset + length };
+      if (kind === 'field') ref.field = field;
+      if (!refs.some((r) => r.start === ref.start && r.kind === ref.kind)) refs.push(ref);
+    };
+    sdbBindQuery(db, sdbParseQuery(sql), { params: null, today: sdbTodayString(now), now: sdbNowString(now), onResolve });
+  } catch (e) {
+    return null;
+  }
+  return refs.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * sql with the table `table` renamed to `to`, or (with field) that table's field renamed. Only the tokens the binder
+ * resolved change; everything else stays as typed. null when the SQL can't be bound.
+ */
+function sdbRenameInSql(db, sql, { table, field, to }) {
+  const refs = sdbQueryRefs(db, sql);
+  if (!refs) return null;
+  const hits = refs.filter((r) => (field ? r.kind === 'field' && r.table === table && r.field === field : r.kind === 'table' && r.table === table));
+  let out = sql;
+  for (const r of hits.sort((a, b) => b.start - a.start)) out = out.slice(0, r.start) + to + out.slice(r.end);
+  return out;
 }
 /* @src src/block-config.js */
 // sdb block settings (SPEC §7, §8; DESIGN §8.1): read and check the block's YAML, merge a saved layout and the
