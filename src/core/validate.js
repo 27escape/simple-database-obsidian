@@ -1,5 +1,5 @@
 // Validation passes in order (DESIGN §6.1): version, stop on a parse error, schema, rows, primary keys and repair,
-// integrity, limits, then status. status is 'readonly' exactly when some problem is an error.
+// integrity, limits, saved queries (warnings only), then status. status is 'readonly' exactly when some problem is an error.
 
 /** Validate a parsed database in place and return it. */
 function sdbValidate(db) {
@@ -12,6 +12,7 @@ function sdbValidate(db) {
     for (const t of db.tables.values()) sdbValidateKeys(db, t);
     sdbValidateIntegrity(db);
     sdbValidateLimits(db);
+    sdbValidateQueries(db);
   }
   db.status = db.problems.some((p) => p.severity === 'error') ? 'readonly' : 'ok';
   return db;

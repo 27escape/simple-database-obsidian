@@ -55,3 +55,17 @@ test('the 10,000-row guard stops a fan-out quickly', () => {
 test('errors come back, never thrown', () => {
   assert.deepEqual(plain(Q('SELECT titel FROM books')), { ok: false, message: "Unknown field 'titel' (did you mean 'title'?), at column 8", line: 1, col: 8 });
 });
+
+// The SPEC §11 example queries, run through their saved text (folded > YAML included).
+const saved = (name, params) => cells(sdbRunQuery(db, db.queries.get(name).sql, params));
+test('the SPEC §11 saved queries', () => {
+  assert.deepEqual(saved('unread_books'), [['Normal People', 2018, 'unread'], ['The Dispossessed', 1974, 'reading']]);
+  assert.deepEqual(saved('books_with_authors').map((r) => [r[0], r[1]]), [['Normal People', 'Sally Rooney'], ['Guards! Guards!', 'Terry Pratchett'],
+    ['A Wizard of Earthsea', 'Ursula K. Le Guin'], ['The Dispossessed', 'Ursula K. Le Guin']]);
+  assert.deepEqual(saved('by_author', { author: '%Le Guin%' }), [['A Wizard of Earthsea', 1968, 4.5], ['The Dispossessed', 1974, null]]);
+  assert.deepEqual(saved('authors_without_books'), []);
+});
+test('the spec fixture with its folded > SQL runs the same', () => {
+  const folded = sdbLoadDatabase(fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8'), 'library', 'l.yaml');
+  assert.deepEqual(cells(sdbRunQuery(folded, folded.queries.get('by_author').sql, { author: '%Le Guin%' })), [['A Wizard of Earthsea', 1968, 4.5], ['The Dispossessed', 1974, null]]);
+});

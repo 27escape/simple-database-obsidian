@@ -15,18 +15,26 @@ it when something here changes.
   settings with defaults (keys fixed), the registry (index of the database folder, duplicate-name refusal, cached
   load, vault events), and the save pipeline (checks the change, limits on growth, conflict check, `.bak`, one
   write, saves queued per file). Nothing is visible in Obsidian yet.
+- M3 (query engine) done (1 December 2026), on branch `m3-query-engine` (built on `m2-registry-saving`): lexer,
+  parser, binder and executor for the SPEC §6 subset (joins both ways, `WHERE` with three-valued logic, `LIKE`,
+  `CONTAINS`, `IN`, `BETWEEN`, parameters, `today`/`now`, `ORDER BY`, `LIMIT`/`OFFSET`, `COUNT(*)`, the 10,000-row
+  guard). Saved queries are checked on load (warnings of kind `query`). Nothing is visible in Obsidian yet.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M3 (query engine) from DESIGN.md §15. Notes carried over from M2:
-  - The Reload / Overwrite conflict prompt and the first caller of `plugin.save` arrive in M5. "Overwrite" calls
-    `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
-  - `sdbSave` refuses only errors. Checking each value before a save is the form's job (M5).
+- M4 (read-only views) from DESIGN.md §15. Notes carried over:
+  - Blocks run queries with `sdbRunQuery(db, sql, params, { now })`, which never throws; saved query problems are
+    warnings of kind `query`.
+  - The ResultSet carries `keys` (every table's key) per row and `source.alias` per column, so a joined cell can link
+    to its row.
+  - From M2: the conflict prompt (Reload / Overwrite) and the first caller of `plugin.save` arrive in M5.
+    "Overwrite" calls `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
+    `sdbSave` refuses only errors; checking each value before a save is the form's job (M5).
   - For the M7 settings tab: check values, not just types (positive whole numbers; normalise the folder: trim,
     strip `./`, collapse `//`). When the folder changes, clear the registry cache and emit for the names that came
-    or went (today old entries stay cached and nothing is emitted).
+    or went.
   - Known small gap: a file renamed during a save gets a stray `<old path>.bak` and its cache entry under the old
     path (a window of milliseconds).
 

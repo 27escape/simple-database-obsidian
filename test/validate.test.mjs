@@ -276,3 +276,11 @@ test('table label must be text', () => {
 test('saved query description must be text', () => {
   one(T() + 'queries:\n  q:\n    sql: SELECT 1\n    description: [a, b]\n', "Saved query 'q': description must be text");
 });
+
+// M3: saved queries are checked on load.
+test('a broken saved query is a warning, not read-only', () => {
+  const db = sdbLoadDatabase(specText.replace('SELECT title, year, status FROM books', 'SELECT titel, year, status FROM books'), 'l', 'l.yaml');
+  assert.deepEqual(plain(db.problems.map((p) => [p.severity, p.kind, p.message])),
+    [['warning', 'query', "Saved query 'unread_books': Unknown field 'titel' (did you mean 'title'?), at column 8"]]);
+  assert.equal(db.status, 'ok');
+});

@@ -154,3 +154,24 @@ function sdbResultSet(bound, rows) {
     rows,
   };
 }
+
+/** Check a query parses and binds, without running it or needing its parameters: null, or { message, line, col }. */
+function sdbCheckQuery(db, sql) {
+  try {
+    const now = new Date();
+    sdbBindQuery(db, sdbParseQuery(sql), { params: null, today: sdbTodayString(now), now: sdbNowString(now) });
+    return null;
+  } catch (e) {
+    const f = sdbQueryFailure(sql, e);
+    return { message: f.message, line: f.line, col: f.col };
+  }
+}
+
+/** Saved queries that don't parse or bind are warnings (kind 'query'): they break only the blocks that use them. */
+function sdbValidateQueries(db) {
+  for (const q of db.queries.values()) {
+    if (typeof q.sql !== 'string' || q.sql === '') continue;
+    const err = sdbCheckQuery(db, q.sql);
+    if (err) db.problems.push(sdbProblem('warning', 'query', `Saved query '${q.name}': ${err.message}`, q.pos, ['queries', q.name]));
+  }
+}
