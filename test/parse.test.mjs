@@ -32,9 +32,22 @@ test('a key typed twice in a row is a parse error on that line', () => {
   assert.equal(db.problems[0].line, 9);
 });
 test('aliases are refused, so an alias bomb cannot hang', () => {
-  const bomb = 'version: 1\na: &a [x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b]\ntables: {}\n';
+  const bomb = 'a: &a [x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c]\nversion: [*d, *d, *d, *d, *d, *d, *d, *d]\ntables: {}\n';
   const db = P(bomb);
   assert.ok(db.problems.some((p) => p.message === "Anchors and aliases (& and *) aren't supported"));
+  assert.equal(db.version, undefined);
+});
+test('an alias under a single-value key is skipped, never expanded', () => {
+  const text = 'a: &a [1, 2]\nversion: [*a]\ndefault_table: [*a]\ntables:\n  books:\n    label: [*a]\n    primary_key: [*a]\n    next_id: { n: *a }\n    fields: {}\n';
+  let db;
+  assert.doesNotThrow(() => { db = P(text); });
+  assert.equal(db.problems.filter((p) => p.message === "Anchors and aliases (& and *) aren't supported").length, 5);
+  assert.equal(db.version, undefined);
+  assert.equal(db.defaultTable, undefined);
+  const t = db.tables.get('books');
+  assert.deepEqual([t.label, t.primaryKey, t.nextId], [undefined, null, undefined]);
+  // An alias to an anchor defined later is refused too, rather than throwing.
+  assert.doesNotThrow(() => P('version: [*z]\nz: &z 1\ntables: {}\n'));
 });
 test('wrong shapes are schema errors', () => {
   assert.equal(P('version: 1\ntables:\n  books:\n    fields: {}\n    rows: 3\n').problems[0].message, 'books: rows must be a list');

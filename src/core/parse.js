@@ -33,12 +33,14 @@ function sdbParse(text, name, path) {
     if (key === null) continue;
     const v = pair.value;
     if (!SDB_TOP_KEYS.includes(key)) db.unknownKeys.push({ key, pos: sdbParsePos(cx, pair.key) });
+    // Collections that hold an alias are walked (the alias part is skipped inside); single values are skipped.
     else if (YAML.isAlias(v)) continue;
-    else if (key === 'version') db.version = sdbParseJS(cx, v);
-    else if (key === 'default_table') db.defaultTable = sdbParseJS(cx, v);
     else if (key === 'tables') sdbParseTables(cx, v);
     else if (key === 'queries') sdbParseQueries(cx, pair);
     else if (key === 'views') sdbParseViews(cx, pair);
+    else if (sdbParseSkip(cx, v)) continue;
+    else if (key === 'version') db.version = sdbParseJS(cx, v);
+    else if (key === 'default_table') db.defaultTable = sdbParseJS(cx, v);
   }
   return db;
 }
@@ -85,9 +87,11 @@ function sdbParsePos(cx, node) {
   return node && Array.isArray(node.range) ? cx.lc.linePos(node.range[0]) : null;
 }
 
-// A node's plain value; a missing node (key: with nothing after it) is null.
+// A node's plain value; a missing node (key: with nothing after it) is null. A node that is or holds an alias is
+// never converted (that would expand it), whatever the caller checked: it reads as undefined.
 function sdbParseJS(cx, node) {
-  return node ? node.toJS(cx.doc) : null;
+  if (!node) return null;
+  return sdbParseSkip(cx, node) ? undefined : node.toJS(cx.doc);
 }
 
 function sdbParseIsNull(node) {
@@ -127,6 +131,7 @@ function sdbParseTable(cx, name, tablePair) {
     else if (YAML.isAlias(v)) continue;
     else if (key === 'fields') sdbParseFields(cx, t, pair);
     else if (key === 'rows') sdbParseRows(cx, t, pair);
+    else if (sdbParseSkip(cx, v)) continue;
     else if (key === 'primary_key') t.primaryKey = sdbParseJS(cx, v);
     else if (key === 'next_id') t.nextId = sdbParseJS(cx, v);
     else if (key === 'label') t.label = sdbParseJS(cx, v);
