@@ -33,6 +33,8 @@
     "src/views/cells.js",
     "src/views/pager.js",
     "src/views/table.js",
+    "src/views/list.js",
+    "src/views/cards.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",

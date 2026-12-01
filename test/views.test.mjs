@@ -52,3 +52,22 @@ test('a value with HTML in it stays text', () => {
   assert.equal(findAll(el, 'b').length, 0);
   assert.equal(textOf(findAll(el, 'td')[0]), '<b>Normal</b>');
 });
+
+const V2 = load(['sdbRenderList', 'sdbRenderCards']);
+const shapeOf = (rs, info, view, fields) => V.sdbShapeView(rs, info, { view, fields, mobile_fallback: true }, { page: 1 }, { rowsPerPage: 50, cardFallbackColumns: 5, isPhone: false });
+test('list: title plus two secondary fields', () => {
+  const { rs, info } = run('SELECT title, year, status, rating FROM books ORDER BY id');
+  const el = fakeDocument.createElement('div');
+  V2.sdbRenderList(el, rs, info, shapeOf(rs, info, 'list'), env);
+  const items = findAll(el, 'li');
+  assert.deepEqual([textOf(find(items[0], '.sdb-list-title')), textOf(find(items[0], '.sdb-list-sub'))], ['A Wizard of Earthsea', '1968 · read']);
+});
+test('cards: title, then label and value pairs, empty values left out', () => {
+  const { rs, info } = run('SELECT title, year, rating FROM books ORDER BY id');
+  const el = fakeDocument.createElement('div');
+  V2.sdbRenderCards(el, rs, info, shapeOf(rs, info, 'cards'), env);
+  const cards = findAll(el, '.sdb-card');
+  assert.equal(cards.length, 4);
+  assert.deepEqual(findAll(cards[1], '.sdb-card-label').map(textOf), ['year']); // The Dispossessed has no rating
+  assert.equal(textOf(find(cards[0], '.sdb-card-title')), 'A Wizard of Earthsea');
+});

@@ -45,3 +45,43 @@
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
+
+/* List view */
+.sdb-list {
+  margin: 0;
+  padding-left: var(--size-4-5);
+}
+.sdb-list-item {
+  margin: var(--size-4-1) 0;
+}
+.sdb-list-sub {
+  margin-left: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+/* Cards view */
+.sdb-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--size-4-3);
+}
+.sdb-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-3);
+  background: var(--background-primary-alt);
+}
+.sdb-card-title {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-card-field {
+  display: flex;
+  gap: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+.sdb-card-label {
+  color: var(--text-muted);
+  min-width: 5rem;
+}
