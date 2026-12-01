@@ -29,3 +29,28 @@ On a phone:
 - [ ] A table with more than 5 shown columns (`SELECT * FROM books`) shows as cards, with "Shown as cards on a
       phone"; `mobile_fallback: false` keeps the table, which scrolls sideways.
 - [ ] Switcher and pager buttons are easy to tap.
+
+## Editing (M5)
+
+Open [[Editing]].
+
+- [ ] Add row: the form opens with the next id, `status: unread` and `owned` ticked; Save stays disabled until title
+      and author are set; a bad year (`99`) shows "must be at least 1000" under the field.
+- [ ] "Save and add another" saves and clears the form for the next row.
+- [ ] In the author picker, type to filter; "New authors…" opens a second form; saving it selects the new author.
+      Cancel the book: a notice says the new author was kept.
+- [ ] Tap a title in the table: edit, Enter saves; Esc cancels; clicking away saves; an invalid value keeps the editor
+      with the message.
+- [ ] Tick "owned": it saves at once.
+- [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book asks, then deletes it.
+- [ ] Delete an author who has books: refused, with the books listed, and nothing written.
+- [ ] Tap an author in the list: the form opens. The pencil in the template opens that book's form.
+- [ ] Open a form, edit `library.yaml` by hand and save it, then Save the form: the prompt offers Reload and
+      Overwrite. Reload keeps the form open saying the change wasn't saved; Overwrite saves.
+- [ ] Set `on_delete: cascade` by hand: blocks show the banner with "Validate database", which lists the problem with
+      its line; nothing can be edited, added or deleted. Change it back.
+- [ ] `library.yaml.bak` holds the file as it was before the last save.
+
+On a phone:
+
+- [ ] Forms are full-screen; buttons, picker rows and the `⋯` menus are easy to tap.

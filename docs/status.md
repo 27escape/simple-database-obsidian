@@ -23,19 +23,18 @@ it when something here changes.
   code block with table, list, cards and template views, saved layouts, pages, header sorting, the phone fallback,
   the error box, the read-only banner, and the view switcher writing `view:` into the block. Visible in the sample
   vault: [[Views]] and [[Templates]] in `Examples/`. Manual checklist: `docs/manual-tests.md`.
+- M5 (editing) done (1 December 2026), on branch `m5-editing` (built on `m4-read-only-views`): the row form (live
+  checks, defaults, ref picker with "New …", tags that grow), inline cell editing, tickable checkboxes, row menus,
+  `{{edit}}` buttons, "Add row", delete with `restrict`, the Reload / Overwrite prompt, and the Validate panel (a
+  modal, opened from the read-only banner). Sample: `Examples/Editing.md`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M5 (editing) from DESIGN.md §15. Notes carried over:
-  - M4 left these for M5: `{{edit}}` icons, the table row menu (Edit, Delete), "Add row" (the `add_button` key is
-    already read), tickable checkboxes, a ref cell opening its target row, and the "Validate database" button on the
-    read-only banner. Views get an `EditContext`; `settings.editable` and `db.status` are already worked out in
-    `SdbBlock.build`.
-  - From M2: the conflict prompt (Reload / Overwrite) and the first caller of `plugin.save` arrive in M5.
-    "Overwrite" calls `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
-    `sdbSave` refuses only errors; checking each value before a save is the form's job.
+- M6 (schema editor) from DESIGN.md §15. Notes carried over:
+  - The Validate panel is a modal; the "Validate database" command and the database picker are M7's.
+  - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Images show as their stored text until M8.
   - Small M4 gaps found in review, not yet fixed: a bad saved view used through `layout:` can give an unclear
     message; template notes are followed for edits but not renames or deletes, and `[[Note#Heading]]` isn't
