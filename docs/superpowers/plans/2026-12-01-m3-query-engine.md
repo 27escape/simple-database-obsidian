@@ -74,7 +74,7 @@ Tests: `test/query-lexer.test.mjs`, `test/query-parser.test.mjs`, `test/query-va
   - `= NULL` is an error that points to `IS NULL`.
 - **The 10,000-row guard counts rows that pass `WHERE`**, so a `WHERE` really does help. With `LIMIT` and no `ORDER BY`, the run stops at `OFFSET + LIMIT` rows, so `LIMIT` helps too. `COUNT(*)` has no guard: it returns one row.
 - **Some friendly extras** that cost nothing: `INNER JOIN` and `LEFT OUTER JOIN`, `NOT LIKE`, `NOT IN`, `NOT BETWEEN`, a trailing `;`, and `ORDER BY` on a column's `AS` name.
-- **`today`, `now`, `true`, `false` and `null` are keywords.** A field with one of those names must be written with its table, such as `t.now`.
+- **`today`, `now`, `true`, `false` and `null` are values.** A field with one of those names must be written with its table, such as `t.now`. Other keywords (`count`, `order`, `left`, …) work as table, field and alias names wherever only a name fits (changed after the final review).
 - **Saved queries are checked on load.** Each saved query is parsed and bound, without its parameters. A failure is a **warning** of kind `query` (`Saved query 'x': <error text>`) at the query's position. It never makes the file read-only, because a broken saved query breaks only the blocks that use it.
 - **ResultSet rows carry every table's key.** Each row gets `keys: { alias: pk }` beside `pk`, so M4 and M5 can link a joined cell to its row. Each column's `source` gains `alias`. This adds to DESIGN §7.2 without changing anything already there.
 - `COUNT(*)` with no `AS` is the column `count`.

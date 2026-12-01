@@ -117,7 +117,17 @@ class SdbBinder {
     }
     const label = (f) => (typeof f.label === 'string' && f.label !== '' ? f.label : f.name);
     if (ast.star !== null && ast.star !== undefined) {
-      return this.tables.flatMap((t, index) => t.table.fields.map((f) => this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f))));
+      const cols = this.tables.flatMap((t, index) => t.table.fields.map((f) => this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f))));
+      // Joined columns are alias_field, but a FROM field can already have that name: say so rather than clash.
+      const seen = new Map();
+      for (const c of cols) {
+        const written = `${c.source.alias}.${c.source.field}`;
+        if (seen.has(c.key)) {
+          throw new SdbQueryError(`SELECT * gives two columns named '${c.key}' (${seen.get(c.key)}, ${written}); list the columns, with AS for one of them`, ast.star);
+        }
+        seen.set(c.key, written);
+      }
+      return cols;
     }
     const seen = new Map();
     return ast.columns.map((c) => {

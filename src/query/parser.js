@@ -111,7 +111,7 @@ class SdbQueryParser {
       }
       return;
     }
-    if (this.isKw('COUNT')) {
+    if (this.isKw('COUNT') && this.isPunct('(', 1)) {
       this.next();
       this.expectPunct('(');
       if (!this.isPunct('*')) this.fail('Only COUNT(*) is supported');
@@ -126,7 +126,11 @@ class SdbQueryParser {
     }
     for (;;) {
       if (this.isPunct('*')) this.fail("* can't be combined with other columns");
-      if (this.isKw('COUNT')) this.fail('COUNT(*) must be the only column');
+      if (this.isKw('COUNT') && this.isPunct('(', 1)) this.fail('COUNT(*) must be the only column');
+      // A keyword is read as a field name only where nothing else fits, so DISTINCT a still says DISTINCT.
+      if (this.peek().type === 'kw' && !(this.isPunct(',', 1) || this.isKw('FROM', 1) || this.isKw('AS', 1) || this.isPunct('.', 1))) {
+        this.fail('Expected a field name');
+      }
       const ref = this.fieldRef();
       q.columns.push({ ref, alias: this.alias(), offset: ref.offset });
       if (!this.isPunct(',')) return;
@@ -137,23 +141,26 @@ class SdbQueryParser {
   alias() {
     if (!this.accept('AS')) return null;
     const t = this.peek();
-    if (t.type !== 'ident') this.fail('Expected a name after AS');
+    if (t.type !== 'ident' && t.type !== 'kw') this.fail('Expected a name after AS');
     this.next();
-    return t.value;
+    return this.raw(t);
   }
 
+  // A table name, or a keyword where only a table name fits (a table may be called order).
   tableRef() {
     const t = this.peek();
-    if (t.type !== 'ident') this.fail('Expected a table name');
+    if (t.type !== 'ident' && t.type !== 'kw') this.fail('Expected a table name');
     this.next();
     let alias = null;
     let aliasOffset = null;
-    if (this.accept('AS') && this.peek().type !== 'ident') this.fail('Expected a name after AS');
-    if (this.peek().type === 'ident') {
-      aliasOffset = this.peek().offset;
-      alias = this.next().value;
+    const asWord = !!this.accept('AS');
+    const a = this.peek();
+    if (asWord && a.type !== 'ident' && a.type !== 'kw') this.fail('Expected a name after AS');
+    if (a.type === 'ident' || (asWord && a.type === 'kw')) {
+      aliasOffset = a.offset;
+      alias = this.raw(this.next());
     }
-    return { table: t.value, alias, offset: t.offset, aliasOffset };
+    return { table: this.raw(t), alias, offset: t.offset, aliasOffset };
   }
 
   joins(q) {
@@ -181,17 +188,18 @@ class SdbQueryParser {
     }
   }
 
+  // A field reference. Keywords are accepted as names here: callers only come here where a name must stand.
   fieldRef() {
     const t = this.peek();
-    if (t.type !== 'ident') this.fail('Expected a field name');
-    if (this.isPunct('(', 1)) this.fail(`${t.value.toUpperCase()}() is not supported in Simple DB queries`);
+    if (t.type !== 'ident' && t.type !== 'kw') this.fail('Expected a field name');
+    if (this.isPunct('(', 1)) this.fail(`${this.raw(t).toUpperCase()}() is not supported in Simple DB queries`);
     this.next();
-    if (!this.isPunct('.')) return { table: null, field: t.value, offset: t.offset };
+    if (!this.isPunct('.')) return { table: null, field: this.raw(t), offset: t.offset };
     this.next();
     const f = this.peek();
     if (f.type !== 'ident' && f.type !== 'kw') this.fail('Expected a field name');
     this.next();
-    return { table: t.value, field: this.raw(f), offset: f.offset, tableOffset: t.offset };
+    return { table: this.raw(t), field: this.raw(f), offset: f.offset, tableOffset: t.offset };
   }
 
   or() {
@@ -290,6 +298,8 @@ class SdbQueryParser {
         this.next();
         return { kind: t.value.toLowerCase(), offset: t.offset };
       }
+      // Any other keyword where a value stands is a field with that name, such as count or order.
+      if (t.value !== 'SELECT') return { kind: 'field', ref: this.fieldRef() };
     }
     return this.fail('Expected a value');
   }

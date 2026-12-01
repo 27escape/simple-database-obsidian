@@ -69,3 +69,22 @@ test('the spec fixture with its folded > SQL runs the same', () => {
   const folded = sdbLoadDatabase(fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8'), 'library', 'l.yaml');
   assert.deepEqual(cells(sdbRunQuery(folded, folded.queries.get('by_author').sql, { author: '%Le Guin%' })), [['A Wizard of Earthsea', 1968, 4.5], ['The Dispossessed', 1974, null]]);
 });
+
+// Final review fixes.
+test('a -- comment in a > folded saved query ends at its line, as written', () => {
+  for (const chomp of ['>', '>-']) {
+    const text = lib.replace("    sql: SELECT title, year, status FROM books WHERE status != 'read' ORDER BY year DESC",
+      `    sql: ${chomp}\n      select title, year\n      from books\n      -- comment\n      where status != 'read'\n      order by year desc;`);
+    const d = sdbLoadDatabase(text, 'library', 'l.yaml');
+    assert.deepEqual(plain(d.problems), []);
+    assert.deepEqual(cells(sdbRunQuery(d, d.queries.get('unread_books').sql)), [['Normal People', 2018], ['The Dispossessed', 1974]], chomp);
+  }
+});
+const kwDb = sdbLoadDatabase('version: 1\ntables:\n  order:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      count: { type: number }\n      left: { type: text }\n      full: { type: text }\n      desc: { type: number }\n    rows:\n      - { id: 1, count: 3, left: x, full: y, desc: 2 }\n', 'k', 'k.yaml');
+test('tables and fields named like keywords can be queried', () => {
+  assert.deepEqual(plain(kwDb.problems), []);
+  assert.deepEqual(cells(Q('SELECT count, left, full FROM order WHERE count > 1 AND left = \'x\' ORDER BY desc DESC', {}, kwDb)), [[3, 'x', 'y']]);
+  assert.deepEqual(cells(Q('SELECT o.count AS desc FROM order AS o ORDER BY desc', {}, kwDb)), [[3]]);
+  assert.deepEqual(cells(Q('SELECT COUNT(*) FROM order', {}, kwDb)), [[1]]);
+  assert.equal(Q('SELECT DISTINCT count FROM order', {}, kwDb).message, 'DISTINCT is not supported in Simple DB queries, at column 8');
+});

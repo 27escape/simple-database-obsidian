@@ -27,6 +27,9 @@ it when something here changes.
 - M4 (read-only views) from DESIGN.md §15. Notes carried over:
   - Blocks run queries with `sdbRunQuery(db, sql, params, { now })`, which never throws; saved query problems are
     warnings of kind `query`.
+  - SQL in a code block's `sql: >` folds line breaks into spaces, so a `--` comment would swallow the rest. Read the
+    block's `sql` the way `sdbParseSql` in `core/parse.js` reads saved queries (folded text with `--` is re-read
+    as `|` literal).
   - The ResultSet carries `keys` (every table's key) per row and `source.alias` per column, so a joined cell can link
     to its row.
   - From M2: the conflict prompt (Reload / Overwrite) and the first caller of `plugin.save` arrive in M5.

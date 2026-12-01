@@ -43,3 +43,11 @@ test('errors name the place and give hints', () => {
   assert.equal(err('SELECT b.title FROM books AS b JOIN authors AS a ON b.year = a.id'),
     'JOIN needs ON a ref field = the primary key it refers to, such as b.author_id = a.id, at column 53');
 });
+
+test('SELECT * that would give two columns one name is an error, never a silent clash', () => {
+  const d = sdbLoadDatabase('version: 1\ntables:\n  a:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n      b_id: { type: ref, table: b }\n      b_name: { type: text }\n    rows:\n      - { id: 1, name: x, b_id: 1, b_name: SHADOW }\n  b:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n    rows:\n      - { id: 1, name: REAL }\n', 'd', 'd.yaml');
+  const sql = 'SELECT * FROM a JOIN b ON a.b_id = b.id';
+  let msg = null;
+  try { sdbBindQuery(d, sdbParseQuery(sql)); } catch (e) { msg = sdbQueryErrorText(sql, e); }
+  assert.equal(msg, "SELECT * gives two columns named 'b_id' (a.b_id, b.id); list the columns, with AS for one of them, at column 8");
+});

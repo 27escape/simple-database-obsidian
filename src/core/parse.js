@@ -18,12 +18,13 @@ function sdbParse(text, name, path) {
     defaultTable: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
   };
   const lc = new YAML.LineCounter();
-  const doc = YAML.parseDocument(source.replace(/^\uFEFF/, ''), { lineCounter: lc, uniqueKeys: true, prettyErrors: false });
+  const body = source.replace(/^\uFEFF/, '');
+  const doc = YAML.parseDocument(body, { lineCounter: lc, uniqueKeys: true, prettyErrors: false });
   if (doc.errors.length) {
     for (const err of doc.errors) db.problems.push(sdbProblem('error', 'parse', sdbParseErrorMessage(err), sdbParseErrorPos(err, lc), []));
     return db;
   }
-  const cx = { db, doc, lc, tainted: new Set() };
+  const cx = { db, doc, lc, body, tainted: new Set() };
   if (doc.contents) sdbParseFindAliases(cx, doc.contents, []);
   const root = doc.contents;
   if (!YAML.isMap(root)) {
@@ -241,11 +242,20 @@ function sdbParseQueries(cx, queriesPair) {
       const key = sdbParseKey(qp);
       if (key === null) continue;
       if (!SDB_QUERY_KEYS.includes(key)) q.unknownKeys.push({ key, pos: sdbParsePos(cx, qp.key) });
-      else q[key] = sdbParseJS(cx, qp.value);
+      else q[key] = key === 'sql' ? sdbParseSql(cx, qp.value) : sdbParseJS(cx, qp.value);
     }
     if (typeof q.sql === 'string') q.sql = q.sql.trim();
     cx.db.queries.set(name, q);
   }
+}
+
+// A > folded block turns line breaks into spaces, so a -- comment would swallow the rest of the query. When the
+// text has one, the block is read again as | literal, keeping its line breaks; otherwise it folds as usual.
+function sdbParseSql(cx, node) {
+  const v = sdbParseJS(cx, node);
+  if (typeof v !== 'string' || !v.includes('--') || !YAML.isScalar(node) || node.type !== 'BLOCK_FOLDED') return v;
+  const literal = YAML.parse(cx.body.slice(node.range[0], node.range[2]).replace(/^>/, '|'));
+  return typeof literal === 'string' ? literal : v;
 }
 
 function sdbParseViews(cx, viewsPair) {
