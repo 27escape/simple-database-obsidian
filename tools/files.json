@@ -14,6 +14,7 @@
     "src/core/field-types/lists.js",
     "src/core/field-types/dates.js",
     "src/core/field-types/links.js",
+    "src/core/parse.js",
     "src/plugin.js"
   ],
   "css": [
