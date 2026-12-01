@@ -35,7 +35,7 @@ class SdbBinder {
     const joins = ast.joins.map((j) => this.join(j));
     const columns = this.columns();
     const order = ast.orderBy.map((o) => this.orderItem(o, columns));
-    const where = null; // WHERE is bound in conditions.js (next task)
+    const where = ast.where ? sdbBindCondition(ast.where, (ref) => this.resolve(ref), ctx) : null;
     return {
       tables: this.tables, joins, columns, count: !!ast.count, order, where,
       limit: ast.limit ? ast.limit.n : null, offset: ast.offset || 0, selectOffset: ast.selectOffset || 0,
