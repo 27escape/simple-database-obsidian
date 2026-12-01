@@ -106,3 +106,22 @@ test('New authors… saves the author at once and selects it; cancelling the boo
   click(button(m, 'Cancel'));
   assert.deepEqual(plain(notices), ['The new row in authors was kept']);
 });
+
+test('deleting a referenced author is refused, with the rows named', async () => {
+  const { app, p } = await start();
+  const m = p.openDelete('library', 'authors', 1);
+  await m.ready;
+  assert.equal(textOf(find(m.contentEl, 'p')), '2 rows in books refer to this row in authors. Delete or reassign them first.');
+  assert.deepEqual(findAll(m.contentEl, 'li').map(textOf), ['books: A Wizard of Earthsea', 'books: The Dispossessed']);
+  assert.equal(findAll(m.contentEl, 'button').map(textOf).includes('Delete'), false);
+  assert.match(app.vault.text(P), /Ursula/);
+});
+test('deleting a free row asks, then deletes in one save', async () => {
+  const { app, p } = await start();
+  const m = p.openDelete('library', 'books', 5);
+  await m.ready;
+  assert.equal(textOf(find(m.contentEl, 'p')), "Delete row 5 from books? This can't be undone.");
+  click(findAll(m.contentEl, 'button').find((b) => textOf(b) === 'Delete'));
+  await m.saving;
+  assert.doesNotMatch(app.vault.text(P), /Normal People/);
+});

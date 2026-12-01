@@ -31,6 +31,13 @@ class SimpleDbPlugin extends Plugin {
     return m;
   }
 
+  /** Open the delete prompt for a row. Returns the modal. */
+  openDelete(dbName, tableName, pk) {
+    const m = new SdbDeleteModal(this, dbName, tableName, pk);
+    m.open();
+    return m;
+  }
+
   /** The one entry point for changing a database: see sdbSave. */
   save(name, mutate, options) {
     return sdbSave(this.registry, this.settings, name, mutate, options);
