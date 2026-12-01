@@ -18,6 +18,7 @@
     "src/core/validate-schema.js",
     "src/core/validate-rows.js",
     "src/core/validate.js",
+    "src/core/serialize.js",
     "src/plugin.js"
   ],
   "css": [
