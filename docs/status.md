@@ -11,15 +11,19 @@ it when something here changes.
 - M1 (core model) done (1 December 2026), on branch `m1-core-model`: the vendored YAML library, field types,
   parsing with positions, schema and row validation with primary-key repair, limits and status, and the
   deterministic serializer with its golden file. The sample vault has `Databases/library.yaml` (SPEC §11).
+- M2 (registry and saving) done (1 December 2026), on branch `m2-registry-saving` (built on `m1-core-model`):
+  settings with defaults (keys fixed), the registry (index of the database folder, duplicate-name refusal, cached
+  load, vault events), and the save pipeline (checks the change, limits on growth, conflict check, `.bak`, one
+  write, saves queued per file). Nothing is visible in Obsidian yet.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M2 (registry and saving) from DESIGN.md §15. Notes carried over from M1:
-  - The save pipeline must validate only the rows a change touches. Existing data warnings must not block
-    unrelated saves (SPEC §9: data problems keep the file editable).
-  - Missing autoindex ids repaired in memory are written by the next save.
+- M3 (query engine) from DESIGN.md §15. Notes carried over from M2:
+  - The Reload / Overwrite conflict prompt and the first caller of `plugin.save` arrive in M5. "Overwrite" calls
+    `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
+  - `sdbSave` refuses only errors. Checking each value before a save is the form's job (M5).
 
 ## Checks before a release
 
