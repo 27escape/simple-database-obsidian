@@ -15,6 +15,7 @@
     "src/core/field-types/dates.js",
     "src/core/field-types/links.js",
     "src/core/parse.js",
+    "src/core/validate-schema.js",
     "src/plugin.js"
   ],
   "css": [

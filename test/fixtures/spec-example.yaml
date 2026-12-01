@@ -1,0 +1,102 @@
+version: 1
+
+tables:
+  authors:
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 80
+        required: true
+      country:
+        type: choice
+        options: [UK, US, Ireland, Other]
+      born:
+        type: date
+      note:
+        type: link
+    rows:
+      - { id: 1, name: Ursula K. Le Guin, country: US, born: "1929-10-21", note: "[[Le Guin]]" }
+      - { id: 2, name: Terry Pratchett, country: UK, born: "1948-04-28" }
+      - { id: 3, name: Sally Rooney, country: Ireland, born: "1991-02-20" }
+
+  books:
+    next_id: 6
+    fields:
+      id:
+        type: autoindex
+      title:
+        type: text
+        max_length: 120
+        required: true
+      author_id:
+        type: ref
+        table: authors
+        display: name
+        on_delete: restrict
+        required: true
+      year:
+        type: number
+        min: 1000
+        max: 2100
+      genre:
+        type: tags
+        options: [fantasy, sci-fi, literary, comedy]
+      status:
+        type: choice
+        options: [unread, reading, read]
+        default: unread
+      owned:
+        type: boolean
+        default: true
+      rating:
+        type: float
+        min: 0
+        max: 5
+        decimals: 1
+    rows:
+      - { id: 1, title: A Wizard of Earthsea, author_id: 1, year: 1968, genre: [fantasy], status: read, owned: true, rating: 4.5 }
+      - { id: 2, title: The Dispossessed, author_id: 1, year: 1974, genre: [sci-fi, fantasy], status: reading, owned: true }
+      - { id: 3, title: Guards! Guards!, author_id: 2, year: 1989, genre: [fantasy, comedy], status: read, owned: false, rating: 5.0 }
+      - { id: 5, title: Normal People, author_id: 3, year: 2018, genre: [literary], status: unread, owned: true }
+
+queries:
+  unread_books:
+    description: Books not read yet, newest first
+    sql: SELECT title, year, status FROM books WHERE status != 'read' ORDER BY year DESC
+    view: cards
+
+  books_with_authors:
+    description: Every book with its author's name
+    sql: >
+      SELECT b.title, a.name AS author, b.year, b.status, b.rating
+      FROM books AS b
+      JOIN authors AS a ON b.author_id = a.id
+      ORDER BY a.name, b.year
+    view: table
+
+  by_author:
+    description: Books by one author, passed in as a parameter
+    sql: >
+      SELECT b.title, b.year, b.rating
+      FROM books AS b
+      JOIN authors AS a ON b.author_id = a.id
+      WHERE a.name LIKE :author
+      ORDER BY b.year
+    view: list
+
+  authors_without_books:
+    description: Authors with no books yet
+    sql: >
+      SELECT a.name, a.country
+      FROM authors AS a
+      LEFT JOIN books AS b ON b.author_id = a.id
+      WHERE b.id IS NULL
+
+views:
+  reading_list:
+    type: cards
+    fields: [title, author, status, rating]
+    sort: [{ field: year, order: desc }]
