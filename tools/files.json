@@ -10,6 +10,7 @@
     "src/core/patterns.js",
     "src/core/field-types/text.js",
     "src/core/field-types/numbers.js",
+    "src/core/field-types/lists.js",
     "src/plugin.js"
   ],
   "css": [
