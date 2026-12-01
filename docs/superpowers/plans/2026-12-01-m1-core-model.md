@@ -740,8 +740,8 @@ test('hand-typed block rows are normalised, extra keys kept last', () => {
 });
 test('text keys in code point order', () => {
   const t = 'version: 1\ntables:\n  t:\n    primary_key: k\n    fields:\n      k: { type: text, required: true, unique: true }\n    rows:\n      - { k: "😀" }\n      - { k: "\uFF5E" }\n      - { k: a }\n      - { k: B }\n';
-  const out = sdbSerialize(L(t));
-  assert.ok(out.indexOf('B') < out.indexOf('a') && out.indexOf('a') < out.indexOf('\uFF5E') && out.indexOf('\uFF5E') < out.indexOf('😀'));
+  const back = L(sdbSerialize(L(t))); // the parser keeps file order
+  assert.deepEqual(plain(back.tables.get('t').rows.map((r) => r.values.k)), ['B', 'a', '\uFF5E', '😀']);
 });
 test('a long row stays on one line', () => {
   const out = sdbSerialize(L(mini('x'.repeat(1000))));
