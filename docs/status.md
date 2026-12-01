@@ -24,6 +24,11 @@ it when something here changes.
   - The Reload / Overwrite conflict prompt and the first caller of `plugin.save` arrive in M5. "Overwrite" calls
     `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
   - `sdbSave` refuses only errors. Checking each value before a save is the form's job (M5).
+  - For the M7 settings tab: check values, not just types (positive whole numbers; normalise the folder: trim,
+    strip `./`, collapse `//`). When the folder changes, clear the registry cache and emit for the names that came
+    or went (today old entries stay cached and nothing is emitted).
+  - Known small gap: a file renamed during a save gets a stray `<old path>.bak` and its cache entry under the old
+    path (a window of milliseconds).
 
 ## Checks before a release
 
