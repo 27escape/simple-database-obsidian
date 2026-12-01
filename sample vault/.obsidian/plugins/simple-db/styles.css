@@ -278,3 +278,76 @@
 .sdb-banner .sdb-validate {
   margin-left: var(--size-4-2);
 }
+
+/* Schema editor */
+.sdb-schema-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-3);
+}
+.sdb-schema-tab.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.sdb-schema-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-field-meter {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-right: auto;
+}
+.sdb-schema-field {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.sdb-schema-name {
+  font-weight: var(--font-semibold);
+}
+.sdb-schema-type {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-schema-actions {
+  margin-left: auto;
+  display: flex;
+  gap: var(--size-4-1);
+}
+.sdb-schema-add-field {
+  margin-top: var(--size-4-2);
+}
+.sdb-staged {
+  margin-top: var(--size-4-4);
+}
+.sdb-staged-op {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.sdb-unstage {
+  background: transparent;
+  box-shadow: none;
+}
+.sdb-impact-item {
+  font-size: var(--font-ui-small);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-left: 3px solid var(--text-faint);
+  margin-top: var(--size-4-1);
+}
+.sdb-impact-refuse {
+  border-left-color: var(--text-error);
+  color: var(--text-error);
+}
+.sdb-impact-warn {
+  border-left-color: var(--text-warning);
+}
+.is-mobile .sdb-schema button {
+  min-height: 44px;
+}

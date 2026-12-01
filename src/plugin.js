@@ -45,6 +45,13 @@ class SimpleDbPlugin extends Plugin {
     return m;
   }
 
+  /** Open the schema editor for a database, on a table. Returns the modal. */
+  openSchema(dbName, tableName) {
+    const m = new SdbSchemaModal(this, dbName, tableName);
+    m.open();
+    return m;
+  }
+
   /** The one entry point for changing a database: see sdbSave. */
   save(name, mutate, options) {
     return sdbSave(this.registry, this.settings, name, mutate, options);
