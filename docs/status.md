@@ -19,25 +19,27 @@ it when something here changes.
   parser, binder and executor for the SPEC §6 subset (joins both ways, `WHERE` with three-valued logic, `LIKE`,
   `CONTAINS`, `IN`, `BETWEEN`, parameters, `today`/`now`, `ORDER BY`, `LIMIT`/`OFFSET`, `COUNT(*)`, the 10,000-row
   guard). Saved queries are checked on load (warnings of kind `query`). Nothing is visible in Obsidian yet.
+- M4 (read-only views) done (1 December 2026), on branch `m4-read-only-views` (built on `m3-query-engine`): the `sdb`
+  code block with table, list, cards and template views, saved layouts, pages, header sorting, the phone fallback,
+  the error box, the read-only banner, and the view switcher writing `view:` into the block. Visible in the sample
+  vault: [[Views]] and [[Templates]] in `Examples/`. Manual checklist: `docs/manual-tests.md`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M4 (read-only views) from DESIGN.md §15. Notes carried over:
-  - Blocks run queries with `sdbRunQuery(db, sql, params, { now })`, which never throws; saved query problems are
-    warnings of kind `query`.
-  - SQL in a code block's `sql: >` folds line breaks into spaces, so a `--` comment would swallow the rest. Read the
-    block's `sql` the way `sdbParseSql` in `core/parse.js` reads saved queries (folded text with `--` is re-read
-    as `|` literal).
-  - The ResultSet carries `keys` (every table's key) per row and `source.alias` per column, so a joined cell can link
-    to its row.
+- M5 (editing) from DESIGN.md §15. Notes carried over:
+  - M4 left these for M5: `{{edit}}` icons, the table row menu (Edit, Delete), "Add row" (the `add_button` key is
+    already read), tickable checkboxes, a ref cell opening its target row, and the "Validate database" button on the
+    read-only banner. Views get an `EditContext`; `settings.editable` and `db.status` are already worked out in
+    `SdbBlock.build`.
   - From M2: the conflict prompt (Reload / Overwrite) and the first caller of `plugin.save` arrive in M5.
     "Overwrite" calls `plugin.save(name, mutate, { force: true })`; "Reload" calls `registry.forget(path)`.
-    `sdbSave` refuses only errors; checking each value before a save is the form's job (M5).
+    `sdbSave` refuses only errors; checking each value before a save is the form's job.
+  - Images show as their stored text until M8.
   - For the M7 settings tab: check values, not just types (positive whole numbers; normalise the folder: trim,
     strip `./`, collapse `//`). When the folder changes, clear the registry cache and emit for the names that came
-    or went.
+    or went. Blocks also need a re-render when `rowsPerPage`, `dateFormat` or `cardFallbackColumns` change.
   - Known small gap: a file renamed during a save gets a stray `<old path>.bak` and its cache entry under the old
     path (a window of milliseconds).
 

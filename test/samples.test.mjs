@@ -15,3 +15,26 @@ for (const f of files) test(`sample ${f} loads clean and is already in written f
   assert.equal(sdbSerialize(db), text);
   for (const [name, q] of db.queries) assert.equal(sdbCheckQuery(db, q.sql), null, `${f}: ${name}`);
 });
+
+// Every sdb block in the sample notes parses, resolves, runs, and its template parts compile.
+const B = load(['sdbParseBlock', 'sdbResolveBlock', 'sdbRunQuery', 'sdbCompileTemplate']);
+const notes = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+  const p = `${dir}/${e.name}`;
+  if (e.isDirectory()) return ['Guide', '.obsidian'].includes(e.name) ? [] : notes(p);
+  return p.endsWith('.md') ? [p] : [];
+});
+const blocks = notes('sample vault').flatMap((p) => [...fs.readFileSync(p, 'utf8').matchAll(/^```sdb\n([\s\S]*?)^```/gm)].map((m) => [p, m[1]]));
+test('the sample notes have sdb blocks', () => assert.ok(blocks.length >= 6));
+for (const [p, body] of blocks) test(`sample block in ${p} runs: ${body.split('\n')[1]}`, () => {
+  const parsed = B.sdbParseBlock(body);
+  assert.equal(parsed.ok, true, parsed.message);
+  const db = sdbLoadDatabase(fs.readFileSync(`sample vault/Databases/${parsed.block.db}.yaml`, 'utf8'), parsed.block.db, `Databases/${parsed.block.db}.yaml`);
+  const r = B.sdbResolveBlock(parsed.block, db);
+  assert.equal(r.ok, true, r.message);
+  const run = B.sdbRunQuery(db, r.sql, r.params);
+  assert.equal(run.ok, true, run.message);
+  const keys = run.result.columns.map((c) => c.key);
+  for (const part of ['template', 'template_before', 'template_after', 'template_empty']) {
+    if (typeof r.settings[part] === 'string') B.sdbCompileTemplate(r.settings[part], part, keys);
+  }
+});
