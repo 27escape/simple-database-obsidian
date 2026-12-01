@@ -82,7 +82,7 @@ naming that database show an error until one file is renamed.
 - Each table's schema sits next to its data, so a person editing by hand sees both together.
 - Rows are a YAML list of maps. A key missing from a row means the value is empty (null).
 - Keys in a row that are not fields in the schema are reported as warnings and kept untouched on save.
-- The plugin writes fields in schema order and rows in primary key order, so diffs in sync or git stay small.
+- The plugin writes fields in schema order and rows in primary key order, so diffs in sync or git stay small. Number and autoindex keys sort numerically; text keys sort by plain Unicode code point, never by locale, so every device writes the same order (Decided).
 - Each row is written on one line as a YAML flow mapping, `- { id: 1, title: ... }`, so an edit changes one line (Decided).
 - Comments in the file are not preserved when the plugin saves: the plugin rewrites the whole file in a fixed layout (Decided). The settings page says so.
 
@@ -436,7 +436,23 @@ show, their order, and a sort order (Decided).
 
 **Template syntax (Decided).** `{{field}}` inserts a value, and `{{alias}}` works
 for aliased query fields. `{{#if field}}...{{/if}}` shows text only when the
-field has a value. Values are escaped, so a value can't inject markdown or HTML.
+field has a value: empty, `false` and an empty list count as no value, and `0`
+counts as a value. Values are escaped, so a value can't inject markdown or HTML.
+
+**How each type renders in a template (Decided).**
+
+| Type | Rendered as |
+|---|---|
+| `link` | A clickable link to the note, placed by the plugin after rendering (like `{{edit}}`), never inserted as raw Markdown |
+| `image` | The image, see below |
+| `boolean` | ✓ or ✗ as text; not tickable in template view |
+| `tags`, `multichoice` | The values joined with ", " |
+| `ref` | The target's display field |
+| `date`, `datetime` | The date display format setting |
+| Others | The value as text |
+
+`{{field.text}}` gives the stored value as plain text for every type, for
+example the raw `[[wikilink]]`, the ref's key or the image's link or URL.
 
 **Edit icon and images in templates (Decided).**
 
@@ -478,9 +494,9 @@ only until the note is reopened.
 
 **How values display**
 
-- `boolean` shows as a checkbox, which can be ticked in place in every view.
+- `boolean` shows as a checkbox, which can be ticked in place in table, list and card views. Template view shows ✓ or ✗ (see above).
 - `ref` shows the target's display field, not the raw id.
-- `link` renders as a clickable wikilink.
+- `link` renders as a clickable wikilink. A `link` value must be exactly `[[target]]` or `[[target|alias]]`, checked on save like any other value; anything else is a data problem and shows as plain text.
 - `tags` and `multichoice` show as chips.
 
 **Mobile fallback (Decided).** On a phone screen, a table with more than 5
@@ -521,12 +537,18 @@ affects before it is saved.
 | Change | What happens to existing rows | Warning names |
 |---|---|---|
 | Add a field | Rows get the default, or stay empty | Rows that now fail `required` |
-| Remove a field | The values are deleted from every row | Row count losing data, saved queries and views that use the field |
-| Rename a field | Values move to the new key | Saved queries and views that use the old name; the schema editor offers to update them in the same save (Decided) |
+| Remove a field | The values are deleted from every row. A ref field in any table that used it as `display` loses its `display` and shows the key instead | Row count losing data, saved queries and views that use the field, ref fields losing their `display` |
+| Rename a field | Values move to the new key. In the same save, `primary_key:` and every ref field's `display:` that name it are updated (Decided) | Saved queries and views that use the old name; the schema editor offers to update them in the same save (Decided) |
 | Change a field's type | Each value is converted where possible, otherwise left as is and flagged | Rows that failed to convert |
 | Shrink options or `max_length` | Values are kept | Rows that are now invalid |
 | Add or remove a ref | As add or remove a field, plus integrity checks | Dangling references |
 | Rename a table | Rows are unchanged. In the same save, every ref field's `table:` that names it, `default_table`, and saved queries and views that use the old name are updated to the new name (Decided) | Code blocks in notes that name the old table, which will break |
+
+Changes to primary keys are refused (Decided): removing a table's `primary_key`
+field or changing its type, and changing the type of any primary key that rows
+in other tables refer to. The schema editor says why. Other schema keys that
+name a field or table never point at something that no longer exists after a
+save.
 
 Code blocks in notes are not rewritten. A block that breaks after a schema change
 shows its error in place.
@@ -534,7 +556,8 @@ shows its error in place.
 **Broken YAML (Decided).** On load, the file is parsed and then checked against its own schema.
 
 - A parse error makes the database read-only. Every view of it shows "library.yaml can't be read: line 42, column 7: bad indentation". The plugin never writes to a file it can't parse.
-- Schema problems (unknown type, a ref to a missing table, a duplicate or empty primary key, an `on_delete` other than `restrict`) also make the file read-only, with the same kind of message. Going over the field or row limit does not; see section 2.
+- Schema problems (unknown type, a ref to a missing table, a duplicate or empty primary key, an `on_delete` other than `restrict`) also make the file read-only, but its data still shows (Decided). Blocks run their queries as usual, under a banner naming the first problem and pointing to "Validate database". Editing, deleting, "Add row" and the view switcher's write to the note are turned off until the file is fixed. Going over the field or row limit does not make the file read-only; see section 2.
+- The red error box in place of the result is kept for parse errors, unknown database names and duplicate database names.
 - Data problems (a bad value in one row, a dangling reference) are warnings. The file stays editable, and the bad cells are highlighted.
 - A command "Validate database" lists every problem in a panel, with the line number of each.
 
@@ -562,7 +585,8 @@ Two commands move data in and out of a table as CSV. The detailed rules below ar
 
 - "Import CSV into table" adds rows from a `.csv` file in the vault to an existing table. Columns are matched to fields by header name, and a preview shows the mapping, with unmatched columns ignored.
 - Every row is validated like a form entry: types, required, patterns, options, and ref targets. A ref column may hold either the primary key or the target's display value. Each cell is matched against primary keys first; only if it matches no key is it matched against display values. A display value that matches more than one target row fails that row in the preview, naming the matches (for example "matches 2 authors: ids 2, 7"); the import never picks one.
-- `autoindex` values in the file are ignored and new ids are assigned. A table with a text or number primary key refuses rows whose key already exists.
+- The preview shows what every ref cell resolved to, for example "author_id 3 → Sally Rooney", so a reference to the wrong row can be seen before anything is written. When the target table has an `autoindex` key, the preview warns that the column's numbers are matched as ids of rows already in that table (Decided).
+- `autoindex` values in the file are kept when no existing row has that id, and `next_id` is raised past them, so exporting tables and importing them into empty tables keeps every id and every reference. An id that is already taken, or a missing one, gets a new id, and the preview says which rows were renumbered (Decided). A table with a text or number primary key refuses rows whose key already exists.
 - New `tags` values are added to the field's options, as in the form.
 - The preview lists every row that fails, with the reason. The person can import only the valid rows or cancel. Nothing is written until they confirm, and the write is one save with a `.bak`, like any other.
 - An import that would take the table past 500 rows is refused, and the preview says how many rows fit.
@@ -831,5 +855,10 @@ Decided by Kevin on 1 December 2026, and already reflected above:
 | Downloaded image file names | `<db>-<table>-<pk>-<field>.<ext>`, nothing taken from the URL |
 | Empty values and `unique` | Empty values never clash |
 | `{{count}}` and paging in template view | `{{count}}` is the total; template view pages; `{{page_count}}` added |
+| Renaming or removing a field other schema keys name | `primary_key:` and ref `display:` follow a rename; a removed `display` field is cleared; primary key removals and type changes are refused |
+| CSV import of ref columns and autoindex ids | Preview shows what each ref resolved to and warns on id matching; free autoindex ids are kept |
+| Field types in template view | A rendering per type; `link` values must be `[[target]]` or `[[target\|alias]]`; `{{#if}}` treats `false` and empty lists as empty |
+| Databases with schema problems | Read-only, data still shown under a banner; the red box is for parse errors and bad names |
+| Row order for text primary keys | Unicode code point order, the same on every device |
 
 No open questions remain.
