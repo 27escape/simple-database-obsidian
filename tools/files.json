@@ -13,6 +13,7 @@
     "src/core/field-types/numbers.js",
     "src/core/field-types/lists.js",
     "src/core/field-types/dates.js",
+    "src/core/field-types/links.js",
     "src/plugin.js"
   ],
   "css": [
