@@ -77,6 +77,30 @@ test('a template note is read and followed', async () => {
   assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue, '* A Wizard of Earthsea\n');
 });
 
+test('a template link with a heading uses the whole note; a non-Markdown file is refused', async () => {
+  const body = (link) => `db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate_file: "${link}"\n`;
+  const a = await setup(body('[[Row#Part|x]]'), { 'Templates/Row.md': '* {{title}}' });
+  assert.equal(find(a.el, '.markdown-rendered').childNodes[0].nodeValue, '* A Wizard of Earthsea\n');
+  const b = await setup(body('[[row.canvas]]'), { 'Templates/row.canvas': '{}' });
+  assert.equal(textOf(find(b.el, '.sdb-error')), "Template note 'row.canvas' isn't a Markdown note");
+});
+test('a template note renamed, deleted or created re-renders the block', async () => {
+  const { el, app, block } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id LIMIT 1\nview: template\ntemplate_file: "[[Row]]"\n', { 'Templates/Row.md': '* {{title}}' });
+  await app.vault.rename('Templates/Row.md', 'Templates/Line.md');
+  await block.rendering;
+  assert.equal(textOf(find(el, '.sdb-error')), "Template note 'Row' not found");
+  await app.vault.rename('Templates/Line.md', 'Templates/Row.md');
+  await block.rendering;
+  assert.equal(find(el, '.sdb-error'), null);
+  await app.vault.remove('Templates/Row.md');
+  await block.rendering;
+  assert.equal(textOf(find(el, '.sdb-error')), "Template note 'Row' not found");
+  app.vault.set('Templates/Row.md', '- {{title}}');
+  await app.vault.trigger('create', new TFile('Templates/Row.md'));
+  await block.rendering;
+  assert.equal(find(el, '.markdown-rendered').childNodes[0].nodeValue, '- A Wizard of Earthsea\n');
+});
+
 // Final review fixes.
 test('each render\'s child components are unloaded when the next render replaces it, and on unload', async () => {
   renderedChildren.length = 0;

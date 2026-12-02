@@ -9948,16 +9948,19 @@ function sdbParseLink(v) {
   return m ? { target: m[1], alias: m[2] === undefined ? null : m[2] } : null;
 }
 
-/** One ColumnInfo per result column: its field, kind, and for a ref with a display field, key → display text. */
-function sdbColumnInfo(db, rs) {
+/**
+ * One ColumnInfo per result column: its field, kind, and for a ref with a display field, key → display text (a date
+ * display field in dateFormat).
+ */
+function sdbColumnInfo(db, rs, dateFormat = 'YYYY-MM-DD') {
   return rs.columns.map((c) => {
     const t = c.source ? db.tables.get(c.source.table) : null;
     const field = t ? t.fields.find((f) => f.name === c.source.field) || null : null;
-    return { key: c.key, label: c.label, field, kind: field ? sdbKindOf(field, db) : 'number', refDisplay: sdbRefDisplay(db, field) };
+    return { key: c.key, label: c.label, field, kind: field ? sdbKindOf(field, db) : 'number', refDisplay: sdbRefDisplay(db, field, dateFormat) };
   });
 }
 
-function sdbRefDisplay(db, field) {
+function sdbRefDisplay(db, field, dateFormat = 'YYYY-MM-DD') {
   if (!field || field.type !== 'ref') return null;
   const o = field.options || {};
   const target = db.tables.get(o.table);
@@ -9973,7 +9976,7 @@ function sdbRefDisplay(db, field) {
       continue;
     }
     const v = row.values[shown.name];
-    map.set(k, v === null || v === undefined ? String(k) : sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, v, 'YYYY-MM-DD').text);
+    map.set(k, v === null || v === undefined ? String(k) : sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, v, dateFormat).text);
   }
   return map;
 }
@@ -10005,9 +10008,12 @@ function sdbCellText(info, v, dateFormat) {
 /** A problem in a template; the block shows its message. */
 class SdbTemplateError extends Error {}
 
-/** A value as safe Markdown: line breaks become spaces and every ASCII punctuation character is backslash-escaped. */
+/**
+ * A value as safe Markdown: line breaks become spaces, leading spaces and tabs go (at a line start they would make
+ * a code block), and every ASCII punctuation character is backslash-escaped.
+ */
 function sdbEscapeMarkdown(s) {
-  return String(s).replace(/\r\n|\r|\n/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  return String(s).replace(/\r\n|\r|\n/g, ' ').replace(/^[ \t]+/, '').replace(/[!-/:-@[-`{-~]/g, '\\$&');
 }
 
 /**
@@ -10869,7 +10875,7 @@ sdbControlFactories.multichoice = (wrap, field, value, ctx, api) => {
 // their key, such as "John Smith (#2)".
 
 /** The target rows as [{ key, text }], in key order, with ` (#key)` added to display texts that repeat. */
-function sdbRefEntries(db, field) {
+function sdbRefEntries(db, field, dateFormat = 'YYYY-MM-DD') {
   const o = field.options || {};
   const target = db.tables.get(o.table);
   const keyField = sdbRefKeyField(db, o.table);
@@ -10879,7 +10885,7 @@ function sdbRefEntries(db, field) {
   const entries = rows.map((r) => {
     const key = r.values[keyField.name];
     let text = '';
-    if (shown) text = sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, r.values[shown.name], 'YYYY-MM-DD').text;
+    if (shown) text = sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, r.values[shown.name], dateFormat).text;
     return { key, text: text === '' ? String(key) : text };
   }).filter((e) => e.key !== null && e.key !== undefined);
   const counts = new Map();
@@ -10896,7 +10902,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   const draw = () => {
     list.empty();
     const q = search.value.trim().toLowerCase();
-    for (const e of sdbRefEntries(ctx.db, field)) {
+    for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
       const item = list.createDiv({ cls: 'sdb-ref-option', text: e.text });
       if (e.key === selected) item.addClass('is-selected');
@@ -13431,8 +13437,19 @@ class SdbBlock extends MarkdownRenderChild {
     this.register(this.plugin.registry.onChange((name) => {
       if (this.dbName !== null && name === this.dbName) this.rerender();
     }));
-    this.registerEvent(this.plugin.app.vault.on('modify', (f) => {
+    // A template note changed, renamed or deleted, or a missing one appeared (it may be the one the block names).
+    const vault = this.plugin.app.vault;
+    this.registerEvent(vault.on('modify', (f) => {
       if (f && this.templatePaths.has(f.path)) this.rerender();
+    }));
+    this.registerEvent(vault.on('rename', (f, oldPath) => {
+      if (this.templatePaths.has(oldPath) || this.templateMissing) this.rerender();
+    }));
+    this.registerEvent(vault.on('delete', (f) => {
+      if (f && this.templatePaths.has(f.path)) this.rerender();
+    }));
+    this.registerEvent(vault.on('create', () => {
+      if (this.templateMissing) this.rerender();
     }));
     this.rerender();
   }
@@ -13501,7 +13518,7 @@ class SdbBlock extends MarkdownRenderChild {
     const run = sdbRunQuery(db, resolved.sql, resolved.params);
     if (!run.ok) fail(run.message);
     const rs = run.result;
-    const info = sdbColumnInfo(db, rs);
+    const info = sdbColumnInfo(db, rs, this.plugin.settings.dateFormat);
     const plugin = this.plugin.settings;
     // A header sort on a column the query no longer gives (say, after a rename) is dropped, not an error.
     if (this.state.sort && !rs.columns.some((c) => c.key === this.state.sort.key)) this.state.sort = undefined;
@@ -13533,9 +13550,11 @@ class SdbBlock extends MarkdownRenderChild {
     else sdbRenderTable(out, rs, info, shaped, env, (key) => this.sortBy(key));
   }
 
-  // Inline text wins over a template note; a note is found like a link and followed for changes.
+  // Inline text wins over a template note; a note is found like a link (a #heading or |alias is ignored) and
+  // followed for changes.
   async readTemplates(settings, fail) {
     this.templatePaths = new Set();
+    this.templateMissing = false;
     const texts = {};
     for (const part of SDB_TEMPLATE_PARTS) {
       if (typeof settings[part] === 'string') {
@@ -13544,9 +13563,13 @@ class SdbBlock extends MarkdownRenderChild {
       }
       const ref = settings[`${part}_file`];
       if (typeof ref !== 'string') continue;
-      const name = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim();
+      const name = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();
       const f = this.plugin.app.metadataCache.getFirstLinkpathDest(name, this.ctx.sourcePath);
-      if (!f) fail(`Template note '${name}' not found`);
+      if (!f) {
+        this.templateMissing = true;
+        fail(`Template note '${name}' not found`);
+      }
+      if (f.extension !== 'md') fail(`Template note '${name}' isn't a Markdown note`);
       this.templatePaths.add(f.path);
       texts[part] = await this.plugin.app.vault.cachedRead(f);
     }

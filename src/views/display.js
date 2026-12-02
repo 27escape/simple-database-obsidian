@@ -22,16 +22,19 @@ function sdbParseLink(v) {
   return m ? { target: m[1], alias: m[2] === undefined ? null : m[2] } : null;
 }
 
-/** One ColumnInfo per result column: its field, kind, and for a ref with a display field, key → display text. */
-function sdbColumnInfo(db, rs) {
+/**
+ * One ColumnInfo per result column: its field, kind, and for a ref with a display field, key → display text (a date
+ * display field in dateFormat).
+ */
+function sdbColumnInfo(db, rs, dateFormat = 'YYYY-MM-DD') {
   return rs.columns.map((c) => {
     const t = c.source ? db.tables.get(c.source.table) : null;
     const field = t ? t.fields.find((f) => f.name === c.source.field) || null : null;
-    return { key: c.key, label: c.label, field, kind: field ? sdbKindOf(field, db) : 'number', refDisplay: sdbRefDisplay(db, field) };
+    return { key: c.key, label: c.label, field, kind: field ? sdbKindOf(field, db) : 'number', refDisplay: sdbRefDisplay(db, field, dateFormat) };
   });
 }
 
-function sdbRefDisplay(db, field) {
+function sdbRefDisplay(db, field, dateFormat = 'YYYY-MM-DD') {
   if (!field || field.type !== 'ref') return null;
   const o = field.options || {};
   const target = db.tables.get(o.table);
@@ -47,7 +50,7 @@ function sdbRefDisplay(db, field) {
       continue;
     }
     const v = row.values[shown.name];
-    map.set(k, v === null || v === undefined ? String(k) : sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, v, 'YYYY-MM-DD').text);
+    map.set(k, v === null || v === undefined ? String(k) : sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, v, dateFormat).text);
   }
   return map;
 }

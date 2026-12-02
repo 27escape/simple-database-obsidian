@@ -5,9 +5,12 @@
 /** A problem in a template; the block shows its message. */
 class SdbTemplateError extends Error {}
 
-/** A value as safe Markdown: line breaks become spaces and every ASCII punctuation character is backslash-escaped. */
+/**
+ * A value as safe Markdown: line breaks become spaces, leading spaces and tabs go (at a line start they would make
+ * a code block), and every ASCII punctuation character is backslash-escaped.
+ */
 function sdbEscapeMarkdown(s) {
-  return String(s).replace(/\r\n|\r|\n/g, ' ').replace(/[!-/:-@[-`{-~]/g, '\\$&');
+  return String(s).replace(/\r\n|\r|\n/g, ' ').replace(/^[ \t]+/, '').replace(/[!-/:-@[-`{-~]/g, '\\$&');
 }
 
 /**

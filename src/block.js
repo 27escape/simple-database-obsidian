@@ -26,8 +26,19 @@ class SdbBlock extends MarkdownRenderChild {
     this.register(this.plugin.registry.onChange((name) => {
       if (this.dbName !== null && name === this.dbName) this.rerender();
     }));
-    this.registerEvent(this.plugin.app.vault.on('modify', (f) => {
+    // A template note changed, renamed or deleted, or a missing one appeared (it may be the one the block names).
+    const vault = this.plugin.app.vault;
+    this.registerEvent(vault.on('modify', (f) => {
       if (f && this.templatePaths.has(f.path)) this.rerender();
+    }));
+    this.registerEvent(vault.on('rename', (f, oldPath) => {
+      if (this.templatePaths.has(oldPath) || this.templateMissing) this.rerender();
+    }));
+    this.registerEvent(vault.on('delete', (f) => {
+      if (f && this.templatePaths.has(f.path)) this.rerender();
+    }));
+    this.registerEvent(vault.on('create', () => {
+      if (this.templateMissing) this.rerender();
     }));
     this.rerender();
   }
@@ -96,7 +107,7 @@ class SdbBlock extends MarkdownRenderChild {
     const run = sdbRunQuery(db, resolved.sql, resolved.params);
     if (!run.ok) fail(run.message);
     const rs = run.result;
-    const info = sdbColumnInfo(db, rs);
+    const info = sdbColumnInfo(db, rs, this.plugin.settings.dateFormat);
     const plugin = this.plugin.settings;
     // A header sort on a column the query no longer gives (say, after a rename) is dropped, not an error.
     if (this.state.sort && !rs.columns.some((c) => c.key === this.state.sort.key)) this.state.sort = undefined;
@@ -128,9 +139,11 @@ class SdbBlock extends MarkdownRenderChild {
     else sdbRenderTable(out, rs, info, shaped, env, (key) => this.sortBy(key));
   }
 
-  // Inline text wins over a template note; a note is found like a link and followed for changes.
+  // Inline text wins over a template note; a note is found like a link (a #heading or |alias is ignored) and
+  // followed for changes.
   async readTemplates(settings, fail) {
     this.templatePaths = new Set();
+    this.templateMissing = false;
     const texts = {};
     for (const part of SDB_TEMPLATE_PARTS) {
       if (typeof settings[part] === 'string') {
@@ -139,9 +152,13 @@ class SdbBlock extends MarkdownRenderChild {
       }
       const ref = settings[`${part}_file`];
       if (typeof ref !== 'string') continue;
-      const name = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].trim();
+      const name = ref.replace(/^\[\[/, '').replace(/\]\]$/, '').split('|')[0].split('#')[0].trim();
       const f = this.plugin.app.metadataCache.getFirstLinkpathDest(name, this.ctx.sourcePath);
-      if (!f) fail(`Template note '${name}' not found`);
+      if (!f) {
+        this.templateMissing = true;
+        fail(`Template note '${name}' not found`);
+      }
+      if (f.extension !== 'md') fail(`Template note '${name}' isn't a Markdown note`);
       this.templatePaths.add(f.path);
       texts[part] = await this.plugin.app.vault.cachedRead(f);
     }

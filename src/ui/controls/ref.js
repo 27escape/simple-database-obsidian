@@ -3,7 +3,7 @@
 // their key, such as "John Smith (#2)".
 
 /** The target rows as [{ key, text }], in key order, with ` (#key)` added to display texts that repeat. */
-function sdbRefEntries(db, field) {
+function sdbRefEntries(db, field, dateFormat = 'YYYY-MM-DD') {
   const o = field.options || {};
   const target = db.tables.get(o.table);
   const keyField = sdbRefKeyField(db, o.table);
@@ -13,7 +13,7 @@ function sdbRefEntries(db, field) {
   const entries = rows.map((r) => {
     const key = r.values[keyField.name];
     let text = '';
-    if (shown) text = sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, r.values[shown.name], 'YYYY-MM-DD').text;
+    if (shown) text = sdbCellText({ field: shown, kind: sdbKindOf(shown, db), refDisplay: null }, r.values[shown.name], dateFormat).text;
     return { key, text: text === '' ? String(key) : text };
   }).filter((e) => e.key !== null && e.key !== undefined);
   const counts = new Map();
@@ -30,7 +30,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   const draw = () => {
     list.empty();
     const q = search.value.trim().toLowerCase();
-    for (const e of sdbRefEntries(ctx.db, field)) {
+    for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
       const item = list.createDiv({ cls: 'sdb-ref-option', text: e.text });
       if (e.key === selected) item.addClass('is-selected');

@@ -488,6 +488,7 @@ table with its header lines. Rules:
 - `template_before` and `template_after` can't use row fields. They can use `{{count}}`, the total number of result rows after `LIMIT` and `OFFSET`, across all pages, and `{{page_count}}`, the number of rows on the current page (Decided).
 - Template view is paginated like the other views, by the "Rows per page" setting. Each page renders `template_before`, that page's rows, then `template_after`. The page controls are drawn outside the rendered Markdown, below it, so they never break a table the template builds.
 - Each can be inline text, or point at a note with `template_before_file` and `template_after_file`, like `template_file`.
+- A template note is found like a link from the note holding the block (`[[Row]]`, `Row`, or a path); a `#heading` or `|alias` in the link is ignored and the whole note is used. It must be a Markdown note. The block re-renders when the note changes, is renamed or is deleted, and when a missing one appears (Decided, 2 Dec 2026).
 - With no rows, `template_before` and `template_after` are skipped and `template_empty` is shown instead, defaulting to "No rows" (Decided).
 
 ````markdown

@@ -160,3 +160,9 @@ test('a half-typed date or datetime is a problem, not an empty value', () => {
   find(el2, 'input.sdb-date').validity = { badInput: true };
   assert.equal(c2.problem(), 'Finish the date and time, or clear them');
 });
+test('ref picker: a date display field uses the date format', () => {
+  const d = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8').replace('display: name', 'display: born'), 'library', 'l.yaml');
+  const el = fakeDocument.createElement('div');
+  sdbCreateControl(el, d.tables.get('books').fields.find((f) => f.name === 'author_id'), 1, { db: d, app: fakeApp({}).app, settings: { dateFormat: 'DD/MM/YYYY' } });
+  assert.equal(textOf(findAll(el, '.sdb-ref-option')[0]), '21/10/1929');
+});

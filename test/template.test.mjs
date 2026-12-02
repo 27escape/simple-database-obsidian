@@ -40,3 +40,8 @@ test('errors', () => {
 test('a lone carriage return can\'t break a table row either', () => {
   assert.equal(sdbEscapeMarkdown('cr\ronly\r\nand\nmore'), 'cr only and more');
 });
+test('leading spaces or tabs in a value are dropped, so a value at a line start never makes a code block', () => {
+  assert.equal(sdbEscapeMarkdown('    indented'), 'indented');
+  assert.equal(sdbEscapeMarkdown('\t\tx y'), 'x y');
+  assert.equal(sdbEscapeMarkdown('\n    after a break'), 'after a break');
+});

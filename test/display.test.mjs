@@ -32,3 +32,9 @@ test('links', () => {
   assert.deepEqual(plain(D.sdbParseLink('[[Le Guin|Ursula]]')), { target: 'Le Guin', alias: 'Ursula' });
   assert.equal(D.sdbParseLink('Le Guin'), null);
 });
+test('a ref shown by a date field uses the date format', () => {
+  const d = D.sdbLoadDatabase(lib.replace(/display: name/, 'display: born'), 'l', 'l.yaml');
+  const rs = D.sdbRunQuery(d, 'SELECT author_id FROM books WHERE id = 1').result;
+  const info = D.sdbColumnInfo(d, rs, 'DD/MM/YYYY');
+  assert.equal(D.sdbCellText(info[0], rs.rows[0].cells[0], 'DD/MM/YYYY').text, '21/10/1929');
+});
