@@ -826,10 +826,10 @@ builds both files from the original, so they can be rebuilt.
 | `music.yaml` | genres | 25 | Name. |
 | `music.yaml` | artists | 25 | Name. |
 | `music.yaml` | albums | 40 | Title, link to the artist. |
-| `music.yaml` | tracks | 495 | Link to album and genre, media type as a fixed list, length and bytes as numbers, price as a float, playlists as tags. |
+| `music.yaml` | tracks | 498 | Link to album and genre, media type as a fixed list, length and bytes as numbers, price as a float, playlists as tags. |
 
-Tracks are trimmed from 3,503 by keeping the first 25 artists (by Chinook id)
-whose tracks fit under 500. Invoice lines (2,240) and the playlist tables are
+Tracks are trimmed from 3,503 by keeping the first 25 artists (by Chinook id, skipping
+artists with no tracks) whose tracks fit under 500 (Decided, 2 Dec 2026: 498 tracks). Invoice lines (2,240) and the playlist tables are
 left out. Chinook has no yes/no or image fields, so the smaller hand-made
 databases cover those types.
 

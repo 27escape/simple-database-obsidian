@@ -773,14 +773,15 @@ The release workflow runs the build, `node --test` and `tools/check.mjs`.
 
 ### 14.2 Chinook conversion (tools/chinook)
 
-- **Source:** the SQLite file from the `lerocha/chinook-database` GitHub
-  repository, pinned to a release tag and checked by SHA-256. It is downloaded
-  into `tools/chinook/source/` (git-ignored); the converted YAML is committed.
-- **Reader:** `sql.js` (SQLite compiled to WebAssembly), installed only when
-  the script runs, with `npm install --no-save`, so the repo has no
-  dependencies to install and no native build is needed.
-- **Trimming:** artists ordered by id; keep adding artists while the running
-  track count stays under 500, up to 25 artists. Albums and tracks follow those
+- **Source:** `ChinookData.json` from release `v1.4.5` of the
+  `lerocha/chinook-database` GitHub repository, checked by SHA-256. It is
+  downloaded into `tools/chinook/source/` (git-ignored); the converted YAML is
+  committed.
+- **Reader:** `JSON.parse` (changed 2 December 2026 from `sql.js` over the SQLite
+  file: the release ships every table as JSON, so nothing is installed). The
+  YAML is written with the plugin's own serializer.
+- **Trimming:** artists ordered by id, skipping artists with no tracks; keep an
+  artist while the running track count stays under 500, up to 25 artists. Albums and tracks follow those
   artists. Genres keep all 25. Invoices keep all 412. The script prints the final
   counts and fails if they differ from SPEC §12.
 - **Mapping:** declared in `mapping.mjs`, one entry per output field (source
