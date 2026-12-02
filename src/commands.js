@@ -89,7 +89,7 @@ function sdbInsertQueryCommand(plugin, editor) {
     title: 'Insert query block',
     primaryHint: 'choose',
     primary: async (name) => {
-      const db = await sdbGetOrNotice(plugin, name);
+      const db = await sdbGetOrNotice(plugin, name, { readable: true });
       if (!db) return;
       const items = [];
       for (const q of db.queries.values()) items.push({ label: q.name, detail: String(q.sql || '').split('\n')[0], value: { query: q.name } });

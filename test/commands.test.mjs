@@ -142,3 +142,12 @@ test('edit schema, browse table and validate commands', async () => {
   await settle();
   assert.equal(kind(app, 'SdbValidateModal')[0].dbName, 'library');
 });
+
+test("insert query block on a file that can't be read says so", async () => {
+  const { app, p } = await setup();
+  await app.vault.create('Databases/broken.yaml', 'tables: [\n');
+  cmd(p, 'insert-query-block').editorCallback(fakeEditor('', 0));
+  choose(picker(app), 'broken');
+  await settle();
+  assert.match(notices[0], /^broken\.yaml can't be read: /);
+});

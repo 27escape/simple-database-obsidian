@@ -176,3 +176,11 @@ test('open default goes straight to entry', async () => {
   await sdbOpenDefault(p);
   assert.equal(kind(app, 'SdbRowFormModal')[0].tableName, 'books');
 });
+
+test("a file that can't be read says so, not that it has no tables", async () => {
+  const { app, p } = await setup({ 'Databases/broken.yaml': 'tables: [\n' });
+  await sdbOpenEntry(p, 'broken');
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /^broken\.yaml can't be read: line \d+, column \d+: /);
+  assert.equal(app.modals.length, 0);
+});

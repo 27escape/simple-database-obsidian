@@ -12294,7 +12294,7 @@ function sdbInsertQueryCommand(plugin, editor) {
     title: 'Insert query block',
     primaryHint: 'choose',
     primary: async (name) => {
-      const db = await sdbGetOrNotice(plugin, name);
+      const db = await sdbGetOrNotice(plugin, name, { readable: true });
       if (!db) return;
       const items = [];
       for (const q of db.queries.values()) items.push({ label: q.name, detail: String(q.sql || '').split('\n')[0], value: { query: q.name } });
@@ -12426,11 +12426,16 @@ function sdbChooseDatabase(plugin, opts) {
   return m;
 }
 
-/** The database, or null after showing why it can't be used. */
-async function sdbGetOrNotice(plugin, dbName) {
+/** The database, or null after showing why it can't be used. readable: a file that can't be parsed counts too. */
+async function sdbGetOrNotice(plugin, dbName, options = {}) {
   const got = await plugin.registry.get(dbName);
   if (!got.ok) {
     new Notice(got.message);
+    return null;
+  }
+  const parse = options.readable ? got.db.problems.find((p) => p.kind === 'parse') : null;
+  if (parse) {
+    new Notice(`${got.path.split('/').pop()} can't be read: ${sdbProblemText(parse)}`);
     return null;
   }
   return got.db;
@@ -12441,7 +12446,7 @@ async function sdbGetOrNotice(plugin, dbName) {
  * table, or one chosen from a list. A database that can't be loaded or has no tables gives a notice.
  */
 async function sdbWithTable(plugin, dbName, options, then) {
-  const db = await sdbGetOrNotice(plugin, dbName);
+  const db = await sdbGetOrNotice(plugin, dbName, { readable: true });
   if (!db) return;
   const names = [...db.tables.keys()];
   if (names.length === 0) {
