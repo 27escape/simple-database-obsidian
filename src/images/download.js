@@ -50,7 +50,8 @@ async function sdbAttachmentFolder(plugin, dbPath, fileName) {
 async function sdbDownloadImage(plugin, url, base, dbPath) {
   let res;
   try {
-    res = await requestUrl({ url, throw: false });
+    // Taken here rather than in imports.js, so network use stays in this one file (check.mjs).
+    res = await require('obsidian').requestUrl({ url, throw: false });
   } catch (e) {
     return { ok: false, message: `Download failed: ${e && e.message ? e.message : e}` };
   }
