@@ -18,7 +18,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
     return r;
   };
   const text = (key, value, label) => {
-    const i = document.createElement('input');
+    const i = box.ownerDocument.createElement('input');
     i.addClass('sdb-input');
     i.setAttr('type', 'text');
     i.setAttr('data-key', key);
@@ -35,7 +35,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
     inputs[key] = i;
   };
   const select = (key, values, value, label) => {
-    const s = document.createElement('select');
+    const s = box.ownerDocument.createElement('select');
     s.addClass('dropdown');
     s.setAttr('data-key', key);
     for (const v of values) s.createEl('option', { text: v === '' ? '(none)' : v, attr: { value: v } });

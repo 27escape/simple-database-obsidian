@@ -28,6 +28,8 @@ function sdbEditContext(plugin, dbName, db, mainTable, settings) {
         if (r.errors[field]) throw new Error(r.errors[field]);
         sdbUpdateRow(d, mainTable, pk, { [field]: r.values[field] });
       });
+      // A reload re-renders the block, which drops the cell and its message, so the message is a notice instead.
+      if (res.reason === 'reloaded') new Notice(res.message);
       return res.ok ? { ok: true, value: first.values[field] } : { ok: false, message: res.message };
     },
   };
@@ -95,7 +97,7 @@ function sdbEditCell(td, info, value, row, column, env) {
   if (type !== 'ref') {
     for (const input of control.el.querySelectorAll('input').concat(control.el.querySelectorAll('select'))) {
       input.addEventListener('blur', () => setTimeout(() => {
-        if (done || saving || sdbInside(control.el, document.activeElement)) return;
+        if (done || saving || sdbInside(control.el, control.el.ownerDocument.activeElement)) return;
         save();
       }, 150));
     }

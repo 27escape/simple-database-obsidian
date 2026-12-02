@@ -13,6 +13,10 @@ class FakeNode {
     return this.parentNode;
   }
 
+  get ownerDocument() {
+    return fakeDocument;
+  }
+
   remove() {
     if (this.parentNode) this.parentNode.removeChild(this);
   }

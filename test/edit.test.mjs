@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, menus } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, menus, notices } from './load.mjs';
 
 const { SimpleDbPlugin } = load(['SimpleDbPlugin']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -65,6 +65,28 @@ test('joined columns are not edited in place; they open their own row', async ()
   click(tds[1]);
   await settle();
   assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in authors');
+});
+test('a joined boolean cell shows a fixed checkbox and opens its own row', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT a.name, b.owned FROM authors AS a JOIN books AS b ON b.author_id = a.id ORDER BY b.id\n');
+  const td = findAll(findAll(el, 'tr')[1], 'td')[1];
+  assert.equal(find(td, 'input.sdb-check').disabled, true);
+  click(td);
+  await settle();
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in books');
+});
+test('an inline edit that hits a conflict and is reloaded still says why', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[0];
+  click(cell);
+  app.vault.set(P, lib.replace('Guards! Guards!', 'Mort'));
+  const input = find(cell, 'input');
+  input.value = 'Earthsea';
+  notices.length = 0;
+  dispatch(input, 'keydown', { key: 'Enter' });
+  await settle();
+  click(findAll(app.modals[app.modals.length - 1].contentEl, 'button').find((b) => textOf(b) === 'Reload'));
+  await settle();
+  assert.deepEqual(plain(notices), ["Reloaded from the file; your change wasn't saved"]);
 });
 test('row menu: Edit row and Delete row', async () => {
   const { el } = await show('db: library\nsql: SELECT id, title FROM books\n');

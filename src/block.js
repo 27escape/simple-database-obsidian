@@ -47,7 +47,7 @@ class SdbBlock extends MarkdownRenderChild {
   // its own child component for what the Markdown renderer adds (embeds, other blocks), unloaded when replaced.
   async render() {
     const token = ++this.token;
-    const out = document.createElement('div');
+    const out = this.containerEl.ownerDocument.createElement('div');
     out.addClass('sdb-block');
     const comp = this.addChild(new Component());
     try {

@@ -42,19 +42,13 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
     if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle);
     else sdbRenderCell(td, info, value, env);
+    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
     return;
   }
   sdbRenderCell(td, info, value, env);
   if (!edit) return;
   // A joined cell opens its own row; a ref cell's text opens the row it points at.
-  if (source && source.index > 0) {
-    const key = row.keys[source.alias];
-    if (key !== null && key !== undefined) {
-      td.addClass('sdb-open-row');
-      td.addEventListener('click', () => edit.openRow(source.table, key));
-    }
-    return;
-  }
+  if (sdbOpenJoinedRow(td, row, source, edit)) return;
   if (info.field && info.field.type === 'ref' && value !== null && info.refDisplay && info.refDisplay.has(value)) {
     const span = td.querySelector('span');
     if (span) {
@@ -75,4 +69,15 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     td.addClass('sdb-editable');
     td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));
   }
+}
+
+/** A joined column's cell opens the joined row when tapped. True when source is a joined table. */
+function sdbOpenJoinedRow(td, row, source, edit) {
+  if (!source || !(source.index > 0)) return false;
+  const key = row.keys[source.alias];
+  if (key !== null && key !== undefined) {
+    td.addClass('sdb-open-row');
+    td.addEventListener('click', () => edit.openRow(source.table, key));
+  }
+  return true;
 }

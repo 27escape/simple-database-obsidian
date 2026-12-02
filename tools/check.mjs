@@ -3,6 +3,7 @@
 // - network use (requestUrl, for "download and store" images) only in the files allowed below
 // - vault writes only in the files allowed below: every change to a database goes through the save pipeline
 // - no two src files declare the same top-level name (the build joins them into one scope, so the later one wins)
+// - no global `document` in src: elements come from their parent's document, so popout windows work
 // - every src/**/*.js file is in tools/files.json, and no file is too long (src/vendor/ is exempt from length)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,7 @@ const walk = (dir) =>
     : [];
 const writes = /\b(vault\.(modify|create|createBinary|createFolder|delete|trash|rename|append|process)|adapter\.(write|writeBinary|append|remove|rename|mkdir)|fileManager\.)/;
 const network = /\brequestUrl\b/;
+const globalDocument = /(?<![.\w])document\.\w+/;
 const listed = new Set([o.header, ...o.js]);
 const declaredIn = new Map(); // top-level name -> first file declaring it
 for (const f of walk('src').filter((n) => n.endsWith('.js'))) {
@@ -49,6 +51,7 @@ for (const f of walk('src').filter((n) => n.endsWith('.js'))) {
   if (f.startsWith(VENDOR)) continue;
   const text = fs.readFileSync(f, 'utf8');
   if (writes.test(text) && !WRITES_ALLOWED_IN.includes(f)) problems.push(`${f}: writes to the vault (${text.match(writes)[0]}); only ${WRITES_ALLOWED_IN.join(', ')} may`);
+  if (globalDocument.test(text)) problems.push(`${f}: uses the global document (${text.match(globalDocument)[0]}); use the parent element's ownerDocument, so popout windows work`);
   if (network.test(text) && !NETWORK_ALLOWED_IN.includes(f)) problems.push(`${f}: network access (requestUrl); only ${NETWORK_ALLOWED_IN.join(', ')} may`);
   for (const m of text.matchAll(/^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) {
     const first = declaredIn.get(m[1]);

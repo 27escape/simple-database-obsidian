@@ -10214,7 +10214,7 @@ function sdbSizeImage(el, size) {
 
 /** The placeholder for an image that can't show; its tooltip and label say why. */
 function sdbImagePlaceholder(parent, size, problem, before) {
-  const span = document.createElement('span');
+  const span = parent.ownerDocument.createElement('span');
   span.addClass('sdb-img-missing');
   sdbSizeImage(span, size);
   span.setAttr('title', problem);
@@ -10361,19 +10361,13 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
     if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle);
     else sdbRenderCell(td, info, value, env);
+    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
     return;
   }
   sdbRenderCell(td, info, value, env);
   if (!edit) return;
   // A joined cell opens its own row; a ref cell's text opens the row it points at.
-  if (source && source.index > 0) {
-    const key = row.keys[source.alias];
-    if (key !== null && key !== undefined) {
-      td.addClass('sdb-open-row');
-      td.addEventListener('click', () => edit.openRow(source.table, key));
-    }
-    return;
-  }
+  if (sdbOpenJoinedRow(td, row, source, edit)) return;
   if (info.field && info.field.type === 'ref' && value !== null && info.refDisplay && info.refDisplay.has(value)) {
     const span = td.querySelector('span');
     if (span) {
@@ -10394,6 +10388,17 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     td.addClass('sdb-editable');
     td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));
   }
+}
+
+/** A joined column's cell opens the joined row when tapped. True when source is a joined table. */
+function sdbOpenJoinedRow(td, row, source, edit) {
+  if (!source || !(source.index > 0)) return false;
+  const key = row.keys[source.alias];
+  if (key !== null && key !== undefined) {
+    td.addClass('sdb-open-row');
+    td.addEventListener('click', () => edit.openRow(source.table, key));
+  }
+  return true;
 }
 /* @src src/views/list.js */
 // List view (SPEC §8): one line per record, the first shown field as the title, then up to two secondary fields.
@@ -10530,22 +10535,23 @@ function sdbReplaceMarkers(root, markers, seed, env) {
       if (!re.test(text)) continue;
       re.lastIndex = 0;
       const parentNode = child.parentNode;
+      const doc = parentNode.ownerDocument;
       let last = 0;
       let m;
       while ((m = re.exec(text))) {
-        if (m.index > last) parentNode.insertBefore(document.createTextNode(text.slice(last, m.index)), child);
+        if (m.index > last) parentNode.insertBefore(doc.createTextNode(text.slice(last, m.index)), child);
         const entry = markers.get(m[0]);
-        if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), entry.link, env), child);
-        else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(entry.edit, env), child);
+        if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(doc.createElement('span'), entry.link, env), child);
+        else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(doc, entry.edit, env), child);
         else if (entry && entry.image) {
-          const holder = document.createElement('span');
+          const holder = doc.createElement('span');
           sdbRenderImage(holder, entry.image.value, env.imageSize, env, entry.image.label);
           parentNode.insertBefore(holder, child);
         }
-        else parentNode.insertBefore(document.createTextNode(m[0]), child);
+        else parentNode.insertBefore(doc.createTextNode(m[0]), child);
         last = re.lastIndex;
       }
-      if (last < text.length) parentNode.insertBefore(document.createTextNode(text.slice(last)), child);
+      if (last < text.length) parentNode.insertBefore(doc.createTextNode(text.slice(last)), child);
       parentNode.removeChild(child);
     }
   };
@@ -10553,8 +10559,8 @@ function sdbReplaceMarkers(root, markers, seed, env) {
 }
 
 // The {{edit}} button: opens that row's form.
-function sdbEditButton(target, env) {
-  const b = document.createElement('button');
+function sdbEditButton(doc, target, env) {
+  const b = doc.createElement('button');
   b.addClass('sdb-edit');
   b.setAttr('aria-label', 'Edit row');
   setIcon(b, 'pencil');
@@ -11408,6 +11414,8 @@ function sdbEditContext(plugin, dbName, db, mainTable, settings) {
         if (r.errors[field]) throw new Error(r.errors[field]);
         sdbUpdateRow(d, mainTable, pk, { [field]: r.values[field] });
       });
+      // A reload re-renders the block, which drops the cell and its message, so the message is a notice instead.
+      if (res.reason === 'reloaded') new Notice(res.message);
       return res.ok ? { ok: true, value: first.values[field] } : { ok: false, message: res.message };
     },
   };
@@ -11475,7 +11483,7 @@ function sdbEditCell(td, info, value, row, column, env) {
   if (type !== 'ref') {
     for (const input of control.el.querySelectorAll('input').concat(control.el.querySelectorAll('select'))) {
       input.addEventListener('blur', () => setTimeout(() => {
-        if (done || saving || sdbInside(control.el, document.activeElement)) return;
+        if (done || saving || sdbInside(control.el, control.el.ownerDocument.activeElement)) return;
         save();
       }, 150));
     }
@@ -11617,7 +11625,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
     return r;
   };
   const text = (key, value, label) => {
-    const i = document.createElement('input');
+    const i = box.ownerDocument.createElement('input');
     i.addClass('sdb-input');
     i.setAttr('type', 'text');
     i.setAttr('data-key', key);
@@ -11634,7 +11642,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
     inputs[key] = i;
   };
   const select = (key, values, value, label) => {
-    const s = document.createElement('select');
+    const s = box.ownerDocument.createElement('select');
     s.addClass('dropdown');
     s.setAttr('data-key', key);
     for (const v of values) s.createEl('option', { text: v === '' ? '(none)' : v, attr: { value: v } });
@@ -13434,7 +13442,7 @@ class SdbBlock extends MarkdownRenderChild {
   // its own child component for what the Markdown renderer adds (embeds, other blocks), unloaded when replaced.
   async render() {
     const token = ++this.token;
-    const out = document.createElement('div');
+    const out = this.containerEl.ownerDocument.createElement('div');
     out.addClass('sdb-block');
     const comp = this.addChild(new Component());
     try {

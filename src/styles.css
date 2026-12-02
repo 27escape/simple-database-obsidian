@@ -488,3 +488,8 @@
   overflow-y: auto;
   font-size: var(--font-ui-small);
 }
+
+/* A disabled checkbox in a cell that opens its row lets the tap through to the cell. */
+.sdb-open-row .sdb-check:disabled {
+  pointer-events: none;
+}

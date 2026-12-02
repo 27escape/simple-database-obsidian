@@ -28,7 +28,7 @@ function sdbSizeImage(el, size) {
 
 /** The placeholder for an image that can't show; its tooltip and label say why. */
 function sdbImagePlaceholder(parent, size, problem, before) {
-  const span = document.createElement('span');
+  const span = parent.ownerDocument.createElement('span');
   span.addClass('sdb-img-missing');
   sdbSizeImage(span, size);
   span.setAttr('title', problem);

@@ -75,22 +75,23 @@ function sdbReplaceMarkers(root, markers, seed, env) {
       if (!re.test(text)) continue;
       re.lastIndex = 0;
       const parentNode = child.parentNode;
+      const doc = parentNode.ownerDocument;
       let last = 0;
       let m;
       while ((m = re.exec(text))) {
-        if (m.index > last) parentNode.insertBefore(document.createTextNode(text.slice(last, m.index)), child);
+        if (m.index > last) parentNode.insertBefore(doc.createTextNode(text.slice(last, m.index)), child);
         const entry = markers.get(m[0]);
-        if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), entry.link, env), child);
-        else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(entry.edit, env), child);
+        if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(doc.createElement('span'), entry.link, env), child);
+        else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(doc, entry.edit, env), child);
         else if (entry && entry.image) {
-          const holder = document.createElement('span');
+          const holder = doc.createElement('span');
           sdbRenderImage(holder, entry.image.value, env.imageSize, env, entry.image.label);
           parentNode.insertBefore(holder, child);
         }
-        else parentNode.insertBefore(document.createTextNode(m[0]), child);
+        else parentNode.insertBefore(doc.createTextNode(m[0]), child);
         last = re.lastIndex;
       }
-      if (last < text.length) parentNode.insertBefore(document.createTextNode(text.slice(last)), child);
+      if (last < text.length) parentNode.insertBefore(doc.createTextNode(text.slice(last)), child);
       parentNode.removeChild(child);
     }
   };
@@ -98,8 +99,8 @@ function sdbReplaceMarkers(root, markers, seed, env) {
 }
 
 // The {{edit}} button: opens that row's form.
-function sdbEditButton(target, env) {
-  const b = document.createElement('button');
+function sdbEditButton(doc, target, env) {
+  const b = doc.createElement('button');
   b.addClass('sdb-edit');
   b.setAttr('aria-label', 'Edit row');
   setIcon(b, 'pencil');
