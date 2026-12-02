@@ -412,3 +412,9 @@
 .sdb-browse {
   padding: var(--size-4-4);
 }
+
+/* Settings tab */
+.sdb-setting-error {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}

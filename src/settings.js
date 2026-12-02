@@ -64,6 +64,11 @@ function sdbCheckSetting(key, raw) {
   return { ok: true, value: raw };
 }
 
+/** A copy of settings that shares no lists with them. */
+function sdbCopySettings(settings) {
+  return JSON.parse(JSON.stringify(settings));
+}
+
 /** The database folder as a vault path: no leading or trailing slash, '/' separators; empty means 'Databases'. */
 function sdbFolderOf(settings) {
   const n = sdbNormaliseFolder(settings.databaseFolder);
