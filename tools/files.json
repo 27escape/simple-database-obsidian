@@ -59,6 +59,7 @@
     "src/registry.js",
     "src/save-pipeline.js",
     "src/commands.js",
+    "src/quick-entry.js",
     "src/block.js",
     "src/plugin.js"
   ],
