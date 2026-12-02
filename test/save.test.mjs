@@ -183,3 +183,23 @@ test('a file that can no longer be read on disk is never overwritten, even with 
   assert.deepEqual(plain(log), []);
   assert.equal(app.vault.text(P), 'tables: [\n');
 });
+test('a file renamed during a save: the save is refused, with no stray .bak or cache entry', async () => {
+  const { app, reg, save } = setup();
+  const Q = 'Databases/books.yaml';
+  const read = app.vault.read;
+  app.vault.read = async (f) => {
+    const text = await read(f);
+    if (f.path === P) {
+      await app.vault.rename(P, Q);
+      Object.assign(f, new TFile(Q)); // Obsidian moves the same TFile object
+    }
+    return text;
+  };
+  const r = await save(rename('Earthsea'));
+  app.vault.read = read;
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'moved');
+  assert.equal(app.vault.text(`${P}.bak`), undefined);
+  assert.equal(reg.cache.has(P), false);
+  assert.doesNotMatch(app.vault.text(Q), /title: Earthsea/);
+});

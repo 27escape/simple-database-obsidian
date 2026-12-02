@@ -12814,6 +12814,9 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
   } catch (e) {
     return sdbSaveFail('write', `${file} couldn't be saved: ${e && e.message ? e.message : e}`);
   }
+  // Renamed or moved while it was read: the name may have changed too, so this save is refused, not made under the
+  // old path (which would leave a stray .bak and a cache entry there).
+  if (tfile.path !== path) return sdbSaveFail('moved', `${file} was renamed or moved while saving; try again`);
   // Never write over a file that can't be read now, whatever the caller asked (SPEC §9, R8).
   if (disk !== old.text) {
     const onDisk = sdbParse(disk, name, path).problems.find((p) => p.kind === 'parse');

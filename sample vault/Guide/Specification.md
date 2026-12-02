@@ -588,6 +588,9 @@ shows its error in place.
 2. Copy the current file to `library.yaml.bak`, replacing any older `.bak`.
 3. Write the new file in one call through Obsidian's vault API, so it works on mobile.
 
+A file renamed or moved while a save reads it is not written: the save is refused with "renamed or moved while
+saving; try again" (Decided, 2 Dec 2026).
+
 The `.bak` is a single copy, not a history. The vault's own backup or sync
 history is the real safety net, and the settings page says so.
 

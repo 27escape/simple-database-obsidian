@@ -52,6 +52,15 @@ it when something here changes.
   `<note>-<db>.csv` next to the note), and Import CSV into table with a preview (mapping, warnings, failing rows,
   renumbered ids, resolved refs; one save that re-checks the outcome and refuses if the database changed). Design:
   `docs/superpowers/specs/2026-12-02-m9-csv-design.md`. Sample: `Examples/CSV.md` and `Databases/import-me.csv`.
+- Small gaps fixed (2 December 2026), on `m6-schema-editor`: text of only spaces counts as empty and text keys are
+  trimmed; whole numbers past ±2^53 are refused and `-0` is stored as `0`; one nested "New …" form at a time; the
+  delete modal shows one error; a notice when a new row's shown id was taken meanwhile; tags without options start
+  from the tags in use; commas typed on Android add tags and Enter is left to input methods; joined boolean cells
+  open their row; an inline edit reloaded after a conflict says why; no global `document` (popout windows, now a
+  check); the row limit is said in the bar; whole table cells tick; 44 px chips and options; `100dvh` forms; template
+  notes followed through renames, deletes and creates, `#heading` ignored, non-Markdown refused; leading spaces in
+  template values dropped; ref display dates use the date format; a bad saved view names itself; quick view switches
+  leave the note on the last view; a save during a rename is refused.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
@@ -65,21 +74,8 @@ it when something here changes.
     (inline edits don't edit images, and CSV import doesn't download them: SPEC §9 says to run Download web images
     afterwards).
   - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
-  - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is
-    lost in the re-render; double-tapping "New …" opens two nested forms; the id a new-row form shows can differ from
-    the one it saves after a concurrent insert; whitespace-only text passes `required` and text keys aren't trimmed;
-    `-0` and integers above 2^53 aren't refused; a tags field without `options` starts its list from the new values
-    only; comma-to-add in tags may not fire on Android keyboards and Enter isn't guarded during IME composition; the
-    delete modal repeats its error on retries; joined boolean cells don't open their row; some touch targets (chip
-    remove, multichoice and table checkboxes) are under 44px, the Add-row limit reason is only a tooltip, and
-    full-screen modals use `100vh`; inline choice edits save on pick (fine) but other selects only on blur or Enter.
-  - Small M4 gaps found in review, not yet fixed: a bad saved view used through `layout:` can give an unclear
-    message; template notes are followed for edits but not renames or deletes, and `[[Note#Heading]]` isn't
-    stripped; a non-Markdown `template_file` is read as text; two quick view switches can leave the note and the
-    screen disagreeing; a ref whose display field is a date ignores the date format; leading spaces in the first
-    template value can make an indented code block; elements are made with the global `document` (popout windows).
-  - Known small gap: a file renamed during a save gets a stray `<old path>.bak` and its cache entry under the old
-    path (a window of milliseconds).
+  - Small gaps left after the 2 December 2026 sweep: the choice select saves on pick and no other select exists, so
+    nothing to do there; touch fixes and the comma and IME handling still need trying on a real phone (checklist).
 
 ## Checks before a release
 

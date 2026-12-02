@@ -60,6 +60,13 @@ Open [[Editing]].
 On a phone:
 
 - [ ] Forms are full-screen; buttons, picker rows and the `⋯` menus are easy to tap.
+- [ ] A full-screen form fits above the keyboard and the browser bars (no Save button hidden below the screen).
+- [ ] A tag's `×`, the multichoice options and the "owned" cells are easy to tap; tapping anywhere in an "owned" cell
+      ticks it.
+- [ ] Typing a tag and a comma on the phone keyboard (Gboard on Android especially) adds the tag.
+- [ ] With a Japanese or Chinese keyboard, Enter to confirm a word in a tag, title or author search doesn't add the tag
+      or submit the form.
+- [ ] A table at 500 rows: Add row is greyed out and the bar says why.
 
 ## Schema editor (M6)
 
