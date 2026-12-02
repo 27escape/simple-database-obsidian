@@ -389,6 +389,7 @@ later). The block body is YAML, so it reads like the database file.
 | `editable` | No | `false` makes the rendered view read-only; default `true` |
 | `add_button` | No | Shows an "Add row" button for the query's main table; default `true` |
 | `layout` | No | Name of a saved view under `views:` in the database file; its settings apply, and keys in the block override them |
+| `image_size` | No | How large image fields show: `small`, `medium`, `large`, or a height in pixels from 16 to 1000. Default: small in table and list views, large on cards, medium in templates. Also allowed in saved views |
 
 Run a saved query as cards:
 
@@ -509,6 +510,7 @@ only until the note is reopened.
 - `ref` shows the target's display field, not the raw id.
 - `link` renders as a clickable wikilink. A `link` value must be exactly `[[target]]` or `[[target|alias]]`, checked on save like any other value; anything else is a data problem and shows as plain text. A link to a note that doesn't exist yet shows as unresolved, and clicking it creates the note (see Link fields).
 - `tags` and `multichoice` show as chips.
+- `image` shows the image, sized by the block's `image_size` (small 40px, medium 120px, large 240px high). A missing file, a blocked or failed web image, or a file type that isn't allowed shows a placeholder whose tooltip says why. Tapping an image in a table opens the row's form, which has a Choose… button and a preview.
 
 **Mobile fallback (Decided).** On a phone screen, a table with more than 5
 visible columns renders as cards instead. A block can turn this off with

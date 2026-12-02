@@ -115,3 +115,29 @@ Open [[Commands]].
 On a phone:
 
 - [ ] The ribbon button and the palette commands work; the database list's Browse and Schema buttons are easy to tap.
+
+## Images (M8)
+
+Open [[Images]].
+
+- [ ] The table shows three small covers and one placeholder (*Normal People*); hovering the placeholder says
+      `File not found: …`. Cards show them large; the list at 80px.
+- [ ] The template shows each cover with its link as text.
+- [ ] Tap a cover in the table: the form opens (no inline editor). Choose… lists the svg covers; choosing one updates
+      the preview. Type `[[gone.png]]`: the preview says `File not found: gone.png`.
+- [ ] Set a cover to an https image URL: it shows live. Turn on Block images from the web: every block shows the
+      placeholder ("Web images are blocked in settings"), and the form preview says so. Turn it off again.
+- [ ] Turn on Download and store, save a book with an https cover: shortly after, the field is
+      `[[…/library-books-<id>-cover.<type>]]` and the file is in the attachments folder. Save it again with a URL
+      that 404s: the notice says `Couldn't store the image for books <id>: Download failed (status 404)` and the URL
+      stays.
+- [ ] A URL that serves a web page (HTML) as `image/png`: refused with `Not a png, jpg, gif, webp or svg image`;
+      nothing is written.
+- [ ] Download web images on a database with two URL covers: it asks first, then `Stored 2 images`.
+- [ ] Rename a cover file in the vault: Obsidian updates links in notes but not in the YAML, so the cover shows the
+      placeholder until the field is edited (expected in v1).
+- [ ] Make a long table (100+ rows with covers): scrolling loads images as they appear.
+
+On a phone:
+
+- [ ] Covers show in all views; the Choose… button is easy to tap; the form preview fits the screen.

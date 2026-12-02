@@ -42,15 +42,21 @@ it when something here changes.
   per database, hideable), the pick list (Enter, Shift+Enter browse, Ctrl/Cmd+Enter schema, row buttons on phones),
   the Browse table tab, the ribbon button and the `simpledb` property. The default database and the hidden list
   follow renames. `check.mjs` now refuses a top-level name declared in two files. Sample: `Examples/Commands.md`.
+- M8 (images) done (2 December 2026), on `m6-schema-editor` (one branch while starting out): image fields show as
+  images in every view and template, lazily loaded, at the block's `image_size` (small, medium, large or pixels),
+  with a placeholder that says why one can't show; the form's image control (Choose… and a preview); the three image
+  settings; download and store after a form save (type checked from the bytes, names from local data only); and the
+  Download web images command. Sample: `Examples/Images.md`, with SVG covers in `Attachments/covers/`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M8 (images) from DESIGN.md §15. Notes carried over:
-  - The image settings (`downloadImages`, `attachmentFolder`, `blockWebImages`) exist with defaults but aren't in the
-    settings tab: M8 adds them there, and the Download web images command. Export and Import CSV commands are M9's.
-  - Images show as their stored text until M8.
+- M9 (CSV) from DESIGN.md §15: Export table to CSV, export a block's result, Import CSV into table with preview.
+  Notes carried over:
+  - Known M8 gaps: renaming or moving an image file doesn't update links in database files (Obsidian only rewrites
+    links in notes), so the cover shows the placeholder until edited; only the row form triggers download and store
+    (inline edits don't edit images, and M9's CSV import should call `sdbStoreAfterSave` or say it doesn't).
   - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is
     lost in the re-render; double-tapping "New …" opens two nested forms; the id a new-row form shows can differ from

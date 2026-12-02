@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect width="200" height="300" fill="#8b1e1e"/>
+  <rect x="12" y="12" width="176" height="276" fill="none" stroke="#f6e27f" stroke-width="2"/>
+  <text x="100" y="110" fill="#f6e27f" font-family="Georgia, serif" font-size="24" text-anchor="middle"><tspan x="100" dy="0">Guards!</tspan><tspan x="100" dy="30">Guards!</tspan></text>
+  <text x="100" y="260" fill="#f6e27f" font-family="Georgia, serif" font-size="13" text-anchor="middle">Terry Pratchett</text>
+</svg>

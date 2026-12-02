@@ -133,8 +133,8 @@ simple-database-obsidian/
 │  │  ├─ csv-import.js            # mapping + preview
 │  │  └─ conflict-modal.js        # Reload / Overwrite
 │  ├─ images/
-│  │  ├─ resolve.js               # vault link or URL → src, with checks
-│  │  └─ download.js              # requestUrl → createBinary → rewrite field
+│  │  ├─ resolve.js               # vault link or URL → src or a reason; draws the img or placeholder
+│  │  └─ download.js              # requestUrl → type from bytes → createBinary → rewrite field
 │  ├─ csv-files.js                # export writes a .csv next to the database
 │  ├─ commands.js                 # static and per-database commands, Insert query block
 │  ├─ quick-entry.js              # database list, entry, Browse, default database and simpledb
@@ -611,29 +611,38 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 
 ## 10. Images
 
-- `images/resolve.js` turns a stored value into a display source: a vault link
-  goes through `metadataCache.getFirstLinkpathDest` then `vault.getResourcePath`;
-  an https URL is used directly unless "Block images from the web" is on.
-  Extension checks (png, jpg, gif, webp, svg) happen in validation and here.
-- `<img loading="lazy" decoding="async">` gives lazy loading on all platforms;
-  pages of 50 rows limit how many exist at once. `onerror` swaps in the
-  placeholder.
-- Sizes are CSS classes per view (`sdb-img-small|medium|large`) or an inline
-  height when a pixel value is set. The file is never changed.
-- Download and store uses `requestUrl` (works on mobile, avoids CORS), checks
-  the image type, writes with `vault.createBinary` into the attachments
-  folder, then rewrites the field through `save`.
+- `images/resolve.js` turns a stored value into a display source: a vault link or path goes through
+  `metadataCache.getFirstLinkpathDest`, then `vault.getResourcePath`; an https URL is used directly unless "Block
+  images from the web" is on. A value the field type refuses isn't drawn as an image. Reasons it can't show:
+  `File not found: <target>`, `File type not allowed`, `Web images are blocked in settings`, and (from the img's
+  `error` event) `Couldn't load the image`.
+- `<img loading="lazy" decoding="async" alt="<field label>">` gives lazy loading on all platforms; pages of 50 rows
+  limit how many exist at once. The placeholder is a `span.sdb-img-missing` with the `image-off` icon and the reason
+  as its tooltip and label.
+- **Sizes:** the block (or saved view) key `image_size` is `small`, `medium`, `large` (CSS classes
+  `sdb-img-small|medium|large`: 40, 120 and 240px high) or a height in pixels (16–1000, set inline). Unset: table
+  and list `small`, cards `large`, template `medium`. It reaches the views through the shaped view
+  (`shaped.imageSize`, for the view actually drawn, after the phone fallback). The file is never changed.
+- Templates: `{{cover}}` is a marker the post-pass replaces with the image; `{{cover.text}}` is the stored text.
+- Table image cells aren't edited in place: a tap opens the row form, whose image control has a Choose… button (a
+  pick list of the vault's image files, newest first) and a live preview that names the problem.
+- **Download and store** (`images/download.js`, the only file with network access) uses `requestUrl` (works on
+  mobile, avoids CORS), refuses responses over 10 MB, checks the image type from the leading bytes (png, jpg, gif,
+  webp; svg after any BOM, whitespace, XML declaration, comments and doctype), writes with `vault.createBinary` into
+  the attachments folder (the setting, or the folder Obsidian would use for an attachment of the database file), then
+  rewrites the field through `save`.
+- **When:** after a row is saved through the form with "Download and store images from URLs" on. A new row's key, which
+  the file name needs, only exists once it is saved, so the row is saved with the URL first and a second save rewrites
+  the field. A failed download keeps the URL and shows `Couldn't store the image for <table> <pk>: <reason>`.
 - **Downloaded file names (SPEC §4)** are built only from local data:
   `<attachments folder>/<db>-<table>-<pk>-<field>.<ext>`, for example
   `library-books-1-cover.jpg`. No part of the URL is used. `<ext>` comes from
-  the verified image type (png, jpg, gif, webp or svg, checked from the
-  response's leading bytes, not only its content-type header); anything else is
-  refused. A taken name gets a number (`-2`, `-3`…). The pk is made safe for a
-  file name (characters outside letters, digits, `-` and `_` replaced) since
-  text primary keys can hold anything. Tests cover URLs with `..`, encoded
-  slashes, leading dots and non-image types. The
-  "Download web images" command does the same for every URL value in a
-  database, in one save at the end.
+  the verified image type; anything else is refused. A taken name gets a number (`-2`, `-3`…). Each part is made
+  safe for a file name (characters outside letters, digits, `-` and `_` become `_`), since text primary keys can hold
+  anything.
+- The "Download web images" command does the same for every URL value in a database, one download at a time, in one
+  save at the end, after a confirmation. A field changed while its image downloaded is left alone (the file is kept).
+  It runs even with "Block images from the web" on, because it is an explicit request.
 
 ## 11. Settings, commands and hotkeys
 
@@ -641,13 +650,12 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
   command is hidden) and `defaultDatabase`, and checks typed values (`sdbCheckSetting`). The tab
   (`settings-tab.js`) shows a found-file count under the folder setting (mockup H) and states that comments are not
   kept and that `.bak` is a single copy. Typed values save on change (blur or Enter), not per keystroke, so a
-  half-typed folder is never indexed; only the count follows the typing. The image settings appear in M8, which uses
-  them.
+  half-typed folder is never indexed; only the count follows the typing. The image settings follow the display ones.
 - `plugin.updateSettings(patch)` saves and applies what changed against the settings last applied: a new folder
   clears the cache, re-indexes and re-renders the databases that came or went; rows per page, the date format and
-  the card fallback re-render every block; the hidden list re-registers commands.
+  the card fallback and blocking web images re-render every block; the hidden list re-registers commands.
 - Static commands: New database, Edit schema, Browse table, Validate database, Insert query block, Open database
-  list, Open default database. Export table to CSV and Import CSV into table come in M9, Download web images in M8.
+  list, Open default database, Download web images. Export table to CSV and Import CSV into table come in M9.
 - One "Add row to *name*" command per database (Decided), registered from the registry index and opening
   `default_table` or asking for a table. Obsidian has no public way to remove a command on every supported version,
   so each uses `checkCallback`: a hidden database's command leaves the palette at once, and after a rename or delete
