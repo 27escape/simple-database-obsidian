@@ -2,6 +2,7 @@
 // - the built main.js has no eval, shell or file system access, system notifications or HTML strings
 // - network use (requestUrl, for "download and store" images) only in the files allowed below
 // - vault writes only in the files allowed below: every change to a database goes through the save pipeline
+// - no two src files declare the same top-level name (the build joins them into one scope, so the later one wins)
 // - every src/**/*.js file is in tools/files.json, and no file is too long (src/vendor/ is exempt from length)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,12 +43,18 @@ const walk = (dir) =>
 const writes = /\b(vault\.(modify|create|createBinary|createFolder|delete|trash|rename|append|process)|adapter\.(write|writeBinary|append|remove|rename|mkdir)|fileManager\.)/;
 const network = /\brequestUrl\b/;
 const listed = new Set([o.header, ...o.js]);
+const declaredIn = new Map(); // top-level name -> first file declaring it
 for (const f of walk('src').filter((n) => n.endsWith('.js'))) {
   if (!listed.has(f)) problems.push(`${f} is not in tools/files.json`);
   if (f.startsWith(VENDOR)) continue;
   const text = fs.readFileSync(f, 'utf8');
   if (writes.test(text) && !WRITES_ALLOWED_IN.includes(f)) problems.push(`${f}: writes to the vault (${text.match(writes)[0]}); only ${WRITES_ALLOWED_IN.join(', ')} may`);
   if (network.test(text) && !NETWORK_ALLOWED_IN.includes(f)) problems.push(`${f}: network access (requestUrl); only ${NETWORK_ALLOWED_IN.join(', ')} may`);
+  for (const m of text.matchAll(/^(?:async\s+)?(?:function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm)) {
+    const first = declaredIn.get(m[1]);
+    if (first) problems.push(`${f}: top-level ${m[1]} is also declared in ${first}`);
+    else declaredIn.set(m[1], f);
+  }
   const lines = text.split('\n').length;
   if (lines > 500) problems.push(`${f}: ${lines} lines (cap 500)`);
   else if (lines > 400) warn.push(`${f}: ${lines} lines (target 400)`);
