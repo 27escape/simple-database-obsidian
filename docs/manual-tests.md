@@ -85,3 +85,33 @@ Open [[Schema]] and use the block's Edit schema button.
 On a phone:
 
 - [ ] The editor is full-screen; tabs, field buttons and Apply are easy to tap.
+
+## Commands and settings (M7)
+
+Open [[Commands]].
+
+- [ ] Command palette, "Simple DB": New database, Edit schema, Browse table, Validate database, Insert query block,
+      Open database list, Open default database and one "Add row to" per database. None has a hotkey.
+- [ ] Open database list: Enter on `library` opens the books form; Shift+Enter opens a Browse tab of books;
+      Ctrl/Cmd+Enter opens the schema editor.
+- [ ] Browse table → library → authors: a tab "authors (library)"; sort, page, edit a cell, Add row. The view
+      switcher changes the view without writing anywhere.
+- [ ] Restart Obsidian with a Browse tab open: it comes back showing the same table.
+- [ ] Ribbon button in [[Commands]] opens library's form (the `simpledb` property). Change the property to `nope`:
+      "No database named nope", then the list.
+- [ ] Insert query block with the cursor after text on a line: the block starts on a new line. With a selection: the
+      selection is replaced.
+- [ ] Settings → Database folder: type `Work` slowly. The count changes as you type; nothing is indexed and no "Add
+      row to" commands appear until Enter or leaving the box. `../x` shows "The folder must be inside the vault".
+      Put it back to `Databases`.
+- [ ] Rows per page `0`: refused with the message. `10`: blocks re-render with 10 rows a page.
+- [ ] Set Default database to library, then rename `library.yaml` to `books.yaml`: the setting says books. Rename it
+      back. Delete a copy set as default: the setting goes back to None.
+- [ ] Turn off library under Add row commands: "Add row to library" leaves the palette at once; turn it on again and
+      it returns.
+- [ ] A database with no tables (New database `scratch`), then Add row to scratch: "scratch has no tables yet; add
+      one with Edit schema". Delete `scratch.yaml`; Add row to scratch says "No database named scratch".
+
+On a phone:
+
+- [ ] The ribbon button and the palette commands work; the database list's Browse and Schema buttons are easy to tap.

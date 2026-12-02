@@ -126,17 +126,20 @@ simple-database-obsidian/
 │  │  ├─ controls/                # one input control per field type, shared by form + inline edit
 │  │  ├─ row-form.js              # data entry form
 │  │  ├─ delete-modal.js          # delete confirmation; restrict blockers listed
-│  │  ├─ schema-editor.js         # ItemView with staged changes
-│  │  ├─ validate-panel.js        # side panel listing problems
-│  │  ├─ database-picker.js       # SuggestModal for hotkey entry
+│  │  ├─ schema-editor.js         # modal with staged changes
+│  │  ├─ validate-panel.js        # modal listing problems
+│  │  ├─ picker.js                # SdbPickModal: the database, table and query lists
+│  │  ├─ browse-view.js           # Browse table: an ItemView hosting an SdbBlock
 │  │  ├─ csv-import.js            # mapping + preview
 │  │  └─ conflict-modal.js        # Reload / Overwrite
 │  ├─ images/
 │  │  ├─ resolve.js               # vault link or URL → src, with checks
 │  │  └─ download.js              # requestUrl → createBinary → rewrite field
 │  ├─ csv-files.js                # export writes a .csv next to the database
-│  ├─ commands.js                 # static and per-database commands, ribbon button
-│  ├─ settings.js                 # settings, defaults, settings tab
+│  ├─ commands.js                 # static and per-database commands, Insert query block
+│  ├─ quick-entry.js              # database list, entry, Browse, default database and simpledb
+│  ├─ settings.js                 # settings, defaults, checking typed values
+│  ├─ settings-tab.js             # the settings tab
 │  ├─ plugin.js                   # SimpleDbPlugin: wires everything up
 │  └─ styles.css                  # all plugin CSS, theme variables only
 ├─ test/
@@ -634,39 +637,46 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 
 ## 11. Settings, commands and hotkeys
 
-- `settings.js` holds the settings table from SPEC §10 plus a per-database
-  "show quick entry command" map. The tab shows a found-file count under the
-  folder setting (mockup H) and states that comments are not kept and that
-  `.bak` is a single copy.
-- Static commands: New database, Edit schema, Browse table, Validate database,
-  Insert query block, Open database list, Export table to CSV, Import CSV into
-  table, Download web images.
-- One "Add row to *name*" command per database (Decided), registered from the
-  registry index and opening `default_table` or asking for a table. Obsidian
-  has no public way to remove a command, so on rename or delete the old command
-  stays registered until reload but does nothing except show "Database not
-  found"; new databases are added immediately (Decided: accepted).
-- The database list (`DatabasePicker`, a `SuggestModal`): Enter opens the entry
-  form, Shift+Enter browses the table (Decided). Shown in the modal's
-  instructions footer.
-- No default hotkeys are shipped. The "Start here" note in the sample vault
-  explains how to bind them.
-- **Open default database** (Decided): a command plus a ribbon button (the
-  ribbon is also how phones reach it). `resolveTargetDb()` picks the database:
-  1. the active Markdown note's frontmatter, read with
-     `app.metadataCache.getFileCache(file)?.frontmatter?.simpledb`; if it is a
-     string that matches a database name in the registry index, use it;
+- `settings.js` holds the settings table from SPEC §10, with `hiddenQuickEntry` (the databases whose "Add row to"
+  command is hidden) and `defaultDatabase`, and checks typed values (`sdbCheckSetting`). The tab
+  (`settings-tab.js`) shows a found-file count under the folder setting (mockup H) and states that comments are not
+  kept and that `.bak` is a single copy. Typed values save on change (blur or Enter), not per keystroke, so a
+  half-typed folder is never indexed; only the count follows the typing. The image settings appear in M8, which uses
+  them.
+- `plugin.updateSettings(patch)` saves and applies what changed against the settings last applied: a new folder
+  clears the cache, re-indexes and re-renders the databases that came or went; rows per page, the date format and
+  the card fallback re-render every block; the hidden list re-registers commands.
+- Static commands: New database, Edit schema, Browse table, Validate database, Insert query block, Open database
+  list, Open default database. Export table to CSV and Import CSV into table come in M9, Download web images in M8.
+- One "Add row to *name*" command per database (Decided), registered from the registry index and opening
+  `default_table` or asking for a table. Obsidian has no public way to remove a command on every supported version,
+  so each uses `checkCallback`: a hidden database's command leaves the palette at once, and after a rename or delete
+  the old command stays until reload but only shows "No database named *name*"; new databases are added
+  immediately (Decided: accepted).
+- The pick list (`SdbPickModal`, `ui/picker.js`) serves the database, table and query lists. It is a plain `Modal`,
+  not a `SuggestModal`, because Shift+Enter and Mod+Enter need the highlighted item, which `SuggestModal` doesn't
+  expose publicly. In the database list, Enter opens the entry form, Shift+Enter browses the table and Mod+Enter
+  opens Edit schema (Decided); each row also has Browse and Edit schema buttons for phones, which have no Shift key.
+  The keys are listed in the footer.
+- Browse table (`ui/browse-view.js`) is an `ItemView` tab hosting an ordinary `SdbBlock` over
+  `SELECT * FROM <table>`, so sorting, pages, editing and Add row work as in a note. It has no note, so the view
+  switcher changes the view without writing anywhere. Its state (`db`, `table`) survives a restart.
+- Insert query block offers the database's saved queries, then "All rows of" each table, and inserts through
+  `editor.replaceSelection`, on a new line when the cursor's line has text before it.
+- No default hotkeys are shipped. The sample vault's `Examples/Commands.md` explains how to bind them.
+- **Open default database** (Decided): a command plus a ribbon button (the ribbon is also how phones reach it).
+  `sdbTargetDatabase()` picks the database:
+  1. the active note's frontmatter, read with `app.metadataCache.getFileCache(file)?.frontmatter?.simpledb`; a
+     string that, trimmed, matches a database name in the registry index is used;
   2. otherwise the "Default database" setting;
-  3. otherwise open the database list.
-  A property that matches no database shows a notice naming the value and
-  opens the database list. A duplicate database name shows the usual
-  duplicate-name error. The chosen database then opens its `default_table`
-  form, or the table picker. The property name is the fixed string
-  `simpledb`, matching the `sdb` naming.
-- The settings tab's "Default database" is a dropdown of the databases in the
-  registry index, plus "None". If the chosen file is renamed, the setting
-  follows the rename (registry rename event); if it is deleted, the setting
-  falls back to None.
+  3. otherwise the database list.
+  A property (or a default) that matches no database shows "No database named *value*" and opens the database list.
+  A duplicate database name shows the usual duplicate-name error. The chosen database then opens its
+  `default_table` form, or the table list. The property name is the fixed string `simpledb`, matching the `sdb`
+  naming.
+- The settings tab's "Default database" is a dropdown of the databases in the registry index, plus "None". If the
+  chosen file is renamed, the setting follows the rename (the hidden list too); if it is deleted or moved out of the
+  folder, the setting falls back to None.
 
 ## 12. Mobile considerations
 

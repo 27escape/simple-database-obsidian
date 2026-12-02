@@ -35,18 +35,23 @@ it when something here changes.
   before saving, renames that follow into keys, refs and (optionally) saved queries and views, type conversion, notes
   whose blocks will break, and the "New database" command. The editor is a modal, opened from each block's Edit
   schema button and after New database. Sample: `Examples/Schema.md`.
+- M7 (commands and settings) done (2 December 2026), on branch `m7-commands-settings` (built on
+  `m6-schema-editor`): the settings tab (typed values checked and saved on change; a live found-file count), settings
+  applied as they change (a new folder re-indexes; display settings re-render blocks), the commands (Edit schema,
+  Browse table, Validate database, Insert query block, Open database list, Open default database, one "Add row to"
+  per database, hideable), the pick list (Enter, Shift+Enter browse, Ctrl/Cmd+Enter schema, row buttons on phones),
+  the Browse table tab, the ribbon button and the `simpledb` property. The default database and the hidden list
+  follow renames. `check.mjs` now refuses a top-level name declared in two files. Sample: `Examples/Commands.md`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M7 (commands and settings) from DESIGN.md §15. Notes carried over:
-  - The Validate panel is a modal; the "Validate database" command and the database picker are M7's.
-  - The schema editor is a modal opened from blocks (Edit schema) and after New database; the Edit schema command
-    and the database picker are M7's. `src/commands.js` exists (New database) for M7 to add the rest. Text
-    `patterns` are edited in the YAML for v1.
-  - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
+- M8 (images) from DESIGN.md §15. Notes carried over:
+  - The image settings (`downloadImages`, `attachmentFolder`, `blockWebImages`) exist with defaults but aren't in the
+    settings tab: M8 adds them there, and the Download web images command. Export and Import CSV commands are M9's.
   - Images show as their stored text until M8.
+  - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is
     lost in the re-render; double-tapping "New …" opens two nested forms; the id a new-row form shows can differ from
     the one it saves after a concurrent insert; whitespace-only text passes `required` and text keys aren't trimmed;
@@ -60,9 +65,6 @@ it when something here changes.
     stripped; a non-Markdown `template_file` is read as text; two quick view switches can leave the note and the
     screen disagreeing; a ref whose display field is a date ignores the date format; leading spaces in the first
     template value can make an indented code block; elements are made with the global `document` (popout windows).
-  - For the M7 settings tab: check values, not just types (positive whole numbers; normalise the folder: trim,
-    strip `./`, collapse `//`). When the folder changes, clear the registry cache and emit for the names that came
-    or went. Blocks also need a re-render when `rowsPerPage`, `dateFormat` or `cardFallbackColumns` change.
   - Known small gap: a file renamed during a save gets a stray `<old path>.bak` and its cache entry under the old
     path (a window of milliseconds).
 

@@ -630,7 +630,7 @@ treated as databases, so other YAML in the vault is never touched.
 - **Edit schema:** opens the schema editor for a chosen database and table.
 - **Browse table:** opens a full-pane table view of any table.
 - **Validate database:** runs the checks and lists problems.
-- **Insert query block:** inserts a `sdb` block for a chosen saved query into the current note.
+- **Insert query block:** inserts a `sdb` block for a chosen saved query, or for all rows of a chosen table, into the current note at the cursor.
 
 ### Hotkeys for quick entry (Decided)
 
@@ -646,9 +646,9 @@ binds them in Settings, Hotkeys.
 
 Rules for these:
 
-- From the database list, Enter opens the entry form. Shift+Enter browses the table instead (Decided), and the list also offers Edit schema.
+- From the database list, Enter opens the entry form. Shift+Enter browses the table instead (Decided), and Ctrl/Cmd+Enter opens Edit schema. Each row also has Browse and Edit schema buttons, for phones.
 - There is one "Add row to *name*" command per database, not per table (Decided). Each database can name a `default_table` key at the top of its file. The command opens that table's form, or asks which table if none is set.
-- Per-database commands are registered when the plugin loads, and a command for a new database is added straight away. Obsidian can't remove a command until it reloads, so after a database is renamed or deleted its old command stays until the next restart and just shows "Database not found" (Decided). Settings has a switch per database to hide its command, so the command list stays short (Decided).
+- Per-database commands are registered when the plugin loads, and a command for a new database is added straight away. Obsidian can't remove a command until it reloads, so after a database is renamed or deleted its old command stays until the next restart and just shows "No database named *name*" (Decided). Settings has a switch per database to hide its command, so the command list stays short (Decided).
 - **Default database (Decided, 1 Dec 2026).** Settings names one default database. The "Open default database" command and its sidebar button open that database's entry form, using its `default_table` or asking which table.
 - **Per-note override (Decided).** If the note open in the editor has a `simpledb` property in its frontmatter whose value matches a database name, that database opens instead of the default, for example `simpledb: library`. Details (Decided): the value is the bare database name, as in a code block's `db:`; a value that matches no database shows "No database named X" and opens the database list; with no default set and no property, the database list opens.
 - The entry form has "Save" and "Save and add another", so several rows can go in without reopening it.
