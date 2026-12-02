@@ -141,3 +141,28 @@ Open [[Images]].
 On a phone:
 
 - [ ] Covers show in all views; the Choose… button is easy to tap; the form preview fits the screen.
+
+## CSV (M9)
+
+Open [[CSV]].
+
+- [ ] Export table to CSV → library → books: `Databases/library-books.csv` appears with the notice `Exported 4 rows to
+      Databases/library-books.csv`. Export again: `library-books-2.csv`. Open one in a spreadsheet (Excel, Numbers,
+      LibreOffice): one column per field, genres like `fantasy;comedy`, accents and the quoted title intact.
+- [ ] In [[CSV]], sort the block by year (descending), then press Export CSV in its bar: `Examples/CSV-library.csv`
+      has title, author, year, newest first, every row.
+- [ ] Save a CSV from a spreadsheet (it may add a BOM and CRLF line endings, and quote a cell with a line break) and
+      import it: the header maps and the multi-line cell arrives whole.
+- [ ] Guided import of `Databases/import-me.csv` into library → books: `6 rows ready, 2 fail`, the mapping with
+      `notes` ignored, the id warning, rows 5 and 6 failing with reasons, rows 2 and 4 renumbered, resolved authors.
+      Cancel: nothing changes. Import 6 rows: one save, `.bak` written, `new-fiction` in the genre options.
+- [ ] Open the import preview again, add a book in another tab, then press Import: the modal says `The database
+      changed while the preview was open; check the preview again` and the preview shows the new ids.
+- [ ] Save a CSV with semicolons as separators (a European spreadsheet setting) and import it: the message says the
+      file may use semicolons.
+- [ ] Undo the guided import with File recovery or by restoring `library.yaml.bak`, so the sample stays as shipped.
+
+On a phone:
+
+- [ ] Both exports work and the files appear next to the database and the note. The import preview is full screen,
+      its lists scroll, and the buttons are easy to tap.

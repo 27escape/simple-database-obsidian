@@ -38,3 +38,16 @@ for (const [p, body] of blocks) test(`sample block in ${p} runs: ${body.split('\
     if (typeof r.settings[part] === 'string') B.sdbCompileTemplate(r.settings[part], part, keys);
   }
 });
+
+// The sample CSV previews into the sample library with no header problem, and shows ready and failing rows.
+const C = load(['sdbParseCsv', 'sdbCsvPreview']);
+test('sample import-me.csv previews into library.books', () => {
+  const db = sdbLoadDatabase(fs.readFileSync(`${dir}/library.yaml`, 'utf8'), 'library', 'Databases/library.yaml');
+  const parsed = C.sdbParseCsv(fs.readFileSync(`${dir}/import-me.csv`, 'utf8'));
+  assert.equal(parsed.ok, true);
+  const p = plain(C.sdbCsvPreview(db, 'books', parsed.rows, new Date(2026, 11, 2)));
+  assert.equal(p.ok, true, p.message);
+  assert.deepEqual([p.valid, p.failed, p.limit], [6, 2, null]);
+  assert.ok(p.rows.some((r) => r.note === 'Row 2: id 2 is taken, so it gets 7'));
+  assert.ok(p.rows.some((r) => r.resolved.includes('author_id 3 → Sally Rooney')));
+});

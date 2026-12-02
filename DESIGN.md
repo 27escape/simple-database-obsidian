@@ -588,12 +588,23 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
 
 ### 9.4 CSV
 
-- **Export:** `csv.write(table or ResultSet)` → `vault.create` next to the
-  database file (name `library-books.csv`, suffixed with a number if taken).
-- **Import:** pick a CSV in the vault, pick a table. `csv.preview` maps headers
-  to fields, coerces and validates every row, and counts how many fit under
-  500. The modal shows mapping, failing rows and reasons; confirm imports valid
-  rows in one save.
+- **Text:** `src/core/csv.js` (`sdbParseCsv`, `sdbWriteCsv`, `sdbCsvValue`),
+  pure: RFC 4180 out (CRLF, no BOM); BOM, CRLF, LF and CR in.
+- **Export:** `src/csv-files.js`, the only CSV file that writes:
+  `sdbExportTable` → `vault.create` next to the database file (name
+  `library-books.csv`, then `-2`, `-3`, … if taken). The block's Export CSV
+  button (`sdbExportBlock`) writes the block's whole result, shaped as the
+  block shows it on one page, to `<note>-<db>.csv` next to the note.
+- **Import:** `src/core/csv-import.js` (pure) and `src/ui/csv-import.js` (the
+  modal and the command). Pick a CSV in the vault, a database, a table.
+  `sdbCsvImportInto(db, table, rows, now)` maps headers to fields, converts
+  and checks every row with `sdbCheckRowValues`, and inserts the valid ones in
+  order, so later rows see earlier ones; when they don't all fit under 500 it
+  inserts nothing. `sdbCsvPreview` runs it on a copy. The modal shows mapping,
+  warnings, failing rows and reasons, renumbered rows and resolved refs;
+  confirm runs `sdbCsvImportInto` again inside the save's mutate and throws if
+  `sdbCsvSameOutcome` says it differs from the preview (one function, so the
+  preview and the save can't disagree).
 - **Ref cells (SPEC §9):** each cell is matched against the target's primary
   keys first; only if it matches no key is it matched against display values.
   A display value matching several target rows fails that row, naming them

@@ -591,20 +591,25 @@ Two commands move data in and out of a table as CSV. The detailed rules below ar
 
 **Export**
 
-- "Export table to CSV" writes one table to a `.csv` file in the vault, next to the database file, so it works on mobile too. An `sdb` block's menu can also export its query result.
-- UTF-8, comma-separated, with a header row of field names.
+- "Export table to CSV" writes one table to `<database>-<table>.csv` in the vault, next to the database file, so it works on mobile too. It works on a read-only database as well.
+- Each `sdb` block's bar has an **Export CSV** button. It writes the block's whole result (every page, the block's columns in its `fields` order, sorted as the block shows it) to `<note name>-<database>.csv` next to the note; Browse table writes next to the database instead. Column headers are the block's column labels.
+- A name already taken gets `-2`, `-3`, …; nothing is overwritten. A notice says "Exported 4 rows to Databases/library-books.csv".
+- UTF-8 without a byte-order mark, comma-separated, lines ending CRLF (RFC 4180), with a header row of field names. Values with a comma, quote, line break or edge spaces are quoted.
 - Values are written as stored: dates and datetimes in their fixed form, booleans as `true`/`false`, `ref` as the target's primary key, `image` as its link or URL.
 - `tags` and `multichoice` lists are joined with `;` in one cell.
 
 **Import**
 
-- "Import CSV into table" adds rows from a `.csv` file in the vault to an existing table. Columns are matched to fields by header name, and a preview shows the mapping, with unmatched columns ignored.
+- "Import CSV into table" adds rows from a `.csv` file in the vault to an existing table: choose the file (newest first), the database, then the table. Columns are matched to fields by header name, then by name ignoring case, then by label ignoring case, and a preview shows the mapping, with unmatched columns ignored. A column matched twice ("Column 'title' appears twice") or no matching column at all stops the import; when the header has semicolons but no commas, the message adds that the file may use semicolons, which Simple DB doesn't read. Fields with no column, and empty cells, take their default, as in the form. Import only adds rows.
+- The file may start with a byte-order mark and use CRLF, LF or CR line endings; quoted values may hold commas, doubled quotes and line breaks; blank lines are skipped; a short row reads its missing cells as empty and extra cells are ignored. A quoted value never closed is refused ("Line 4: a quoted value is never closed"), and so is a file over 5 MB.
+- Cells are trimmed. Numbers are read as the form reads them (`1 987`, `4,5`); booleans accept `true`, `false`, `yes`, `no`, `1` and `0` in any case; `tags` and `multichoice` cells are split on `;`.
 - Every row is validated like a form entry: types, required, patterns, options, and ref targets. A ref column may hold either the primary key or the target's display value. Each cell is matched against primary keys first; only if it matches no key is it matched against display values. A display value that matches more than one target row fails that row in the preview, naming the matches (for example "matches 2 authors: ids 2, 7"); the import never picks one.
 - The preview shows what every ref cell resolved to, for example "author_id 3 → Sally Rooney", so a reference to the wrong row can be seen before anything is written. When the target table has an `autoindex` key, the preview warns that the column's numbers are matched as ids of rows already in that table (Decided).
 - `autoindex` values in the file are kept when no existing row has that id, and `next_id` is raised past them, so exporting tables and importing them into empty tables keeps every id and every reference. An id that is already taken, or a missing one, gets a new id, and the preview says which rows were renumbered (Decided). A table with a text or number primary key refuses rows whose key already exists.
 - New `tags` values are added to the field's options, as in the form.
-- The preview lists every row that fails, with the reason. The person can import only the valid rows or cancel. Nothing is written until they confirm, and the write is one save with a `.bak`, like any other.
-- An import that would take the table past 500 rows is refused, and the preview says how many rows fit.
+- The preview lists every row that fails, with the reason. The person can import only the valid rows or cancel. Nothing is written until they confirm, and the write is one save with a `.bak`, like any other. The save checks the import again against the file as it is then; if the database changed while the preview was open so that the outcome differs, nothing is written, the modal says "The database changed while the preview was open; check the preview again", and the preview redraws.
+- An import that would take the table past 500 rows is refused, and the preview says how many rows fit ("books has 498 rows; only 2 more fit, and the file has 3 valid rows").
+- Import doesn't download web images; Download web images does that afterwards.
 
 ## 10. Settings and commands
 

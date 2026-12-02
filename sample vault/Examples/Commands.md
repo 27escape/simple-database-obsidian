@@ -16,6 +16,7 @@ Everything Simple DB does can be reached from the command palette (Ctrl/Cmd+P). 
 - **Open database list**: every database in the folder. Choose one to add a row to it.
 - **Open default database**: adds a row to the default database (see below).
 - **Add row to library**: one command per database, which goes straight to its entry form.
+- **Export table to CSV** and **Import CSV into table**: see [[CSV]].
 
 ## The database list
 

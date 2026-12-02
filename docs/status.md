@@ -47,21 +47,23 @@ it when something here changes.
   with a placeholder that says why one can't show; the form's image control (Choose… and a preview); the three image
   settings; download and store after a form save (type checked from the bytes, names from local data only); and the
   Download web images command. Sample: `Examples/Images.md`, with SVG covers in `Attachments/covers/`.
+- M9 (CSV) done (2 December 2026), on `m6-schema-editor`: Export table to CSV (`<db>-<table>.csv` next to the
+  database, read-only databases too), the Export CSV button in every block's bar (the whole result as shown, to
+  `<note>-<db>.csv` next to the note), and Import CSV into table with a preview (mapping, warnings, failing rows,
+  renumbered ids, resolved refs; one save that re-checks the outcome and refuses if the database changed). Design:
+  `docs/superpowers/specs/2026-12-02-m9-csv-design.md`. Sample: `Examples/CSV.md` and `Databases/import-me.csv`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M9 (CSV) from DESIGN.md §15: Export table to CSV, export a block's result, Import CSV into table with preview.
-  - **Where it stands (2 December 2026):** design agreed and committed
-    (`docs/superpowers/specs/2026-12-02-m9-csv-design.md`; block export is an Export CSV button in the block bar,
-    file next to the note). Plan committed (`docs/superpowers/plans/2026-12-02-m9-csv.md`, five tasks), waiting for
-    Kevin to confirm it; then build it natively (superpowers:executing-plans, in-session, no subagents) on the current
-    branch. No M9 code written yet.
+- M10 (sample content) from DESIGN.md §15: finish the hand-made databases and example notes, `Welcome.md`, the
+  Chinook conversion script and its output, and the sample tests. Not started.
   Notes carried over:
   - Known M8 gaps: renaming or moving an image file doesn't update links in database files (Obsidian only rewrites
     links in notes), so the cover shows the placeholder until edited; only the row form triggers download and store
-    (inline edits don't edit images, and M9's CSV import should call `sdbStoreAfterSave` or say it doesn't).
+    (inline edits don't edit images, and CSV import doesn't download them: SPEC §9 says to run Download web images
+    afterwards).
   - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
   - Small M5 gaps found in review, not yet fixed: after an inline edit hits a conflict and Reload, its message is
     lost in the re-render; double-tapping "New …" opens two nested forms; the id a new-row form shows can differ from
