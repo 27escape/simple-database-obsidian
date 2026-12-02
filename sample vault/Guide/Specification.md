@@ -142,6 +142,7 @@ numbers and `float` holds decimals.
 
 - At most one `autoindex` field per table. If a table has one, it is the primary key.
 - New rows get the highest id ever used plus one. The table stores that counter as `next_id`, so ids of deleted rows are never reused, even after the last row is deleted.
+- A new-row form shows the id the row is expected to get. If another row took that id before the save (a second form, or a sync), the row gets the next free id and a notice says which (Decided, 2 Dec 2026).
 - A table with no autoindex field must name a `primary_key` field of type `text` or `number`, marked `unique` and `required`. Tables that other tables reference must have a primary key.
 
 ### Hand-edited rows and primary keys (Decided)
@@ -155,6 +156,10 @@ Every row must be addressable by its primary key, because edits and deletes find
 
 **Validation on save.** Each value is checked against its type and options. A
 value that fails is not saved, and the form or view shows which field failed and why.
+In a form or an inline edit, text made only of spaces counts as empty, and a text
+primary key is trimmed (Decided, 2 Dec 2026). Whole numbers (`number`, `autoindex`)
+must lie within ±9,007,199,254,740,991, the largest that stay exact; `-0` is stored
+as `0` (Decided, 2 Dec 2026).
 
 ### Date and time entry (Decided)
 

@@ -74,6 +74,20 @@ test('Overwrite saves anyway', async () => {
   await m.saving;
   assert.match(app.vault.text(P), /title: Earthsea/);
 });
+test('a new row whose shown id was taken meanwhile says which id it got', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', null);
+  assert.equal(textOf(find(fieldEl(m, 'id'), '.sdb-readonly')), '6');
+  await p.save('library', (d) => { d.tables.get('books').rows.push({ values: { id: null, title: 'Other', author_id: 1, status: 'read' }, extra: {}, cellPos: {} }); });
+  setText(m, 'title', 'Mort');
+  click(find(fieldEl(m, 'author_id'), '.sdb-ref-option'));
+  notices.length = 0;
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.match(app.vault.text(P), /id: 7, title: Mort/);
+  assert.deepEqual(plain(notices), ['Saved as row 7: row 6 was taken meanwhile']);
+});
+
 test('a row deleted meanwhile says so', async () => {
   const { app, p } = await start();
   const m = await openForm(p, 'books', 5);
@@ -87,6 +101,18 @@ test('ref picker: duplicate display text gets the key', async () => {
   const { p } = await start({ [P]: lib.replace('name: Sally Rooney', 'name: Terry Pratchett') });
   const m = await openForm(p, 'books', null);
   assert.deepEqual(findAll(fieldEl(m, 'author_id'), '.sdb-ref-option').map(textOf), ['Ursula K. Le Guin', 'Terry Pratchett (#2)', 'Terry Pratchett (#3)', 'New authors…']);
+});
+
+test('a double tap on New authors… opens one form; after it closes, another may open', async () => {
+  const { app, p } = await start();
+  const m = await openForm(p, 'books', null);
+  const before = app.modals.length;
+  click(find(fieldEl(m, 'author_id'), '.sdb-ref-new'));
+  click(find(fieldEl(m, 'author_id'), '.sdb-ref-new'));
+  assert.equal(app.modals.length, before + 1);
+  app.modals[app.modals.length - 1].close();
+  click(find(fieldEl(m, 'author_id'), '.sdb-ref-new'));
+  assert.equal(app.modals.length, before + 1);
 });
 
 test('New authors… saves the author at once and selects it; cancelling the book keeps the author', async () => {
@@ -125,6 +151,18 @@ test('deleting a free row asks, then deletes in one save', async () => {
   click(findAll(m.contentEl, 'button').find((b) => textOf(b) === 'Delete'));
   await m.saving;
   assert.doesNotMatch(app.vault.text(P), /Normal People/);
+});
+
+test('a failing delete shows one message, however often it is retried', async () => {
+  const { p } = await start();
+  const m = p.openDelete('library', 'books', 5);
+  await m.ready;
+  await p.save('library', (d) => { d.tables.get('books').rows = d.tables.get('books').rows.filter((r) => r.values.id !== 5); });
+  for (let i = 0; i < 2; i++) {
+    click(findAll(m.contentEl, 'button').find((b) => textOf(b) === 'Delete'));
+    await m.saving;
+  }
+  assert.equal(findAll(m.contentEl, '.sdb-form-error').length, 1);
 });
 
 test('validate lists errors then warnings, with lines', async () => {

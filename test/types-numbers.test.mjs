@@ -69,3 +69,14 @@ test('number and float definitions', () => {
   assert.deepEqual(defs('autoindex', {}), []);
   assert.deepEqual(defs('boolean', {}), []);
 });
+
+test('-0 is stored as 0', () => {
+  for (const type of ['number', 'float']) assert.ok(Object.is(sdbFieldTypes[type].check(-0, def(type), null).value, 0), type);
+});
+test('whole numbers past 2^53 are refused, so none is rounded unseen', () => {
+  const message = 'must be a whole number from -9007199254740991 to 9007199254740991';
+  assert.deepEqual(run('number', 2 ** 53, {}), bad(message));
+  assert.deepEqual(run('number', -(2 ** 53), {}), bad(message));
+  assert.deepEqual(run('number', 2 ** 53 - 1, {}), ok(2 ** 53 - 1));
+  assert.deepEqual(run('autoindex', 2 ** 53), bad('must be a whole number above 0'));
+});

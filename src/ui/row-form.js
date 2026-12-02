@@ -30,6 +30,7 @@ class SdbRowFormModal extends Modal {
   }
 
   onClose() {
+    if (this.options.onClosed) this.options.onClosed();
     if (!this.saved) for (const t of this.keptNested) new Notice(`The new row in ${t} was kept`);
   }
 
@@ -195,6 +196,9 @@ class SdbRowFormModal extends Modal {
       return this.errorEl.setText(res.message);
     }
     this.saved = true;
+    const auto = this.pk === null ? this.table.fields.find((f) => f.type === 'autoindex') : null;
+    const shown = auto ? this.snapshot[auto.name] : null;
+    if (shown !== null && shown !== undefined && shown !== savedKey) new Notice(`Saved as row ${savedKey}: row ${shown} was taken meanwhile`);
     sdbStoreAfterSave(this.plugin, this.dbName, this.tableName, savedKey);
     if (this.options.onSaved) this.options.onSaved(savedKey);
     if (again) {
@@ -233,9 +237,14 @@ class SdbRowFormModal extends Modal {
   }
 
   // "New <label>…": a nested form for the target table; its save happens at once, then the picker selects the key.
+  // One nested form at a time, so a double tap on "New …" doesn't open two.
   openNested(targetTable, select) {
+    if (this.nestedForm) return this.nestedForm;
     const form = new SdbRowFormModal(this.plugin, this.dbName, targetTable, null, {
       nested: true,
+      onClosed: () => {
+        this.nestedForm = null;
+      },
       onSaved: async (pk) => {
         this.keptNested.push(targetTable);
         const got = await this.plugin.registry.get(this.dbName);
@@ -247,6 +256,7 @@ class SdbRowFormModal extends Modal {
         select(pk);
       },
     });
+    this.nestedForm = form;
     form.open();
     return form;
   }

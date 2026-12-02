@@ -11,7 +11,9 @@ function sdbCheckRowValues(db, tableName, values, pk) {
   if (!t) return out;
   const editing = pk === null || pk === undefined ? null : sdbFindRow(t, pk);
   for (const f of t.fields) {
-    const raw = values[f.name];
+    let raw = values[f.name];
+    // Spaces alone count as empty; a text key is trimmed, so ' UK' can't sit beside 'UK'.
+    if (typeof raw === 'string' && (raw.trim() === '' || (f.type === 'text' && f.name === t.primaryKey))) raw = raw.trim();
     if (f.type === 'autoindex') {
       out.values[f.name] = sdbIsEmpty(raw) ? null : raw;
       continue;

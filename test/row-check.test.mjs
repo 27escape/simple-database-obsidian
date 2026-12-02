@@ -28,3 +28,13 @@ test('unique and key clashes, except with the row itself', () => {
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'US', name: 'Britain' }, null).errors), { code: 'already used by row US', name: 'already used by row UK' });
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'UK', name: 'Britain' }, 'UK').errors), {});
 });
+test('text made only of spaces counts as empty', () => {
+  const r = C({ title: '   ', author_id: 1 });
+  assert.deepEqual([r.errors.title, r.values.title], ['is required', null]);
+});
+test('a text key is trimmed before it is checked and saved', () => {
+  const t = 'version: 1\ntables:\n  c:\n    primary_key: code\n    fields:\n      code: { type: text, required: true }\n    rows:\n      - { code: UK }\n';
+  const d = sdbLoadDatabase(t, 'c', 'c.yaml');
+  assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: ' FR ' }, null)), { values: { code: 'FR' }, errors: {} });
+  assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'UK ' }, null).errors), { code: 'already used by row UK' });
+});

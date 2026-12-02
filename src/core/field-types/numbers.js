@@ -25,7 +25,8 @@ sdbFieldTypes.number = {
 
   check(raw, def) {
     if (!(typeof raw === 'number' && Number.isInteger(raw))) return { ok: false, message: 'must be a whole number' };
-    return sdbInRange(raw, def.options || {});
+    if (!Number.isSafeInteger(raw)) return { ok: false, message: `must be a whole number from ${-Number.MAX_SAFE_INTEGER} to ${Number.MAX_SAFE_INTEGER}` };
+    return sdbInRange(raw === 0 ? 0 : raw, def.options || {});
   },
 };
 
@@ -47,7 +48,7 @@ sdbFieldTypes.float = {
     if (Number.isInteger(o.decimals) && Number(raw.toFixed(o.decimals)) !== raw) {
       return { ok: false, message: `must have at most ${o.decimals} decimal place${o.decimals === 1 ? '' : 's'}` };
     }
-    return sdbInRange(raw, o);
+    return sdbInRange(raw === 0 ? 0 : raw, o);
   },
 };
 
@@ -55,7 +56,7 @@ sdbFieldTypes.autoindex = {
   options: [],
   checkDef() { return []; },
   check(raw) {
-    if (!(typeof raw === 'number' && Number.isInteger(raw) && raw >= 1)) return { ok: false, message: 'must be a whole number above 0' };
+    if (!(typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 1)) return { ok: false, message: 'must be a whole number above 0' };
     return { ok: true, value: raw };
   },
 };

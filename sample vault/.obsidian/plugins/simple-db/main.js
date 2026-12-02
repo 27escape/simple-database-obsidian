@@ -6882,7 +6882,8 @@ sdbFieldTypes.number = {
 
   check(raw, def) {
     if (!(typeof raw === 'number' && Number.isInteger(raw))) return { ok: false, message: 'must be a whole number' };
-    return sdbInRange(raw, def.options || {});
+    if (!Number.isSafeInteger(raw)) return { ok: false, message: `must be a whole number from ${-Number.MAX_SAFE_INTEGER} to ${Number.MAX_SAFE_INTEGER}` };
+    return sdbInRange(raw === 0 ? 0 : raw, def.options || {});
   },
 };
 
@@ -6904,7 +6905,7 @@ sdbFieldTypes.float = {
     if (Number.isInteger(o.decimals) && Number(raw.toFixed(o.decimals)) !== raw) {
       return { ok: false, message: `must have at most ${o.decimals} decimal place${o.decimals === 1 ? '' : 's'}` };
     }
-    return sdbInRange(raw, o);
+    return sdbInRange(raw === 0 ? 0 : raw, o);
   },
 };
 
@@ -6912,7 +6913,7 @@ sdbFieldTypes.autoindex = {
   options: [],
   checkDef() { return []; },
   check(raw) {
-    if (!(typeof raw === 'number' && Number.isInteger(raw) && raw >= 1)) return { ok: false, message: 'must be a whole number above 0' };
+    if (!(typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 1)) return { ok: false, message: 'must be a whole number above 0' };
     return { ok: true, value: raw };
   },
 };
@@ -8008,7 +8009,9 @@ function sdbCheckRowValues(db, tableName, values, pk) {
   if (!t) return out;
   const editing = pk === null || pk === undefined ? null : sdbFindRow(t, pk);
   for (const f of t.fields) {
-    const raw = values[f.name];
+    let raw = values[f.name];
+    // Spaces alone count as empty; a text key is trimmed, so ' UK' can't sit beside 'UK'.
+    if (typeof raw === 'string' && (raw.trim() === '' || (f.type === 'text' && f.name === t.primaryKey))) raw = raw.trim();
     if (f.type === 'autoindex') {
       out.values[f.name] = sdbIsEmpty(raw) ? null : raw;
       continue;
@@ -11036,6 +11039,7 @@ class SdbRowFormModal extends Modal {
   }
 
   onClose() {
+    if (this.options.onClosed) this.options.onClosed();
     if (!this.saved) for (const t of this.keptNested) new Notice(`The new row in ${t} was kept`);
   }
 
@@ -11201,6 +11205,9 @@ class SdbRowFormModal extends Modal {
       return this.errorEl.setText(res.message);
     }
     this.saved = true;
+    const auto = this.pk === null ? this.table.fields.find((f) => f.type === 'autoindex') : null;
+    const shown = auto ? this.snapshot[auto.name] : null;
+    if (shown !== null && shown !== undefined && shown !== savedKey) new Notice(`Saved as row ${savedKey}: row ${shown} was taken meanwhile`);
     sdbStoreAfterSave(this.plugin, this.dbName, this.tableName, savedKey);
     if (this.options.onSaved) this.options.onSaved(savedKey);
     if (again) {
@@ -11239,9 +11246,14 @@ class SdbRowFormModal extends Modal {
   }
 
   // "New <label>…": a nested form for the target table; its save happens at once, then the picker selects the key.
+  // One nested form at a time, so a double tap on "New …" doesn't open two.
   openNested(targetTable, select) {
+    if (this.nestedForm) return this.nestedForm;
     const form = new SdbRowFormModal(this.plugin, this.dbName, targetTable, null, {
       nested: true,
+      onClosed: () => {
+        this.nestedForm = null;
+      },
       onSaved: async (pk) => {
         this.keptNested.push(targetTable);
         const got = await this.plugin.registry.get(this.dbName);
@@ -11253,6 +11265,7 @@ class SdbRowFormModal extends Modal {
         select(pk);
       },
     });
+    this.nestedForm = form;
     form.open();
     return form;
   }
@@ -11296,6 +11309,7 @@ class SdbDeleteModal extends Modal {
     bar.createEl('button', { text: withDelete ? 'Cancel' : 'Close' }).addEventListener('click', () => this.close());
     if (!withDelete) return;
     const del = bar.createEl('button', { cls: 'mod-warning', text: 'Delete' });
+    let error = null;
     del.addEventListener('click', () => {
       if (del.disabled) return;
       del.disabled = true;
@@ -11303,7 +11317,8 @@ class SdbDeleteModal extends Modal {
         if (res.ok) this.close();
         else {
           del.disabled = false;
-          this.contentEl.createEl('p', { cls: 'sdb-form-error', text: res.message });
+          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error' });
+          error.setText(res.message);
         }
       });
     });

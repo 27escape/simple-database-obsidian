@@ -31,6 +31,7 @@ class SdbDeleteModal extends Modal {
     bar.createEl('button', { text: withDelete ? 'Cancel' : 'Close' }).addEventListener('click', () => this.close());
     if (!withDelete) return;
     const del = bar.createEl('button', { cls: 'mod-warning', text: 'Delete' });
+    let error = null;
     del.addEventListener('click', () => {
       if (del.disabled) return;
       del.disabled = true;
@@ -38,7 +39,8 @@ class SdbDeleteModal extends Modal {
         if (res.ok) this.close();
         else {
           del.disabled = false;
-          this.contentEl.createEl('p', { cls: 'sdb-form-error', text: res.message });
+          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error' });
+          error.setText(res.message);
         }
       });
     });
