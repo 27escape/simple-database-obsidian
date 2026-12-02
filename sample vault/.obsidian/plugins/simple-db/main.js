@@ -12110,9 +12110,10 @@ function sdbSaveOverLimit(before, after) {
   return null;
 }
 /* @src src/commands.js */
-// Commands (SPEC §10, DESIGN §11). M6 adds "New database"; the others (Edit schema, Browse table, Validate database,
-// Add row to <name>, Open database list, Open default database) arrive in M7. Creating a database file is one of the
-// few writes allowed outside the save pipeline (check.mjs).
+// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Browse table, Validate database, Insert query block,
+// Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
+// Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
+// block goes through the editor, not the vault.
 
 const SDB_NEW_DATABASE_TEXT = 'version: 1\n\ntables: {}\n';
 
@@ -12181,6 +12182,68 @@ class SdbNameModal extends Modal {
   }
 }
 
+/** The sdb block for a saved query ({ query }) or a whole table ({ table }), with its fences. */
+function sdbQueryBlockText(dbName, choice) {
+  const body = choice.query !== undefined ? `query: ${sdbYamlName(choice.query)}` : `sql: SELECT * FROM ${choice.table}`;
+  return `\`\`\`sdb\ndb: ${sdbYamlName(dbName)}\n${body}\n\`\`\`\n`;
+}
+
+/** Insert a block at the cursor, replacing any selection; on a line with text before the cursor, on a new line. */
+function sdbInsertQueryBlock(editor, text) {
+  const at = editor.getCursor('from');
+  const before = editor.getLine(at.line).slice(0, at.ch);
+  editor.replaceSelection((before.trim() !== '' ? '\n' : '') + text);
+}
+
+/** Insert query block: choose a database, then one of its saved queries or tables. */
+function sdbInsertQueryCommand(plugin, editor) {
+  sdbChooseDatabase(plugin, {
+    title: 'Insert query block',
+    primaryHint: 'choose',
+    primary: async (name) => {
+      const db = await sdbGetOrNotice(plugin, name);
+      if (!db) return;
+      const items = [];
+      for (const q of db.queries.values()) items.push({ label: q.name, detail: String(q.sql || '').split('\n')[0], value: { query: q.name } });
+      for (const t of db.tables.keys()) items.push({ label: `All rows of ${t}`, value: { table: t } });
+      if (items.length === 0) {
+        new Notice(`${name} has no tables yet`);
+        return;
+      }
+      new SdbPickModal(plugin.app, {
+        title: `Insert a query from ${name}`,
+        placeholder: 'Saved query or table',
+        items,
+        actions: { primary: (choice) => sdbInsertQueryBlock(editor, sdbQueryBlockText(name, choice)) },
+        empty: `${name} has no tables yet`,
+      }).open();
+    },
+  });
+}
+
+/**
+ * Register "Add row to <name>" for each indexed database not yet registered and not hidden. Commands can't be
+ * removed on every Obsidian version, so one whose database is hidden later drops out of the palette through
+ * checkCallback, and one whose file has gone says so when run.
+ */
+function sdbSyncQuickEntry(plugin) {
+  if (!plugin.quickEntry) plugin.quickEntry = new Set();
+  const hidden = () => plugin.settings.hiddenQuickEntry || [];
+  for (const name of plugin.registry.names.keys()) {
+    if (plugin.quickEntry.has(name) || hidden().includes(name)) continue;
+    plugin.quickEntry.add(name);
+    plugin.addCommand({
+      id: `add-row-${name}`,
+      name: `Add row to ${name}`,
+      checkCallback: (checking) => {
+        if (hidden().includes(name)) return false;
+        if (!checking) sdbOpenEntry(plugin, name);
+        return true;
+      },
+    });
+  }
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
@@ -12194,6 +12257,32 @@ function sdbRegisterCommands(plugin) {
       return null;
     }).open(),
   });
+  plugin.addCommand({
+    id: 'edit-schema',
+    name: 'Edit schema',
+    callback: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
+  });
+  plugin.addCommand({
+    id: 'browse-table',
+    name: 'Browse table',
+    callback: () => sdbChooseDatabase(plugin, {
+      title: 'Browse table',
+      primaryHint: 'browse',
+      primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => plugin.openBrowse(name, t)),
+    }),
+  });
+  plugin.addCommand({
+    id: 'validate-database',
+    name: 'Validate database',
+    callback: () => sdbChooseDatabase(plugin, { title: 'Validate database', primaryHint: 'validate', primary: (name) => plugin.openValidate(name) }),
+  });
+  plugin.addCommand({
+    id: 'insert-query-block',
+    name: 'Insert query block',
+    editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+  });
+  plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
+  plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
 }
 /* @src src/quick-entry.js */
 // Opening a database from anywhere (SPEC §10, DESIGN §11): the database list, quick entry (the row form for the
@@ -12535,11 +12624,14 @@ class SimpleDbPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.registry.index();
       this.registry.listen(this);
+      sdbSyncQuickEntry(this);
+      this.register(this.registry.onChange(() => sdbSyncQuickEntry(this)));
       ready();
     });
     this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
     this.registerView(SDB_BROWSE_VIEW, (leaf) => new SdbBrowseView(leaf, this));
     sdbRegisterCommands(this);
+    this.addRibbonIcon('database', 'Open default database', () => sdbOpenDefault(this));
   }
 
   async saveSettings() {

@@ -14,11 +14,14 @@ class SimpleDbPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.registry.index();
       this.registry.listen(this);
+      sdbSyncQuickEntry(this);
+      this.register(this.registry.onChange(() => sdbSyncQuickEntry(this)));
       ready();
     });
     this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
     this.registerView(SDB_BROWSE_VIEW, (leaf) => new SdbBrowseView(leaf, this));
     sdbRegisterCommands(this);
+    this.addRibbonIcon('database', 'Open default database', () => sdbOpenDefault(this));
   }
 
   async saveSettings() {

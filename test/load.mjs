@@ -32,6 +32,7 @@ class Plugin {
   async loadData() { return this.app.pluginData === undefined ? null : this.app.pluginData; }
   async saveData(d) { this.app.pluginData = JSON.parse(JSON.stringify(d)); }
   registerEvent(ref) { this.events.push(ref); }
+  register(fn) { (this.cleanups = this.cleanups || []).push(fn); }
   addCommand(c) { this.commands.push(c); return c; }
   registerMarkdownCodeBlockProcessor(lang, fn) { (this.processors = this.processors || {})[lang] = fn; }
   addRibbonIcon(icon, title, cb) { const r = { icon, title, cb }; (this.ribbon = this.ribbon || []).push(r); return r; }
