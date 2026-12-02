@@ -208,13 +208,29 @@ class Notice {
   constructor(message) { notices.push(message); }
 }
 
+/**
+ * Obsidian's requestUrl: answers from web.responses[url] ({ status, bytes: Uint8Array } or { error }), recording
+ * each URL in web.fetched. web.before(url) runs before answering (to change things mid-download).
+ */
+export const web = { responses: {}, fetched: [], before: null };
+async function requestUrl(req) {
+  const url = typeof req === 'string' ? req : req.url;
+  web.fetched.push(url);
+  if (web.before) await web.before(url);
+  const r = web.responses[url];
+  if (!r) throw new Error('no response');
+  if (r.error) throw new Error(r.error);
+  const b = r.bytes;
+  return { status: r.status, arrayBuffer: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
+}
+
 /** Tests may change these. */
 export const Platform = { isPhone: false, isMobile: false };
 const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting, requestUrl,
   }),
 };
 
@@ -262,7 +278,13 @@ export function fakeApp(files = {}, options = {}) {
       await vault.trigger('create', new TFile(p));
       return new TFile(p);
     },
-    async createFolder() {},
+    async createFolder(p) { log.push(`createFolder:${p}`); },
+    async createBinary(p, buf) {
+      if (store.has(p)) throw new Error('File already exists.');
+      store.set(p, new Uint8Array(buf));
+      log.push(`createBinary:${p}`);
+      return new TFile(p);
+    },
     async process(f, fn) {
       const old = need(f.path);
       const text = fn(old);
@@ -343,6 +365,7 @@ export function fakeApp(files = {}, options = {}) {
       },
     },
     settle: () => new Promise((r) => setTimeout(r, 30)),
+    fileManager: { getAvailablePathForAttachment: async (name) => `Attachments/${name}` },
   };
   return { app, log };
 }
