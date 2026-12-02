@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain } from './load.mjs';
+import { CHINOOK_COUNTS } from '../tools/chinook/mapping.mjs';
 
 const { sdbLoadDatabase, sdbSerialize, sdbCheckQuery } = load(['sdbLoadDatabase', 'sdbSerialize', 'sdbCheckQuery']);
 const dir = 'sample vault/Databases';
@@ -69,4 +70,27 @@ test('sample problems.yaml is read-only, with a dangling reference and bad value
   assert.ok(warnings.some((m) => /refers to \w+ \d+, which doesn't exist/.test(m)), warnings.join('\n'));
   assert.ok(warnings.some((m) => /must be a whole number/.test(m)), warnings.join('\n'));
   assert.ok(warnings.some((m) => /is required/.test(m)), warnings.join('\n'));
+});
+
+// Coverage: every field type is shown somewhere, Welcome.md points at everything, and Chinook has its SPEC counts.
+const { sdbFieldTypes } = load(['sdbFieldTypes']);
+test('every field type appears in a sample database', () => {
+  const used = new Set(files.flatMap((f) => {
+    const db = sdbLoadDatabase(read(f), f.replace(/\.ya?ml$/, ''), `Databases/${f}`);
+    return [...db.tables.values()].flatMap((t) => t.fields.map((x) => x.type));
+  }));
+  for (const t of Object.keys(sdbFieldTypes)) assert.ok(used.has(t), t);
+});
+test('Welcome links every sample database and example note', () => {
+  const w = fs.readFileSync('sample vault/Welcome.md', 'utf8');
+  for (const f of fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n))) assert.ok(w.includes(f), f);
+  for (const n of fs.readdirSync('sample vault/Examples')) assert.ok(w.includes(`[[${n.replace(/\.md$/, '')}]]`), n);
+});
+test('Chinook samples have the counts in SPEC §12', () => {
+  const counts = {};
+  for (const f of ['store.yaml', 'music.yaml']) {
+    const db = sdbLoadDatabase(read(f), f.replace('.yaml', ''), `Databases/${f}`);
+    for (const t of db.tables.values()) counts[t.name] = t.rows.length;
+  }
+  assert.deepEqual(counts, { ...CHINOOK_COUNTS });
 });

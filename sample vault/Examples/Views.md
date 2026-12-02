@@ -2,7 +2,7 @@
 
 Each block below runs a query on the `library` database (`Databases/library.yaml`) and shows the result. The bar at
 the top of each block switches between table, list, cards and template; your choice is written into the block as
-`view:`. Editing rows from a view comes in a later version.
+`view:`. To change the data from a view, see [[Editing]].
 
 ## Cards: a saved query in its own view
 

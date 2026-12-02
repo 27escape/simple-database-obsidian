@@ -61,13 +61,19 @@ it when something here changes.
   notes followed through renames, deletes and creates, `#heading` ignored, non-Markdown refused; leading spaces in
   template values dropped; ref display dates use the date format; a bad saved view names itself; quick view switches
   leave the note on the last view; a save during a rename is refused.
+- M10 (sample content) done (2 December 2026), on `m6-schema-editor`: `contacts.yaml`, `projects.yaml` (four
+  tables, many-to-many through `task_tags`, subtasks), `recipes.yaml` (text key, SVG pictures and one Wikimedia
+  photo), `broken.yaml` (unreadable) and `problems.yaml` (read-only, with warnings); Chinook as `store.yaml` and
+  `music.yaml` from `tools/chinook/convert.mjs` (release v1.4.5's JSON, pinned by SHA-256; 498 tracks); example notes
+  Contacts, Projects, Recipes, Problems and Store; `Welcome.md` rewritten; sample tests for every field type, the
+  broken files, Welcome's links and the Chinook counts. Design: `docs/superpowers/specs/2026-12-02-m10-sample-content-design.md`.
 - Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
   first release.
 
 ## Next
 
-- M10 (sample content) from DESIGN.md §15: finish the hand-made databases and example notes, `Welcome.md`, the
-  Chinook conversion script and its output, and the sample tests. Not started.
+- M11 (mobile and release) from DESIGN.md §15: iOS and Android pass, accessibility pass, README, release notes,
+  first release with `tools/release.sh`. Not started.
   Notes carried over:
   - Known M8 gaps: renaming or moving an image file doesn't update links in database files (Obsidian only rewrites
     links in notes), so the cover shows the placeholder until edited; only the row form triggers download and store

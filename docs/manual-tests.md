@@ -173,3 +173,24 @@ On a phone:
 
 - [ ] Both exports work and the files appear next to the database and the note. The import preview is full screen,
       its lists scroll, and the buttons are easy to tap.
+
+## Sample content (M10)
+
+Open [[Welcome]].
+
+- [ ] Every link in Welcome opens a note, and every database named in its table is in `Databases/`.
+- [ ] [[Contacts]]: a phone number like `12345` is refused with the field's own message; a new row's form starts
+      with today's date in `added`.
+- [ ] [[Projects]]: a new project's `started` is now; the many-to-many, LEFT JOIN and subtask blocks show rows; the
+      checklist's edit buttons open each task.
+- [ ] [[Recipes]]: the menu shows six cards with pictures, the Victoria sponge loaded from the web (and a placeholder
+      with *Block images from the web* turned on); a slug with a capital letter is refused.
+- [ ] [[Problems]]: the `broken` block shows the error with a line and column; the `problems` block shows the banner, and
+      Validate database lists one error and three warnings with their lines.
+- [ ] [[Store]]: the tracks table pages through 498 rows quickly, sorting by a header is quick, and changing the
+      country parameter changes the invoices.
+- [ ] Open database list shows every sample database, `broken` and `problems` included.
+
+On a phone:
+
+- [ ] [[Store]] scrolls and pages smoothly; the Recipes cards fit the screen.

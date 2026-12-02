@@ -806,7 +806,7 @@ try every feature without setting anything up (**Decided**).
 
 ### Sample vault (Decided)
 
-- Lives in the repository as `sample vault/`, following the pattern of Kevin's Threat Modelling plugin (Decided, 1 Dec 2026). The plugin is enabled there and its database folder is set to `Databases/`. Building the plugin copies it into the vault; the built files are not committed, so anyone who clones the repo runs the build once.
+- Lives in the repository as `sample vault/`, following the pattern of Kevin's Threat Modelling plugin (Decided, 1 Dec 2026). The plugin is enabled there and its database folder is set to `Databases/`. Building the plugin copies it into the vault, and the built files are committed, so the vault works straight after cloning, without a build (changed 1 Dec 2026).
 - Covers every field type at least once, spread over several database files where that reads more naturally.
 - Includes notes with `sdb` blocks showing every view (table, list, cards, template with before and after), saved and inline queries, parameters, joins, a LEFT JOIN, and a saved layout.
 - A `Welcome.md` note (the "Start here" note) explains what each file shows and which hotkeys to bind, and a `Guide/` folder holds the README and user docs as notes, copied in by the build.
