@@ -184,7 +184,7 @@ function sdbReadOnlyControl(wrap, field, value, ctx, api) {
 Object.assign(sdbControlFactories, {
   text: sdbTextControl,
   link: sdbLinkControl,
-  image: sdbTextControl,
+  image: sdbImageControl,
   number: sdbNumberControl,
   float: sdbNumberControl,
   boolean: sdbBooleanControl,

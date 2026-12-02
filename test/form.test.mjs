@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { libWithCovers } from './covers.mjs';
 import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus, TFile } from './load.mjs';
 
 const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
@@ -229,4 +230,39 @@ test('a half-typed date blocks Save, even on an optional field that was empty', 
   click(button(m, 'Save'));
   await m.saving;
   assert.match(app.vault.text(P), /id: 2, name: Terry Pratchett, country: UK, born: "1948-04-28"/);
+});
+
+async function coverForm(data) {
+  const { app } = fakeApp({ [P]: libWithCovers({}), 'Attachments/covers/a b.png': 'png', 'Attachments/x.jpg': 'jpg', 'Notes/n.md': 'n' });
+  if (data) app.pluginData = data;
+  app.modals = [];
+  const p = new SimpleDbPlugin(app, { id: 'simple-db' });
+  await p.onload();
+  const m = await openForm(p, 'books', 1);
+  return { app, m, field: fieldEl(m, 'cover') };
+}
+test('choose an image file', async () => {
+  const { app, field } = await coverForm();
+  const choose = find(field, 'button.sdb-image-choose');
+  assert.equal(textOf(choose), 'Choose…');
+  click(choose);
+  const pick = app.modals.find((x) => x.constructor.name === 'SdbPickModal');
+  assert.deepEqual(plain(pick.shown.map((i) => i.label)).sort(), ['a b.png', 'x.jpg']);
+  pick.input.value = 'a b';
+  dispatch(pick.input, 'input');
+  dispatch(pick.input, 'keydown', { key: 'Enter' });
+  assert.equal(find(field, 'input').value, '[[Attachments/covers/a b.png]]');
+  assert.equal(find(find(field, '.sdb-image-preview'), 'img').getAttr('src'), 'app://local/Attachments/covers/a b.png');
+});
+test('preview says what is wrong', async () => {
+  let { m, field } = await coverForm();
+  setText(m, 'cover', '[[gone.png]]');
+  assert.equal(textOf(find(field, '.sdb-image-problem')), 'File not found: gone.png');
+  ({ m, field } = await coverForm({ blockWebImages: true }));
+  setText(m, 'cover', 'https://e.com/a.png');
+  assert.equal(textOf(find(field, '.sdb-image-problem')), 'Web images are blocked in settings');
+  assert.ok(findAll(m.contentEl, 'img').every((i) => !String(i.getAttr('src')).startsWith('https:')));
+  setText(m, 'cover', 'not an image');
+  assert.equal(find(find(field, '.sdb-image-preview'), 'img'), null);
+  assert.equal(find(field, '.sdb-image-problem'), null);
 });

@@ -445,3 +445,18 @@
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--radius-s);
 }
+
+/* Image control in the form */
+.sdb-image-choose {
+  margin-top: var(--size-4-1);
+}
+.sdb-image-preview {
+  margin-top: var(--size-4-2);
+}
+.sdb-image-problem {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.is-phone .sdb-image-choose {
+  min-height: 44px;
+}
