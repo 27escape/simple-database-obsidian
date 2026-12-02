@@ -105,3 +105,14 @@ test('command', async () => {
   await settle();
   assert.equal(rowsOf(app.vault.text('Databases/library-authors.csv')).length, 4);
 });
+
+test('Export CSV from Browse table writes next to the database', async () => {
+  const { app, p } = await plugin();
+  const el = fakeDocument.createElement('div');
+  let b;
+  p.processors.sdb('db: library\nsql: SELECT * FROM authors\n', el, { sourcePath: '', getSectionInfo: () => null, addChild: (c) => { b = c; c.load(); } });
+  await b.rendering;
+  click(find(el, 'button.sdb-export'));
+  await settle();
+  assert.equal(rowsOf(app.vault.text('Databases/library-authors.csv')).length, 4);
+});
