@@ -40,5 +40,11 @@ function sdbShapeView(rs, info, settings, state, env) {
     view = 'cards';
     fellBack = true;
   }
-  return { view, fellBack, columns, rows: rows.slice((page - 1) * per, page * per), page, pageCount, total, sort: state.sort || null };
+  return { view, fellBack, imageSize: sdbImageSize(settings, view), columns, rows: rows.slice((page - 1) * per, page * per), page, pageCount, total, sort: state.sort || null };
+}
+
+/** The image size a view uses: the block's image_size, else small in tables and lists, large on cards, medium in templates. */
+function sdbImageSize(settings, view) {
+  if (settings.image_size !== undefined) return settings.image_size;
+  return { cards: 'large', template: 'medium' }[view] || 'small';
 }

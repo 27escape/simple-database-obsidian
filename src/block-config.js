@@ -2,7 +2,7 @@
 // saved query's default view under the block's own keys, and check saved views on load. Pure.
 
 const SDB_VIEW_SHARED_KEYS = ['fields', 'sort', 'template', 'template_file', 'template_before', 'template_before_file',
-  'template_after', 'template_after_file', 'template_empty', 'mobile_fallback'];
+  'template_after', 'template_after_file', 'template_empty', 'mobile_fallback', 'image_size'];
 const SDB_BLOCK_KEYS = ['db', 'query', 'sql', 'params', 'view', 'editable', 'add_button', 'layout'].concat(SDB_VIEW_SHARED_KEYS);
 const SDB_SAVED_VIEW_KEYS = ['type'].concat(SDB_VIEW_SHARED_KEYS);
 const SDB_TEXT_KEYS = ['template', 'template_file', 'template_before', 'template_before_file', 'template_after',
@@ -58,7 +58,7 @@ function sdbCheckBlockKeys(obj) {
 
 /**
  * The first problem in view settings, or null: unknown keys (named with `where`, such as ' in the sdb block'),
- * then view, fields, sort, the template keys and mobile_fallback. Shared by blocks and saved views.
+ * then view, fields, sort, the template keys, mobile_fallback and image_size. Shared by blocks and saved views.
  */
 function sdbCheckViewSettings(obj, allowedKeys, where) {
   for (const k of Object.keys(obj)) {
@@ -79,6 +79,11 @@ function sdbCheckViewSettings(obj, allowedKeys, where) {
     if (sdbHas(obj, k) && typeof obj[k] !== 'string') return `${k} must be text`;
   }
   if (sdbHas(obj, 'mobile_fallback') && typeof obj.mobile_fallback !== 'boolean') return 'mobile_fallback must be true or false';
+  if (sdbHas(obj, 'image_size')) {
+    const v = obj.image_size;
+    const ok = ['small', 'medium', 'large'].includes(v) || (Number.isInteger(v) && v >= 16 && v <= 1000);
+    if (!ok) return 'image_size must be small, medium, large or a height in pixels from 16 to 1000';
+  }
   return null;
 }
 

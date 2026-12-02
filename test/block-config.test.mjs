@@ -43,3 +43,10 @@ test('saved views are checked on load, as warnings', () => {
   assert.deepEqual(plain(d.problems.map((p) => [p.severity, p.kind, p.message])),
     [['warning', 'view', "Saved view 'reading_list': Unknown key 'feilds'; did you mean 'fields'?"]]);
 });
+test('image_size accepts sizes and pixel heights', () => {
+  const m = 'image_size must be small, medium, large or a height in pixels from 16 to 1000';
+  for (const v of ['small', 'medium', 'large', '16', '1000']) assert.equal(sdbParseBlock(`db: x\nquery: q\nimage_size: ${v}\n`).ok, true, v);
+  for (const v of ['huge', '15', '1001', '2.5', '"120"']) assert.equal(msg(`db: x\nquery: q\nimage_size: ${v}\n`), m, v);
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: big'), 'library', 'l.yaml');
+  assert.deepEqual(plain(d.problems.map((p) => [p.severity, p.kind, p.message])), [['warning', 'view', `Saved view 'reading_list': ${m}`]]);
+});

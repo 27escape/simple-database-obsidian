@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click } from './load.mjs';
 
-const N = ['sdbRenderTable', 'sdbRenderPager', 'sdbShapeView', 'sdbColumnInfo', 'sdbRunQuery', 'sdbLoadDatabase'];
+const N = ['sdbImageSize', 'sdbRenderTable', 'sdbRenderPager', 'sdbShapeView', 'sdbColumnInfo', 'sdbRunQuery', 'sdbLoadDatabase'];
 const V = load(N);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const db = V.sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'library', 'l.yaml');
@@ -118,4 +118,17 @@ test('a link to a note that does not exist shows as unresolved, and still opens'
   assert.equal(make(withNote).hasClass('is-unresolved'), false);
   const missing = make(app);
   assert.equal(missing.hasClass('is-unresolved'), true);
+});
+
+test('image size defaults per view', () => {
+  assert.deepEqual(['table', 'list', 'cards', 'template'].map((v) => V.sdbImageSize({}, v)), ['small', 'small', 'large', 'medium']);
+  assert.equal(V.sdbImageSize({ image_size: 80 }, 'cards'), 80);
+});
+test('shaped view carries the size', () => {
+  const { rs, info } = run('SELECT * FROM books');
+  const shape = (settings, isPhone) => V.sdbShapeView(rs, info, settings, { page: 1 }, { rowsPerPage: 50, cardFallbackColumns: 5, isPhone });
+  assert.equal(shape({ view: 'table', image_size: 'large' }, false).imageSize, 'large');
+  const fell = shape({ view: 'table' }, true);
+  assert.equal(fell.view, 'cards');
+  assert.equal(fell.imageSize, 'large');
 });
