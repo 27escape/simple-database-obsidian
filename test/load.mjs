@@ -34,6 +34,9 @@ class Plugin {
   registerEvent(ref) { this.events.push(ref); }
   addCommand(c) { this.commands.push(c); return c; }
   registerMarkdownCodeBlockProcessor(lang, fn) { (this.processors = this.processors || {})[lang] = fn; }
+  addRibbonIcon(icon, title, cb) { const r = { icon, title, cb }; (this.ribbon = this.ribbon || []).push(r); return r; }
+  addSettingTab(tab) { this.settingTab = tab; }
+  registerView(type, factory) { (this.views = this.views || {})[type] = factory; }
 }
 
 /**
@@ -96,6 +99,66 @@ const MarkdownRenderer = {
   },
 };
 
+/** Obsidian's ItemView: a Component with leaf, app, and containerEl whose children[1] is the content. */
+class ItemView extends Component {
+  constructor(leaf) {
+    super();
+    this.leaf = leaf;
+    this.app = leaf.app;
+    this.containerEl = new FakeElement('div');
+    this.containerEl.createDiv({ cls: 'view-header' });
+    this.containerEl.createDiv({ cls: 'view-content' });
+    this.contentEl = this.containerEl.children[1];
+  }
+  async setState() {}
+  getState() { return {}; }
+}
+
+/** Obsidian's PluginSettingTab. */
+class PluginSettingTab {
+  constructor(app, plugin) {
+    this.app = app;
+    this.plugin = plugin;
+    this.containerEl = new FakeElement('div');
+  }
+}
+
+/** A Setting component over a real fake-DOM element; onChange fires on that element's change event. */
+function settingComponent(el, readValue) {
+  const c = {
+    setValue(v) { if (el.localName === 'input' && el.getAttr('type') === 'checkbox') el.checked = !!v; else el.value = v; return c; },
+    getValue() { return readValue(); },
+    setPlaceholder(p) { el.placeholder = p; el.setAttr('placeholder', p); return c; },
+    addOption(value, text) { el.createEl('option', { text, attr: { value } }); return c; },
+    setButtonText(t) { el.setText(t); return c; },
+    setCta() { el.addClass('mod-cta'); return c; },
+    setDisabled(d) { el.disabled = !!d; return c; },
+    onChange(fn) { el.addEventListener('change', () => fn(readValue())); return c; },
+    onClick(fn) { el.addEventListener('click', () => fn()); return c; },
+  };
+  return c;
+}
+
+/** Obsidian's Setting: div.setting-item with a name, a description and controls. */
+class Setting {
+  constructor(containerEl) {
+    this.settingEl = containerEl.createDiv({ cls: 'setting-item' });
+    const info = this.settingEl.createDiv({ cls: 'setting-item-info' });
+    this.nameEl = info.createDiv({ cls: 'setting-item-name' });
+    this.descEl = info.createDiv({ cls: 'setting-item-description' });
+    this.controlEl = this.settingEl.createDiv({ cls: 'setting-item-control' });
+    this.components = [];
+  }
+  setName(t) { this.nameEl.setText(t); return this; }
+  setDesc(t) { if (typeof t === 'string') this.descEl.setText(t); else this.descEl.appendChild(t); return this; }
+  setHeading() { this.settingEl.addClass('setting-item-heading'); return this; }
+  add(c, cb) { this.components.push(c); if (cb) cb(c); return this; }
+  addText(cb) { const inputEl = this.controlEl.createEl('input', { type: 'text' }); return this.add(Object.assign(settingComponent(inputEl, () => inputEl.value), { inputEl }), cb); }
+  addToggle(cb) { const inputEl = this.controlEl.createEl('input', { type: 'checkbox' }); return this.add(Object.assign(settingComponent(inputEl, () => inputEl.checked), { inputEl, toggleEl: inputEl }), cb); }
+  addDropdown(cb) { const selectEl = this.controlEl.createEl('select'); return this.add(Object.assign(settingComponent(selectEl, () => selectEl.value), { selectEl }), cb); }
+  addButton(cb) { const buttonEl = this.controlEl.createEl('button'); return this.add(Object.assign(settingComponent(buttonEl, () => undefined), { buttonEl }), cb); }
+}
+
 /** Obsidian's Modal: open() puts it on app.modals and runs onOpen; close() takes it off and runs onClose. */
 class Modal {
   constructor(app) {
@@ -150,7 +213,7 @@ const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting,
   }),
 };
 
@@ -239,8 +302,36 @@ export function fakeApp(files = {}, options = {}) {
   const app = {
     vault,
     opened: [],
-    workspace: { onLayoutReady: (cb) => cb(), openLinkText: (link, source) => app.opened.push([link, source]) },
+    activeFile: null,
+    frontmatter: {},
+    leaves: [],
+    views: {},
+    workspace: {
+      onLayoutReady: (cb) => cb(),
+      openLinkText: (link, source) => app.opened.push([link, source]),
+      getActiveFile: () => app.activeFile,
+      getLeaf() {
+        const leaf = {
+          app,
+          view: null,
+          async setViewState({ type, state }) {
+            const view = app.views[type](leaf);
+            leaf.view = view;
+            await view.setState(state || {}, {});
+            view.load();
+            if (view.onOpen) await view.onOpen();
+            app.leaves.push(leaf);
+          },
+          detach() {
+            if (leaf.view) leaf.view.unload();
+            app.leaves.splice(app.leaves.indexOf(leaf), 1);
+          },
+        };
+        return leaf;
+      },
+    },
     metadataCache: {
+      getFileCache: (f) => (f && f.path in app.frontmatter ? { frontmatter: app.frontmatter[f.path] } : null),
       getFirstLinkpathDest(link) {
         const l = String(link);
         for (const p of [l, `${l}.md`]) if (store.has(p)) return new TFile(p);

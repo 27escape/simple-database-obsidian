@@ -361,3 +361,49 @@
   padding-left: var(--size-4-3);
   margin-bottom: var(--size-4-3);
 }
+
+/* Pick list (database, table and query lists) */
+.sdb-pick-input {
+  width: 100%;
+  margin-bottom: var(--size-4-2);
+}
+.sdb-pick-list {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.sdb-pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.sdb-pick-row.is-selected,
+.sdb-pick-row:hover {
+  background-color: var(--background-modifier-hover);
+}
+.sdb-pick-text {
+  flex: 1;
+  min-width: 0;
+}
+.sdb-pick-detail,
+.sdb-pick-help,
+.sdb-pick-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-pick-warning {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+}
+.sdb-pick-help {
+  margin-top: var(--size-4-2);
+}
+.is-phone .sdb-pick-row,
+.is-phone .sdb-pick-row button {
+  min-height: 44px;
+}
+.is-phone .sdb-pick-row button {
+  min-width: 44px;
+}
