@@ -75,6 +75,7 @@ class SdbBlock extends MarkdownRenderChild {
     const fail = (message) => {
       throw new SdbBlockError(message);
     };
+    this.exportData = null;
     const parsed = sdbParseBlock(this.source);
     if (!parsed.ok) fail(parsed.message);
     const block = parsed.block;
@@ -102,6 +103,10 @@ class SdbBlock extends MarkdownRenderChild {
     const shaped = sdbShapeView(rs, info, settings, this.state, {
       rowsPerPage: plugin.rowsPerPage, cardFallbackColumns: plugin.cardFallbackColumns, isPhone: !!Platform.isPhone,
     });
+    // Export CSV writes every row the block shows, in its order: the same shaping on one page (the row guard caps
+    // results at 10,000).
+    const whole = sdbShapeView(rs, info, settings, { ...this.state, page: 1 }, { rowsPerPage: SDB_MAX_ROWS * 20, cardFallbackColumns: 0, isPhone: false });
+    this.exportData = { rs, info, shaped: whole, dbName: block.db, mainTable: rs.mainTable };
     if (db.status === 'readonly') {
       const first = db.problems.find((p) => p.severity === 'error');
       const banner = out.createDiv({ cls: 'sdb-banner' });
@@ -169,6 +174,9 @@ class SdbBlock extends MarkdownRenderChild {
       setIcon(schema, 'table-properties');
       schema.addEventListener('click', () => this.plugin.openSchema(edit.dbName, rs.mainTable));
     }
+    const exp = bar.createEl('button', { cls: 'sdb-export', attr: { 'aria-label': 'Export CSV', title: 'Export CSV' } });
+    setIcon(exp, 'download');
+    exp.addEventListener('click', () => sdbExportBlock(this.plugin, this));
     if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
   }

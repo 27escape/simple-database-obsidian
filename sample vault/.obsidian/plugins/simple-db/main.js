@@ -12559,6 +12559,66 @@ function sdbStoreAfterSave(plugin, dbName, tableName, pk) {
     return r;
   });
 }
+/* @src src/csv-files.js */
+// CSV export (SPEC §9): a table to <db>-<table>.csv next to the database, and a block's whole result to
+// <note>-<db>.csv next to the note. Values are written as stored. A taken name gets -2, -3, …; nothing is overwritten.
+
+/** Write header and rows to <folder>/<base>.csv (or the next free name), then say so. Returns { ok, path }. */
+async function sdbExportRows(plugin, folder, base, header, rows) {
+  const vault = plugin.app.vault;
+  const at = (suffix) => `${folder ? `${folder}/` : ''}${base}${suffix}.csv`;
+  let path = at('');
+  for (let n = 2; vault.getAbstractFileByPath(path); n++) path = at(`-${n}`);
+  try {
+    await vault.create(path, sdbWriteCsv([header, ...rows]));
+  } catch (e) {
+    const message = `Couldn't write ${path}: ${e && e.message ? e.message : e}`;
+    new Notice(message);
+    return { ok: false, message };
+  }
+  new Notice(`Exported ${sdbCountWord(rows.length, 'row')} to ${path}`);
+  return { ok: true, path };
+}
+
+/** The folder part of a vault path ('' at the root). */
+function sdbParentFolder(path) {
+  const i = String(path).lastIndexOf('/');
+  return i < 0 ? '' : path.slice(0, i);
+}
+
+/** Export table to CSV: field names in schema order, one line per row in key order. Works on read-only databases. */
+async function sdbExportTable(plugin, dbName, tableName) {
+  const db = await sdbGetOrNotice(plugin, dbName, { readable: true });
+  if (!db) return { ok: false, message: `Couldn't read ${dbName}` };
+  const t = db.tables.get(tableName);
+  if (!t) {
+    new Notice(`No table named ${tableName} in ${dbName}`);
+    return { ok: false, message: `No table named ${tableName} in ${dbName}` };
+  }
+  const got = await plugin.registry.get(dbName);
+  const keyField = t.fields.find((f) => f.name === t.primaryKey) || null;
+  const rows = sdbSerSortRows(t, keyField).map((r) => t.fields.map((f) => sdbCsvValue(f, r.values[f.name])));
+  return sdbExportRows(plugin, sdbParentFolder(got.path), `${dbName}-${tableName}`, t.fields.map((f) => f.name), rows);
+}
+
+/**
+ * Export CSV from a block: its columns (fields order if set) and every row in the order it shows them. Next to the
+ * note; Browse table, with no note, writes next to the database as Export table to CSV does.
+ */
+async function sdbExportBlock(plugin, block) {
+  const data = block.exportData;
+  if (!data) return { ok: false, message: 'Nothing to export' };
+  const { info, shaped, dbName, mainTable } = data;
+  const header = shaped.columns.map((i) => info[i].label);
+  const rows = shaped.rows.map((r) => shaped.columns.map((i) => sdbCsvValue(info[i].field, r.cells[i])));
+  const source = block.ctx.sourcePath || '';
+  if (source === '') {
+    const got = await plugin.registry.get(dbName);
+    return sdbExportRows(plugin, got.ok ? sdbParentFolder(got.path) : '', `${dbName}-${mainTable}`, header, rows);
+  }
+  const name = source.split('/').pop().replace(/\.md$/, '');
+  return sdbExportRows(plugin, sdbParentFolder(source), `${name}-${dbName}`, header, rows);
+}
 /* @src src/commands.js */
 // Commands (SPEC §10, DESIGN §11): New database, Edit schema, Browse table, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
@@ -12786,6 +12846,15 @@ function sdbRegisterCommands(plugin) {
     name: 'Download web images',
     callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
+  plugin.addCommand({
+    id: 'export-table-csv',
+    name: 'Export table to CSV',
+    callback: () => sdbChooseDatabase(plugin, {
+      title: 'Export table to CSV',
+      primaryHint: 'export',
+      primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => sdbExportTable(plugin, name, t)),
+    }),
+  });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
   plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
 }
@@ -12995,6 +13064,7 @@ class SdbBlock extends MarkdownRenderChild {
     const fail = (message) => {
       throw new SdbBlockError(message);
     };
+    this.exportData = null;
     const parsed = sdbParseBlock(this.source);
     if (!parsed.ok) fail(parsed.message);
     const block = parsed.block;
@@ -13022,6 +13092,10 @@ class SdbBlock extends MarkdownRenderChild {
     const shaped = sdbShapeView(rs, info, settings, this.state, {
       rowsPerPage: plugin.rowsPerPage, cardFallbackColumns: plugin.cardFallbackColumns, isPhone: !!Platform.isPhone,
     });
+    // Export CSV writes every row the block shows, in its order: the same shaping on one page (the row guard caps
+    // results at 10,000).
+    const whole = sdbShapeView(rs, info, settings, { ...this.state, page: 1 }, { rowsPerPage: SDB_MAX_ROWS * 20, cardFallbackColumns: 0, isPhone: false });
+    this.exportData = { rs, info, shaped: whole, dbName: block.db, mainTable: rs.mainTable };
     if (db.status === 'readonly') {
       const first = db.problems.find((p) => p.severity === 'error');
       const banner = out.createDiv({ cls: 'sdb-banner' });
@@ -13089,6 +13163,9 @@ class SdbBlock extends MarkdownRenderChild {
       setIcon(schema, 'table-properties');
       schema.addEventListener('click', () => this.plugin.openSchema(edit.dbName, rs.mainTable));
     }
+    const exp = bar.createEl('button', { cls: 'sdb-export', attr: { 'aria-label': 'Export CSV', title: 'Export CSV' } });
+    setIcon(exp, 'download');
+    exp.addEventListener('click', () => sdbExportBlock(this.plugin, this));
     if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
   }

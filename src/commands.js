@@ -224,6 +224,15 @@ function sdbRegisterCommands(plugin) {
     name: 'Download web images',
     callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
+  plugin.addCommand({
+    id: 'export-table-csv',
+    name: 'Export table to CSV',
+    callback: () => sdbChooseDatabase(plugin, {
+      title: 'Export table to CSV',
+      primaryHint: 'export',
+      primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => sdbExportTable(plugin, name, t)),
+    }),
+  });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
   plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
 }

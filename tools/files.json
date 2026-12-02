@@ -63,6 +63,7 @@
     "src/registry.js",
     "src/save-pipeline.js",
     "src/images/download.js",
+    "src/csv-files.js",
     "src/commands.js",
     "src/quick-entry.js",
     "src/block.js",
