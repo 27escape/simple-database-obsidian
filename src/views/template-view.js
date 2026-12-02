@@ -47,6 +47,7 @@ function sdbTemplateRowContext(row, keys, info, env, markers, seed, mainTable) {
       const v = row.cells[i];
       const link = info[i].field && info[i].field.type === 'link' ? sdbParseLink(v) : null;
       if (link) return marker({ link });
+      if (info[i].field && info[i].field.type === 'image' && sdbFieldTypes.image.check(v).ok) return marker({ image: { value: v, label: info[i].label } });
       return sdbEscapeMarkdown(sdbCellText(info[i], v, env.settings.dateFormat).text);
     },
     raw(name) {
@@ -60,7 +61,7 @@ function sdbTemplateRowContext(row, keys, info, env, markers, seed, mainTable) {
   };
 }
 
-// Swap each marker in the rendered text for a link element; text around it stays text.
+// Swap each marker in the rendered text for a link, edit button or image element; text around it stays text.
 function sdbReplaceMarkers(root, markers, seed, env) {
   if (markers.size === 0) return;
   const walk = (node) => {
@@ -81,6 +82,11 @@ function sdbReplaceMarkers(root, markers, seed, env) {
         const entry = markers.get(m[0]);
         if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), entry.link, env), child);
         else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(entry.edit, env), child);
+        else if (entry && entry.image) {
+          const holder = document.createElement('span');
+          sdbRenderImage(holder, entry.image.value, env.imageSize, env, entry.image.label);
+          parentNode.insertBefore(holder, child);
+        }
         else parentNode.insertBefore(document.createTextNode(m[0]), child);
         last = re.lastIndex;
       }

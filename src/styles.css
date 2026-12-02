@@ -417,3 +417,30 @@
   color: var(--text-error);
   font-size: var(--font-ui-small);
 }
+
+/* Images: sized by the view, never changed (SPEC §4) */
+.sdb-img {
+  max-width: 100%;
+  object-fit: contain;
+  vertical-align: middle;
+}
+.sdb-img-small {
+  height: 40px;
+}
+.sdb-img-medium {
+  height: 120px;
+}
+.sdb-img-large {
+  height: 240px;
+}
+.sdb-img-missing {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  max-width: 100%;
+  vertical-align: middle;
+  color: var(--text-faint);
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}

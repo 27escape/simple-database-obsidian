@@ -9906,12 +9906,69 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
     return false;
   }
 }
+/* @src src/images/resolve.js */
+// Showing images (SPEC §4 Images, DESIGN §10): an image value becomes an <img> source, or the reason it can't show.
+// Vault files go through Obsidian's link resolution and resource paths; https URLs are used as they are unless
+// "Block images from the web" is on. Images load lazily, and a missing, blocked or broken one is a placeholder whose
+// tooltip says why. The file itself is never changed: views size it with CSS.
+
+/**
+ * Where an image value shows from: { src }, or { problem } with the reason it can't show, or null when the value
+ * isn't a valid image value at all (the view shows it as a bad value).
+ */
+function sdbResolveImage(app, value, sourcePath, settings) {
+  if (!sdbFieldTypes.image.check(value).ok) return null;
+  if (/^https:\/\//i.test(value)) {
+    return settings && settings.blockWebImages ? { problem: 'Web images are blocked in settings' } : { src: value };
+  }
+  const m = SDB_LINK_RE.exec(value);
+  const target = m ? m[1] : value;
+  const file = app.metadataCache.getFirstLinkpathDest(target, sourcePath || '');
+  if (!file) return { problem: `File not found: ${target}` };
+  if (!SDB_IMAGE_EXT.test(file.path)) return { problem: 'File type not allowed' };
+  return { src: app.vault.getResourcePath(file) };
+}
+
+/** Size an image or its placeholder: a size class, or a height in pixels. */
+function sdbSizeImage(el, size) {
+  if (typeof size === 'number') el.style.height = `${size}px`;
+  else el.addClass(`sdb-img-${size || 'small'}`);
+}
+
+/** The placeholder for an image that can't show; its tooltip and label say why. */
+function sdbImagePlaceholder(parent, size, problem, before) {
+  const span = document.createElement('span');
+  span.addClass('sdb-img-missing');
+  sdbSizeImage(span, size);
+  span.setAttr('title', problem);
+  span.setAttr('aria-label', problem);
+  setIcon(span, 'image-off');
+  if (before) parent.insertBefore(span, before);
+  else parent.appendChild(span);
+  return span;
+}
+
+/** Draw an image value into parent at a size; env: { app, sourcePath, settings }. Returns the img or placeholder. */
+function sdbRenderImage(parent, value, size, env, label) {
+  const r = sdbResolveImage(env.app, value, env.sourcePath, env.settings) || { problem: 'Not a valid image value' };
+  if (r.problem) return sdbImagePlaceholder(parent, size, r.problem);
+  const img = parent.createEl('img', { cls: 'sdb-img', attr: { loading: 'lazy', decoding: 'async', alt: label || '' } });
+  sdbSizeImage(img, size);
+  img.addEventListener('error', () => {
+    const at = img.parentNode;
+    if (!at) return;
+    sdbImagePlaceholder(at, size, "Couldn't load the image", img);
+    at.removeChild(img);
+  });
+  img.setAttr('src', r.src);
+  return img;
+}
 /* @src src/views/cells.js */
 // Display cells (SPEC §8 "How values display", DESIGN §8.2): one value into a table cell, list line or card. A
 // boolean is a checkbox (not tickable until M5), a list is chips, a link is an internal link built from its validated
 // target, and a bad value shows as typed with the data-problem highlight. Text only ever goes in through setText.
 
-/** Put one value into parent. env: { app, sourcePath, settings }. */
+/** Put one value into parent. env: { app, sourcePath, settings, imageSize }. An image value shows as the image. */
 function sdbRenderCell(parent, info, value, env) {
   const { text, bad } = sdbCellText(info, value, env.settings.dateFormat);
   if (bad) {
@@ -9919,6 +9976,10 @@ function sdbRenderCell(parent, info, value, env) {
     return;
   }
   if (text === '') return;
+  if (info.field && info.field.type === 'image' && sdbFieldTypes.image.check(value).ok) {
+    sdbRenderImage(parent, value, env.imageSize, env, info.label);
+    return;
+  }
   if (info.kind === 'bool') {
     const box = parent.createEl('input', { cls: 'sdb-check', attr: { type: 'checkbox' } });
     box.checked = value === true;
@@ -10046,6 +10107,12 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
       });
     }
   }
+  // An image isn't edited in place: the row form has the image chooser and preview.
+  if (inPlace && info.field && info.field.type === 'image') {
+    td.addClass('sdb-open-row');
+    td.addEventListener('click', () => edit.openRow(edit.table, row.pk));
+    return;
+  }
   if (inPlace) {
     td.addClass('sdb-editable');
     td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));
@@ -10158,6 +10225,7 @@ function sdbTemplateRowContext(row, keys, info, env, markers, seed, mainTable) {
       const v = row.cells[i];
       const link = info[i].field && info[i].field.type === 'link' ? sdbParseLink(v) : null;
       if (link) return marker({ link });
+      if (info[i].field && info[i].field.type === 'image' && sdbFieldTypes.image.check(v).ok) return marker({ image: { value: v, label: info[i].label } });
       return sdbEscapeMarkdown(sdbCellText(info[i], v, env.settings.dateFormat).text);
     },
     raw(name) {
@@ -10171,7 +10239,7 @@ function sdbTemplateRowContext(row, keys, info, env, markers, seed, mainTable) {
   };
 }
 
-// Swap each marker in the rendered text for a link element; text around it stays text.
+// Swap each marker in the rendered text for a link, edit button or image element; text around it stays text.
 function sdbReplaceMarkers(root, markers, seed, env) {
   if (markers.size === 0) return;
   const walk = (node) => {
@@ -10192,6 +10260,11 @@ function sdbReplaceMarkers(root, markers, seed, env) {
         const entry = markers.get(m[0]);
         if (entry && entry.link) parentNode.insertBefore(sdbRenderLink(document.createElement('span'), entry.link, env), child);
         else if (entry && entry.edit) parentNode.insertBefore(sdbEditButton(entry.edit, env), child);
+        else if (entry && entry.image) {
+          const holder = document.createElement('span');
+          sdbRenderImage(holder, entry.image.value, env.imageSize, env, entry.image.label);
+          parentNode.insertBefore(holder, child);
+        }
         else parentNode.insertBefore(document.createTextNode(m[0]), child);
         last = re.lastIndex;
       }
@@ -12630,7 +12703,7 @@ class SdbBlock extends MarkdownRenderChild {
     const edit = sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings);
     this.renderBar(out, shaped, edit, settings, db, rs);
     const env = {
-      app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin, edit,
+      app: this.plugin.app, sourcePath: this.ctx.sourcePath, settings: plugin, edit, imageSize: shaped.imageSize,
       onPage: (p) => {
         this.state.page = p;
         this.rerender();

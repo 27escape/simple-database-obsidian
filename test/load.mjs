@@ -243,6 +243,7 @@ export function fakeApp(files = {}, options = {}) {
     getFiles: () => [...store.keys()].map((p) => new TFile(p)),
     getMarkdownFiles: () => [...store.keys()].filter((p) => p.endsWith('.md')).map((p) => new TFile(p)),
     getAbstractFileByPath: (p) => (store.has(p) ? new TFile(p) : null),
+    getResourcePath: (f) => `app://local/${f.path}`,
     read,
     cachedRead: (f) => vault.cachedReadImpl(f),
     cachedReadImpl: read,
@@ -336,7 +337,8 @@ export function fakeApp(files = {}, options = {}) {
       getFirstLinkpathDest(link) {
         const l = String(link);
         for (const p of [l, `${l}.md`]) if (store.has(p)) return new TFile(p);
-        const hit = [...store.keys()].find((p) => p.split('/').pop().replace(/\.md$/, '') === l);
+        // Like Obsidian: a partial path or a file name (with its extension, or a note's without .md).
+        const hit = [...store.keys()].find((p) => p.endsWith(`/${l}`) || p.endsWith(`/${l}.md`) || p.split('/').pop().replace(/\.md$/, '') === l);
         return hit ? new TFile(hit) : null;
       },
     },

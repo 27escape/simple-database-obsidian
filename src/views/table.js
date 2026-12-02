@@ -65,6 +65,12 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
       });
     }
   }
+  // An image isn't edited in place: the row form has the image chooser and preview.
+  if (inPlace && info.field && info.field.type === 'image') {
+    td.addClass('sdb-open-row');
+    td.addEventListener('click', () => edit.openRow(edit.table, row.pk));
+    return;
+  }
   if (inPlace) {
     td.addClass('sdb-editable');
     td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));

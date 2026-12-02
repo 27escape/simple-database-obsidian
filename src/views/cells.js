@@ -2,7 +2,7 @@
 // boolean is a checkbox (not tickable until M5), a list is chips, a link is an internal link built from its validated
 // target, and a bad value shows as typed with the data-problem highlight. Text only ever goes in through setText.
 
-/** Put one value into parent. env: { app, sourcePath, settings }. */
+/** Put one value into parent. env: { app, sourcePath, settings, imageSize }. An image value shows as the image. */
 function sdbRenderCell(parent, info, value, env) {
   const { text, bad } = sdbCellText(info, value, env.settings.dateFormat);
   if (bad) {
@@ -10,6 +10,10 @@ function sdbRenderCell(parent, info, value, env) {
     return;
   }
   if (text === '') return;
+  if (info.field && info.field.type === 'image' && sdbFieldTypes.image.check(value).ok) {
+    sdbRenderImage(parent, value, env.imageSize, env, info.label);
+    return;
+  }
   if (info.kind === 'bool') {
     const box = parent.createEl('input', { cls: 'sdb-check', attr: { type: 'checkbox' } });
     box.checked = value === true;

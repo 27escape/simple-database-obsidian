@@ -36,6 +36,7 @@
     "src/template.js",
     "src/views/shape.js",
     "src/note-write.js",
+    "src/images/resolve.js",
     "src/views/cells.js",
     "src/views/pager.js",
     "src/views/table.js",
