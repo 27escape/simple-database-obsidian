@@ -9897,6 +9897,9 @@ function sdbResolveBlock(block, db) {
     const v = db.views.get(block.layout);
     if (!v) return { ok: false, message: `No saved view '${block.layout}' in ${db.name}${hint(block.layout, [...db.views.keys()])}` };
     const saved = sdbIsPlainMap(v.settings) ? v.settings : {};
+    // Checked here too (load only warns), so the block names the saved view rather than failing later, unclearly.
+    const problem = sdbCheckViewSettings(saved, SDB_SAVED_VIEW_KEYS, '');
+    if (problem) return { ok: false, message: `Saved view '${block.layout}' in ${db.name}: ${problem}` };
     for (const [k, val] of Object.entries(saved)) settings[k === 'type' ? 'view' : k] = val;
   }
   let sql = block.sql;
@@ -10163,8 +10166,9 @@ function sdbSameBlockButView(oldBody, newBody, view) {
 }
 
 /**
- * Write view: into the block between section.lineStart and section.lineEnd (its fences) of the note at sourcePath,
- * if those lines still hold source. Returns whether it wrote; never throws.
+ * Write view: into the block whose opening fence is at section.lineStart in the note at sourcePath, if its lines
+ * still hold source. The closing fence is found again in the text, since section can be stale after an earlier
+ * write added a line. Returns whether it wrote; never throws.
  */
 async function sdbWriteBlockView(app, sourcePath, section, source, view) {
   try {
@@ -10173,8 +10177,9 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
     let wrote = false;
     await app.vault.process(file, (data) => {
       const lines = data.split('\n');
-      if (section.lineEnd >= lines.length) return data;
-      const body = lines.slice(section.lineStart + 1, section.lineEnd);
+      const end = sdbClosingFence(lines, section.lineStart);
+      if (end < 0) return data;
+      const body = lines.slice(section.lineStart + 1, end);
       const crlf = body.length > 0 && body[0].endsWith('\r');
       const plainBody = body.map((l) => l.replace(/\r$/, ''));
       if (plainBody.join('\n') !== String(source).replace(/\r?\n$/, '')) return data;
@@ -10182,12 +10187,24 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
       if (!sdbSameBlockButView(plainBody.join('\n'), lines2.join('\n'), view)) return data;
       const next = lines2.map((l) => (crlf ? `${l}\r` : l));
       wrote = true;
-      return lines.slice(0, section.lineStart + 1).concat(next, lines.slice(section.lineEnd)).join('\n');
+      return lines.slice(0, section.lineStart + 1).concat(next, lines.slice(end)).join('\n');
     });
     return wrote;
   } catch (e) {
     return false;
   }
+}
+
+/** The line of the fence closing the code block that opens at line start, or -1. */
+function sdbClosingFence(lines, start) {
+  const open = /^\s*(`{3,}|~{3,})/.exec(lines[start] || '');
+  if (!open) return -1;
+  const fence = open[1];
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = /^\s*(`{3,}|~{3,})\s*$/.exec(lines[i].replace(/\r$/, ''));
+    if (m && m[1][0] === fence[0] && m[1].length >= fence.length) return i;
+  }
+  return -1;
 }
 /* @src src/images/resolve.js */
 // Showing images (SPEC §4 Images, DESIGN §10): an image value becomes an <img> source, or the reason it can't show.
@@ -13629,9 +13646,18 @@ class SdbBlock extends MarkdownRenderChild {
     this.state.view = view;
     await this.rerender();
     if (!this.writable) return undefined;
-    const section = this.ctx.getSectionInfo ? this.ctx.getSectionInfo(this.containerEl) : null;
-    if (!section) return undefined;
-    return sdbWriteBlockView(this.plugin.app, this.ctx.sourcePath, section, this.source, view);
+    // Writes go one at a time, and only the latest switch is written, so quick switches can't leave the note on an
+    // older view than the screen. After a write the block's own text is the written one.
+    this.writing = (this.writing || Promise.resolve()).then(async () => {
+      if (this.state.view !== view) return;
+      const section = this.ctx.getSectionInfo ? this.ctx.getSectionInfo(this.containerEl) : null;
+      if (!section) return;
+      const body = String(this.source).replace(/\r?\n$/, '');
+      if (await sdbWriteBlockView(this.plugin.app, this.ctx.sourcePath, section, body, view)) {
+        this.source = sdbSetBlockView(body.split('\n'), view).join('\n');
+      }
+    });
+    return this.writing;
   }
 }
 /* @src src/plugin.js */

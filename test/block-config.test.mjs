@@ -56,3 +56,8 @@ test('image_size in a saved view reaches the block', () => {
   const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
   assert.equal(r.settings.image_size, 90);
 });
+test('a bad saved view used through layout: says which view and what is wrong', () => {
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: title'), 'library', 'l.yaml');
+  const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
+  assert.deepEqual(plain(r), { ok: false, message: "Saved view 'reading_list' in library: fields must be a list of field names, such as [title, year]" });
+});

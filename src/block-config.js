@@ -98,6 +98,9 @@ function sdbResolveBlock(block, db) {
     const v = db.views.get(block.layout);
     if (!v) return { ok: false, message: `No saved view '${block.layout}' in ${db.name}${hint(block.layout, [...db.views.keys()])}` };
     const saved = sdbIsPlainMap(v.settings) ? v.settings : {};
+    // Checked here too (load only warns), so the block names the saved view rather than failing later, unclearly.
+    const problem = sdbCheckViewSettings(saved, SDB_SAVED_VIEW_KEYS, '');
+    if (problem) return { ok: false, message: `Saved view '${block.layout}' in ${db.name}: ${problem}` };
     for (const [k, val] of Object.entries(saved)) settings[k === 'type' ? 'view' : k] = val;
   }
   let sql = block.sql;

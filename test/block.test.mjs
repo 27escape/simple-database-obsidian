@@ -54,6 +54,17 @@ test('the switcher writes view: into the block', async () => {
   assert.equal(findAll(el, '.sdb-card').length, 4);
   assert.equal(app.vault.text('Notes/n.md'), 'Intro\n\n```sdb\ndb: library\nview: cards\nsql: SELECT title FROM books\n```\n');
 });
+test('two quick switches: the note and the screen both end on the last one', async () => {
+  const { el, app } = await setup('db: library\nsql: SELECT title FROM books\n');
+  click(findAll(el, 'button.sdb-switch')[1]);
+  click(findAll(el, 'button.sdb-switch')[2]);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(findAll(el, '.sdb-card').length, 4);
+  assert.equal(app.vault.text('Notes/n.md'), 'Intro\n\n```sdb\ndb: library\nview: cards\nsql: SELECT title FROM books\n```\n');
+  click(findAll(el, 'button.sdb-switch')[0]);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(app.vault.text('Notes/n.md'), 'Intro\n\n```sdb\ndb: library\nview: table\nsql: SELECT title FROM books\n```\n');
+});
 test('template without a template shows the hint and keeps the view', async () => {
   const { el } = await setup('db: library\nsql: SELECT title FROM books\n');
   click(findAll(el, 'button.sdb-switch')[3]);

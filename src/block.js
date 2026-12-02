@@ -218,8 +218,17 @@ class SdbBlock extends MarkdownRenderChild {
     this.state.view = view;
     await this.rerender();
     if (!this.writable) return undefined;
-    const section = this.ctx.getSectionInfo ? this.ctx.getSectionInfo(this.containerEl) : null;
-    if (!section) return undefined;
-    return sdbWriteBlockView(this.plugin.app, this.ctx.sourcePath, section, this.source, view);
+    // Writes go one at a time, and only the latest switch is written, so quick switches can't leave the note on an
+    // older view than the screen. After a write the block's own text is the written one.
+    this.writing = (this.writing || Promise.resolve()).then(async () => {
+      if (this.state.view !== view) return;
+      const section = this.ctx.getSectionInfo ? this.ctx.getSectionInfo(this.containerEl) : null;
+      if (!section) return;
+      const body = String(this.source).replace(/\r?\n$/, '');
+      if (await sdbWriteBlockView(this.plugin.app, this.ctx.sourcePath, section, body, view)) {
+        this.source = sdbSetBlockView(body.split('\n'), view).join('\n');
+      }
+    });
+    return this.writing;
   }
 }

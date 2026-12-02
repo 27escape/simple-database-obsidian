@@ -27,8 +27,9 @@ function sdbSameBlockButView(oldBody, newBody, view) {
 }
 
 /**
- * Write view: into the block between section.lineStart and section.lineEnd (its fences) of the note at sourcePath,
- * if those lines still hold source. Returns whether it wrote; never throws.
+ * Write view: into the block whose opening fence is at section.lineStart in the note at sourcePath, if its lines
+ * still hold source. The closing fence is found again in the text, since section can be stale after an earlier
+ * write added a line. Returns whether it wrote; never throws.
  */
 async function sdbWriteBlockView(app, sourcePath, section, source, view) {
   try {
@@ -37,8 +38,9 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
     let wrote = false;
     await app.vault.process(file, (data) => {
       const lines = data.split('\n');
-      if (section.lineEnd >= lines.length) return data;
-      const body = lines.slice(section.lineStart + 1, section.lineEnd);
+      const end = sdbClosingFence(lines, section.lineStart);
+      if (end < 0) return data;
+      const body = lines.slice(section.lineStart + 1, end);
       const crlf = body.length > 0 && body[0].endsWith('\r');
       const plainBody = body.map((l) => l.replace(/\r$/, ''));
       if (plainBody.join('\n') !== String(source).replace(/\r?\n$/, '')) return data;
@@ -46,10 +48,22 @@ async function sdbWriteBlockView(app, sourcePath, section, source, view) {
       if (!sdbSameBlockButView(plainBody.join('\n'), lines2.join('\n'), view)) return data;
       const next = lines2.map((l) => (crlf ? `${l}\r` : l));
       wrote = true;
-      return lines.slice(0, section.lineStart + 1).concat(next, lines.slice(section.lineEnd)).join('\n');
+      return lines.slice(0, section.lineStart + 1).concat(next, lines.slice(end)).join('\n');
     });
     return wrote;
   } catch (e) {
     return false;
   }
+}
+
+/** The line of the fence closing the code block that opens at line start, or -1. */
+function sdbClosingFence(lines, start) {
+  const open = /^\s*(`{3,}|~{3,})/.exec(lines[start] || '');
+  if (!open) return -1;
+  const fence = open[1];
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = /^\s*(`{3,}|~{3,})\s*$/.exec(lines[i].replace(/\r$/, ''));
+    if (m && m[1][0] === fence[0] && m[1].length >= fence.length) return i;
+  }
+  return -1;
 }
