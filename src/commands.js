@@ -57,7 +57,7 @@ class SdbNameModal extends Modal {
     };
     create.addEventListener('click', submit);
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !sdbComposing(e)) {
         e.preventDefault();
         submit();
       }

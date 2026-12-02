@@ -3,7 +3,8 @@
 let sdbTagListCount = 0;
 
 // Tags: Enter or a comma adds the trimmed text; an option typed in another case becomes that option; duplicates and
-// empty text are ignored. Enter on an empty box submits.
+// empty text are ignored. Enter on an empty box submits. A comma is also caught as typed text, because Android
+// keyboards often send keydown without the key; keys while an input method is composing are left to it.
 sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
   let list = Array.isArray(value) ? value.slice() : [];
   const options = () => (field.options || {}).options || [];
@@ -35,6 +36,7 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
     api.fire('change');
   };
   input.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return undefined;
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       if (e.key === 'Enter' && input.value.trim() === '') return api.fire('submit');
@@ -45,6 +47,13 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
       api.fire('cancel');
     }
     return undefined;
+  });
+  input.addEventListener('input', () => {
+    if (!input.value.includes(',')) return;
+    const parts = input.value.split(',');
+    const rest = parts.pop();
+    for (const p of parts) add(p);
+    input.value = rest.trimStart();
   });
   input.addEventListener('change', () => {
     if (input.value.trim() !== '') {

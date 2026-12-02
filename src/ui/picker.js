@@ -82,7 +82,7 @@ class SdbPickModal extends Modal {
   }
 
   onKey(e) {
-    if (e.isComposing) return;
+    if (sdbComposing(e)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       this.highlight(this.selected + (e.key === 'ArrowDown' ? 1 : -1));

@@ -28,11 +28,17 @@ function sdbCreateControl(parent, field, value, ctx) {
   return api;
 }
 
+/** True while an input method (Japanese, Chinese, a phone keyboard's suggestions) is composing: keys are its own. */
+function sdbComposing(e) {
+  return e.isComposing === true || e.keyCode === 229;
+}
+
 /** Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. */
 function sdbWireInput(input, api, submitOnEnter = true) {
   input.addEventListener('input', () => api.fire('change'));
   input.addEventListener('change', () => api.fire('change'));
   input.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return;
     if (e.key === 'Enter' && submitOnEnter) {
       e.preventDefault();
       api.fire('submit');

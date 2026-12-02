@@ -64,6 +64,36 @@ test('tags: add trimmed, match an option\'s case, ignore duplicates, remove', ()
   click(findAll(el, 'button.sdb-chip-remove')[0]);
   assert.deepEqual(plain(c.getValue()), ['comedy', 'satire']);
 });
+test('tags: a comma typed where keydown has no key (Android) still adds the tag', () => {
+  const { el, c } = ctl('books', 'genre', []);
+  const input = find(el, 'input.sdb-tag-input');
+  input.value = 'comedy,';
+  dispatch(input, 'keydown', { key: 'Unidentified' });
+  dispatch(input, 'input');
+  assert.deepEqual([plain(c.getValue()), input.value], [['comedy'], '']);
+  input.value = 'a, b,sat';
+  dispatch(input, 'input');
+  assert.deepEqual([plain(c.getValue()), input.value], [['comedy', 'a', 'b'], 'sat']);
+});
+test('tags: Enter while an input method is composing is left to it', () => {
+  const { el, c } = ctl('books', 'genre', []);
+  const input = find(el, 'input.sdb-tag-input');
+  let submitted = 0;
+  c.onSubmit(() => submitted++);
+  input.value = 'にほ';
+  const e = dispatch(input, 'keydown', { key: 'Enter', isComposing: true });
+  assert.deepEqual([plain(c.getValue()), input.value, submitted], [[], 'にほ', 0]);
+  input.value = '';
+  dispatch(input, 'keydown', { key: 'Enter', keyCode: 229 });
+  assert.equal(submitted, 0);
+  for (const f of ['title', 'author_id']) {
+    const t = ctl('books', f, null);
+    let n = 0;
+    t.c.onSubmit(() => n++);
+    dispatch(find(t.el, 'input'), 'keydown', { key: 'Enter', isComposing: true });
+    assert.equal(n, 0, f);
+  }
+});
 test('multichoice: ticked options in options order', () => {
   const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      m: { type: multichoice, options: [a, b, c] }\n    rows: []\n', 't', 't.yaml');
   const el = fakeDocument.createElement('div');

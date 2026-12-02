@@ -46,7 +46,14 @@ function sdbDefaultValues(db, tableName, now) {
 function sdbGrowTags(table, values) {
   for (const f of table.fields) {
     if (f.type !== 'tags' || !Array.isArray(values[f.name])) continue;
-    if (!Array.isArray(f.options.options)) f.options.options = [];
+    if (!Array.isArray(f.options.options)) {
+      // No options yet: start from the tags the rows already use, in row order, so none is left out.
+      f.options.options = [];
+      for (const r of table.rows) {
+        const used = r.values[f.name];
+        if (Array.isArray(used)) for (const v of used) if (typeof v === 'string' && !f.options.options.includes(v)) f.options.options.push(v);
+      }
+    }
     for (const v of values[f.name]) if (!f.options.options.includes(v)) f.options.options.push(v);
   }
 }

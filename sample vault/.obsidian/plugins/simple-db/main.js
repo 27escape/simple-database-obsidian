@@ -7916,7 +7916,14 @@ function sdbDefaultValues(db, tableName, now) {
 function sdbGrowTags(table, values) {
   for (const f of table.fields) {
     if (f.type !== 'tags' || !Array.isArray(values[f.name])) continue;
-    if (!Array.isArray(f.options.options)) f.options.options = [];
+    if (!Array.isArray(f.options.options)) {
+      // No options yet: start from the tags the rows already use, in row order, so none is left out.
+      f.options.options = [];
+      for (const r of table.rows) {
+        const used = r.values[f.name];
+        if (Array.isArray(used)) for (const v of used) if (typeof v === 'string' && !f.options.options.includes(v)) f.options.options.push(v);
+      }
+    }
     for (const v of values[f.name]) if (!f.options.options.includes(v)) f.options.options.push(v);
   }
 }
@@ -10588,11 +10595,17 @@ function sdbCreateControl(parent, field, value, ctx) {
   return api;
 }
 
+/** True while an input method (Japanese, Chinese, a phone keyboard's suggestions) is composing: keys are its own. */
+function sdbComposing(e) {
+  return e.isComposing === true || e.keyCode === 229;
+}
+
 /** Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. */
 function sdbWireInput(input, api, submitOnEnter = true) {
   input.addEventListener('input', () => api.fire('change'));
   input.addEventListener('change', () => api.fire('change'));
   input.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return;
     if (e.key === 'Enter' && submitOnEnter) {
       e.preventDefault();
       api.fire('submit');
@@ -10759,7 +10772,8 @@ Object.assign(sdbControlFactories, {
 let sdbTagListCount = 0;
 
 // Tags: Enter or a comma adds the trimmed text; an option typed in another case becomes that option; duplicates and
-// empty text are ignored. Enter on an empty box submits.
+// empty text are ignored. Enter on an empty box submits. A comma is also caught as typed text, because Android
+// keyboards often send keydown without the key; keys while an input method is composing are left to it.
 sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
   let list = Array.isArray(value) ? value.slice() : [];
   const options = () => (field.options || {}).options || [];
@@ -10791,6 +10805,7 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
     api.fire('change');
   };
   input.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return undefined;
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       if (e.key === 'Enter' && input.value.trim() === '') return api.fire('submit');
@@ -10801,6 +10816,13 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
       api.fire('cancel');
     }
     return undefined;
+  });
+  input.addEventListener('input', () => {
+    if (!input.value.includes(',')) return;
+    const parts = input.value.split(',');
+    const rest = parts.pop();
+    for (const p of parts) add(p);
+    input.value = rest.trimStart();
   });
   input.addEventListener('change', () => {
     if (input.value.trim() !== '') {
@@ -10891,6 +10913,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   };
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       api.fire('cancel');
@@ -12090,7 +12113,7 @@ class SdbPickModal extends Modal {
   }
 
   onKey(e) {
-    if (e.isComposing) return;
+    if (sdbComposing(e)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       this.highlight(this.selected + (e.key === 'ArrowDown' ? 1 : -1));
@@ -13053,7 +13076,7 @@ class SdbNameModal extends Modal {
     };
     create.addEventListener('click', submit);
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !sdbComposing(e)) {
         e.preventDefault();
         submit();
       }

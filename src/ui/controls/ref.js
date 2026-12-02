@@ -53,6 +53,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   };
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (e) => {
+    if (sdbComposing(e)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       api.fire('cancel');

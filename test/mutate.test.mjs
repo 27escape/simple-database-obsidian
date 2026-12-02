@@ -15,6 +15,12 @@ test('insert gives the next id and moves next_id; tags grow', () => {
   assert.deepEqual(plain(books(db).fields.find((f) => f.name === 'genre').options.options), ['fantasy', 'sci-fi', 'literary', 'comedy', 'satire']);
   assert.match(M.sdbSerialize(db), /- \{ id: 6, title: Mort, author_id: 2, genre: \[comedy, satire\] \}/);
 });
+test('a tags field without options starts its list from the tags already used, then the new ones', () => {
+  const db = L(lib.replace('        type: tags\n        options: [fantasy, sci-fi, literary, comedy]\n', '        type: tags\n'));
+  assert.equal(books(db).fields.find((f) => f.name === 'genre').options.options, undefined);
+  M.sdbUpdateRow(db, 'books', 2, { genre: ['fantasy', 'horror'] });
+  assert.deepEqual(plain(books(db).fields.find((f) => f.name === 'genre').options.options), ['fantasy', 'horror', 'comedy', 'literary']);
+});
 test('update sets, clears and refuses', () => {
   const db = L();
   M.sdbUpdateRow(db, 'books', 1, { title: 'Earthsea', rating: null });
