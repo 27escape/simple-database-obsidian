@@ -407,3 +407,8 @@
 .is-phone .sdb-pick-row button {
   min-width: 44px;
 }
+
+/* Browse table tab */
+.sdb-browse {
+  padding: var(--size-4-4);
+}

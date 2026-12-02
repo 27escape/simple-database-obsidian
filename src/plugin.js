@@ -17,6 +17,7 @@ class SimpleDbPlugin extends Plugin {
       ready();
     });
     this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
+    this.registerView(SDB_BROWSE_VIEW, (leaf) => new SdbBrowseView(leaf, this));
     sdbRegisterCommands(this);
   }
 
@@ -51,6 +52,13 @@ class SimpleDbPlugin extends Plugin {
     const m = new SdbSchemaModal(this, dbName, tableName);
     m.open();
     return m;
+  }
+
+  /** Open Browse table for a table in a new tab. Returns the view. */
+  async openBrowse(dbName, tableName) {
+    const leaf = this.app.workspace.getLeaf('tab');
+    await leaf.setViewState({ type: SDB_BROWSE_VIEW, active: true, state: { db: dbName, table: tableName } });
+    return leaf.view;
   }
 
   /** The one entry point for changing a database: see sdbSave. */

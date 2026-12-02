@@ -54,6 +54,7 @@
     "src/ui/field-editor.js",
     "src/ui/schema-editor.js",
     "src/ui/picker.js",
+    "src/ui/browse-view.js",
     "src/settings.js",
     "src/registry.js",
     "src/save-pipeline.js",
