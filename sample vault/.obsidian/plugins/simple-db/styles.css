@@ -460,3 +460,32 @@
 .is-phone .sdb-image-choose {
   min-height: 44px;
 }
+
+/* Import CSV preview (SPEC §9): long lists scroll inside the modal. */
+.sdb-csv-summary {
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-2);
+}
+.sdb-csv-mapping,
+.sdb-csv-heading {
+  margin-top: var(--size-4-2);
+}
+.sdb-csv-heading {
+  font-weight: var(--font-semibold);
+  font-size: var(--font-ui-small);
+}
+.sdb-csv-warning {
+  color: var(--text-warning);
+  font-size: var(--font-ui-small);
+}
+.sdb-csv-limit,
+.sdb-csv-failed {
+  color: var(--text-error);
+}
+.sdb-csv-failed,
+.sdb-csv-notes,
+.sdb-csv-ready {
+  max-height: 12em;
+  overflow-y: auto;
+  font-size: var(--font-ui-small);
+}

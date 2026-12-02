@@ -36,7 +36,7 @@ function fakeEditor(line, ch) {
 
 test('static command ids', async () => {
   const { p } = await setup();
-  assert.deepEqual(plain(p.commands.map((c) => c.id)).sort(), ['add-row-library', 'browse-table', 'download-web-images', 'edit-schema', 'export-table-csv', 'insert-query-block',
+  assert.deepEqual(plain(p.commands.map((c) => c.id)).sort(), ['add-row-library', 'browse-table', 'download-web-images', 'edit-schema', 'export-table-csv', 'import-csv', 'insert-query-block',
     'new-database', 'open-database-list', 'open-default-database', 'validate-database']);
   assert.ok(p.commands.every((c) => !('hotkeys' in c)));
   assert.equal(cmd(p, 'add-row-library').name, 'Add row to library');

@@ -233,6 +233,7 @@ function sdbRegisterCommands(plugin) {
       primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => sdbExportTable(plugin, name, t)),
     }),
   });
+  plugin.addCommand({ id: 'import-csv', name: 'Import CSV into table', callback: () => sdbImportCsvCommand(plugin) });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
   plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
 }
