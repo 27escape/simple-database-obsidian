@@ -50,3 +50,9 @@ test('image_size accepts sizes and pixel heights', () => {
   const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: big'), 'library', 'l.yaml');
   assert.deepEqual(plain(d.problems.map((p) => [p.severity, p.kind, p.message])), [['warning', 'view', `Saved view 'reading_list': ${m}`]]);
 });
+test('image_size in a saved view reaches the block', () => {
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: 90'), 'library', 'l.yaml');
+  assert.deepEqual(plain(d.problems), []);
+  const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
+  assert.equal(r.settings.image_size, 90);
+});
