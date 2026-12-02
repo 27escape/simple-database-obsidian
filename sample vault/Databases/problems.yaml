@@ -1,0 +1,28 @@
+# Problems on purpose: the file reads, but has one error and three warnings. See Examples/Problems.md.
+version: 1
+tables:
+  owners:
+    next_id: 3
+    fields:
+      id: { type: autoindex }
+      name: { type: text, required: true }
+      # Error: there is no field type called telephone, so the whole file is read-only until this is fixed.
+      phone: { type: telephone }
+    rows:
+      - { id: 1, name: Ada }
+      - { id: 2, name: Grace }
+  pets:
+    next_id: 5
+    fields:
+      id: { type: autoindex }
+      name: { type: text, required: true }
+      age: { type: number, min: 0 }
+      owner_id: { type: ref, table: owners, display: name, on_delete: restrict }
+    rows:
+      - { id: 1, name: Biscuit, age: 3, owner_id: 1 }
+      # Warning: owner 7 doesn't exist.
+      - { id: 2, name: Pepper, age: 5, owner_id: 7 }
+      # Warning: age isn't a whole number.
+      - { id: 3, name: Mochi, age: two, owner_id: 2 }
+      # Warning: name is required.
+      - { id: 4, age: 1, owner_id: 2 }

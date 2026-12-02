@@ -841,9 +841,10 @@ databases cover those types.
 |---|---|---|
 | `library.yaml` | authors, books | ref with restrict, tags, choice, float, image, link, a join and a template table |
 | `contacts.yaml` | people | text with patterns (phone, postcode, email), date with `default: today`, boolean |
-| `projects.yaml` | projects, tasks, task_tags | datetime with `default: now`, multichoice, a join table for many-to-many, a self-referencing `parent_id` |
+| `projects.yaml` | projects, tasks, tags, task_tags | datetime with `default: now`, multichoice, a join table for many-to-many (tasks and tags), a self-referencing `parent_id` on tasks |
 | `recipes.yaml` | recipes | text primary key instead of autoindex, number with min/max, cards with images |
-| `broken.yaml` | (deliberately invalid) | How broken YAML and dangling references are reported |
+| `broken.yaml` | (deliberately unreadable) | How a YAML syntax error is reported, with its line |
+| `problems.yaml` | owners, pets (deliberately invalid) | A schema error making the file read-only, plus a dangling reference and bad values as warnings (Decided, 2 Dec 2026: two files, since a syntax error stops everything else being reported) |
 | `import-me.csv` | none | A CSV file to try Import CSV on, including two rows that fail validation |
 
 Images in the sample vault are small, freely licensed files kept in the vault,
