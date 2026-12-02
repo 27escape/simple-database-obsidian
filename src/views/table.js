@@ -40,7 +40,7 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
   const inPlace = edit && column.editable && row.pk !== null && row.pk !== undefined;
   if (info.kind === 'bool' && (inPlace || value !== null)) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
-    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle);
+    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true);
     else sdbRenderCell(td, info, value, env);
     if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
     return;

@@ -66,6 +66,20 @@ test('joined columns are not edited in place; they open their own row', async ()
   await settle();
   assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in authors');
 });
+test('tapping a tickable cell around its checkbox ticks it (a bigger target on phones)', async () => {
+  const { app, el } = await show('db: library\nsql: SELECT id, owned FROM books ORDER BY id\n');
+  const td = findAll(findAll(el, 'tr')[3], 'td')[1];
+  click(td);
+  await settle();
+  assert.equal(find(td, 'input').checked, true);
+  assert.match(app.vault.text(P), /id: 3, title: Guards! Guards!, author_id: 2, year: 1989, genre: \[fantasy, comedy\], status: read, owned: true/);
+});
+test('Add row at the row limit is turned off and says why in the bar', async () => {
+  const rows = Array.from({ length: 500 }, (_, i) => `      - { id: ${i + 1} }`).join('\n');
+  const { el } = await show('db: library\nsql: SELECT id FROM t\n', `version: 1\ntables:\n  t:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n    rows:\n${rows}\n`);
+  assert.equal(find(el, 'button.sdb-add').disabled, true);
+  assert.equal(textOf(find(el, '.sdb-add-limit')), 't has 500 rows, the limit');
+});
 test('a joined boolean cell shows a fixed checkbox and opens its own row', async () => {
   const { app, el } = await show('db: library\nsql: SELECT a.name, b.owned FROM authors AS a JOIN books AS b ON b.author_id = a.id ORDER BY b.id\n');
   const td = findAll(findAll(el, 'tr')[1], 'td')[1];

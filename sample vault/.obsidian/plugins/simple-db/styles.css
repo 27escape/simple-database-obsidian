@@ -223,13 +223,25 @@
 .is-mobile .modal.sdb-modal {
   width: 100vw;
   height: 100vh;
+  height: 100dvh; /* the visible height, without the browser bars or the keyboard */
   max-width: none;
   max-height: none;
   border-radius: 0;
 }
 .is-mobile .sdb-ref-option,
-.is-mobile .sdb-form button {
+.is-mobile .sdb-form button,
+.is-mobile .sdb-multi-option {
   min-height: 44px;
+}
+.is-mobile .sdb-chip-remove {
+  min-width: 44px;
+  min-height: 44px;
+}
+.sdb-tick-cell {
+  cursor: pointer;
+}
+.sdb-add-limit {
+  font-size: var(--font-ui-smaller);
 }
 
 /* Editing in views */

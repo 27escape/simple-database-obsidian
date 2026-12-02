@@ -107,16 +107,17 @@ function sdbEditCell(td, info, value, row, column, env) {
 
 /**
  * A checkbox for a boolean cell. With onToggle (checked → Promise<{ ok, message }>) it is tickable, ignores ticks
- * while a save runs, and undoes a tick that couldn't be saved, saying why. Its clicks stay its own.
+ * while a save runs, and undoes a tick that couldn't be saved, saying why. Its clicks stay its own. With wholeCell,
+ * a tap anywhere in parent ticks it too, so a table cell is the touch target, not just the small box.
  */
-function sdbRenderCheckbox(parent, value, onToggle) {
+function sdbRenderCheckbox(parent, value, onToggle, wholeCell = false) {
   const box = parent.createEl('input', { cls: 'sdb-check', attr: { type: 'checkbox' } });
   box.checked = value === true;
   box.disabled = !onToggle;
   if (!onToggle) return box;
   box.addEventListener('click', (e) => e.stopPropagation());
   let busy = false;
-  box.addEventListener('change', async () => {
+  const changed = async () => {
     if (busy) return;
     busy = true;
     box.disabled = true;
@@ -130,7 +131,16 @@ function sdbRenderCheckbox(parent, value, onToggle) {
       box.checked = !checked;
       parent.createDiv({ cls: 'sdb-cell-error', text: res.message });
     }
-  });
+  };
+  box.addEventListener('change', changed);
+  if (wholeCell) {
+    parent.addClass('sdb-tick-cell');
+    parent.addEventListener('click', () => {
+      if (busy) return;
+      box.checked = !box.checked;
+      changed();
+    });
+  }
   return box;
 }
 

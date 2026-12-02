@@ -157,7 +157,8 @@ class SdbBlock extends MarkdownRenderChild {
       const add = bar.createEl('button', { cls: 'sdb-add', text: 'Add row', attr: { 'aria-label': `Add a row to ${rs.mainTable}` } });
       if (t && t.rows.length >= SDB_MAX_ROWS) {
         add.disabled = true;
-        add.setAttr('title', `${t.name} has ${SDB_MAX_ROWS} rows, the limit`);
+        // Said in the bar, not only in a tooltip, which phones never show.
+        bar.createSpan({ cls: 'sdb-add-limit sdb-muted', text: `${t.name} has ${SDB_MAX_ROWS} rows, the limit` });
       } else {
         add.addEventListener('click', () => edit.addRow());
       }

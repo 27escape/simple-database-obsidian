@@ -10359,7 +10359,7 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
   const inPlace = edit && column.editable && row.pk !== null && row.pk !== undefined;
   if (info.kind === 'bool' && (inPlace || value !== null)) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
-    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle);
+    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true);
     else sdbRenderCell(td, info, value, env);
     if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
     return;
@@ -11493,16 +11493,17 @@ function sdbEditCell(td, info, value, row, column, env) {
 
 /**
  * A checkbox for a boolean cell. With onToggle (checked → Promise<{ ok, message }>) it is tickable, ignores ticks
- * while a save runs, and undoes a tick that couldn't be saved, saying why. Its clicks stay its own.
+ * while a save runs, and undoes a tick that couldn't be saved, saying why. Its clicks stay its own. With wholeCell,
+ * a tap anywhere in parent ticks it too, so a table cell is the touch target, not just the small box.
  */
-function sdbRenderCheckbox(parent, value, onToggle) {
+function sdbRenderCheckbox(parent, value, onToggle, wholeCell = false) {
   const box = parent.createEl('input', { cls: 'sdb-check', attr: { type: 'checkbox' } });
   box.checked = value === true;
   box.disabled = !onToggle;
   if (!onToggle) return box;
   box.addEventListener('click', (e) => e.stopPropagation());
   let busy = false;
-  box.addEventListener('change', async () => {
+  const changed = async () => {
     if (busy) return;
     busy = true;
     box.disabled = true;
@@ -11516,7 +11517,16 @@ function sdbRenderCheckbox(parent, value, onToggle) {
       box.checked = !checked;
       parent.createDiv({ cls: 'sdb-cell-error', text: res.message });
     }
-  });
+  };
+  box.addEventListener('change', changed);
+  if (wholeCell) {
+    parent.addClass('sdb-tick-cell');
+    parent.addEventListener('click', () => {
+      if (busy) return;
+      box.checked = !box.checked;
+      changed();
+    });
+  }
   return box;
 }
 
@@ -13552,7 +13562,8 @@ class SdbBlock extends MarkdownRenderChild {
       const add = bar.createEl('button', { cls: 'sdb-add', text: 'Add row', attr: { 'aria-label': `Add a row to ${rs.mainTable}` } });
       if (t && t.rows.length >= SDB_MAX_ROWS) {
         add.disabled = true;
-        add.setAttr('title', `${t.name} has ${SDB_MAX_ROWS} rows, the limit`);
+        // Said in the bar, not only in a tooltip, which phones never show.
+        bar.createSpan({ cls: 'sdb-add-limit sdb-muted', text: `${t.name} has ${SDB_MAX_ROWS} rows, the limit` });
       } else {
         add.addEventListener('click', () => edit.addRow());
       }
