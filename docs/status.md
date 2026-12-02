@@ -53,6 +53,11 @@ it when something here changes.
 ## Next
 
 - M9 (CSV) from DESIGN.md §15: Export table to CSV, export a block's result, Import CSV into table with preview.
+  - **Where it stands (2 December 2026):** design agreed and committed
+    (`docs/superpowers/specs/2026-12-02-m9-csv-design.md`; block export is an Export CSV button in the block bar,
+    file next to the note). Plan committed (`docs/superpowers/plans/2026-12-02-m9-csv.md`, five tasks), waiting for
+    Kevin to confirm it; then build it natively (superpowers:executing-plans, in-session, no subagents) on the current
+    branch. No M9 code written yet.
   Notes carried over:
   - Known M8 gaps: renaming or moving an image file doesn't update links in database files (Obsidian only rewrites
     links in notes), so the cover shows the placeholder until edited; only the row form triggers download and store
