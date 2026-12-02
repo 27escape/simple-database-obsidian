@@ -50,7 +50,7 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       sdbSyncQuickEntry(this);
       for (const name of new Set(before.concat([...this.registry.names.keys()]))) this.registry.emit(name);
-    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns'].some((k) => old[k] !== now[k])) {
+    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
       for (const name of this.registry.names.keys()) this.registry.emit(name);
     }
     if (JSON.stringify(old.hiddenQuickEntry) !== JSON.stringify(now.hiddenQuickEntry)) sdbSyncQuickEntry(this);

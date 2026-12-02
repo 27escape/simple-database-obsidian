@@ -11901,6 +11901,11 @@ function sdbNormaliseFolder(raw) {
 
 /** Checks a value typed in the settings tab; returns the value to store, or the message to show. */
 function sdbCheckSetting(key, raw) {
+  if (key === 'attachmentFolder') {
+    if (String(raw == null ? '' : raw).trim() === '') return { ok: true, value: '' };
+    const n = sdbNormaliseFolder(raw);
+    return n.ok ? { ok: true, value: n.folder } : n;
+  }
   if (key === 'databaseFolder') {
     const n = sdbNormaliseFolder(raw);
     return n.ok ? { ok: true, value: n.folder + '/' } : n;
@@ -11930,7 +11935,7 @@ function sdbFolderOf(settings) {
 /* @src src/settings-tab.js */
 // The settings tab (SPEC §10). Typed values are checked with sdbCheckSetting and saved on change (blur or Enter), not
 // per keystroke, so a half-typed folder is never indexed; only the found-file count follows the typing. The image
-// settings appear in M8, which uses them.
+// settings come after the display ones.
 
 /** How many .yaml and .yml files are in the folder or below it. */
 function sdbCountDatabaseFiles(app, folder) {
@@ -11991,6 +11996,15 @@ class SdbSettingTab extends PluginSettingTab {
     checked(new Setting(el).setName('Mobile card fallback above N columns').setDesc('On a phone, a table with more columns shows as cards.'),
       'cardFallbackColumns', String(s.cardFallbackColumns));
     checked(new Setting(el).setName('Date display format').setDesc('Such as YYYY-MM-DD or DD/MM/YYYY.'), 'dateFormat', s.dateFormat);
+
+    new Setting(el).setName('Download and store images from URLs')
+      .setDesc('After a row is saved, its web images are saved in the vault and the field links to the file.')
+      .addToggle((t) => t.setValue(s.downloadImages).onChange((v) => plugin.updateSettings({ downloadImages: v })));
+    checked(new Setting(el).setName('Attachments folder for stored images').setDesc("Empty means Obsidian's attachment folder."),
+      'attachmentFolder', s.attachmentFolder);
+    new Setting(el).setName('Block images from the web')
+      .setDesc('Each web image tells its website when the note is opened.')
+      .addToggle((t) => t.setValue(s.blockWebImages).onChange((v) => plugin.updateSettings({ blockWebImages: v })));
 
     const names = plugin.registry.list().map((d) => d.name);
     new Setting(el).setName('Default database').setDesc('Open default database and the ribbon button use it; a note\'s simpledb property overrides it.')
@@ -12842,7 +12856,7 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       sdbSyncQuickEntry(this);
       for (const name of new Set(before.concat([...this.registry.names.keys()]))) this.registry.emit(name);
-    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns'].some((k) => old[k] !== now[k])) {
+    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
       for (const name of this.registry.names.keys()) this.registry.emit(name);
     }
     if (JSON.stringify(old.hiddenQuickEntry) !== JSON.stringify(now.hiddenQuickEntry)) sdbSyncQuickEntry(this);

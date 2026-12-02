@@ -98,5 +98,23 @@ test('tab text', async () => {
   for (const n of ['Database folder', 'Keep a .bak before each save', 'Warn before saving if the file changed on disk', 'Rows per page',
     'Mobile card fallback above N columns', 'Date display format', 'Default database', 'Add row commands'])
     assert.ok(names.includes(n), n);
-  assert.ok(!names.some((n) => /image/i.test(n)));
+
+});
+test('image settings in the tab', async () => {
+  const { p, tab } = await setup();
+  const names = findAll(tab.containerEl, '.setting-item-name').map(textOf);
+  const at = names.indexOf('Date display format');
+  assert.deepEqual(names.slice(at + 1, at + 4), ['Download and store images from URLs', 'Attachments folder for stored images', 'Block images from the web']);
+  assert.ok(textOf(item(tab, 'Block images from the web')).includes('Each web image tells its website when the note is opened.'));
+  assert.ok(textOf(item(tab, 'Attachments folder for stored images')).includes("Empty means Obsidian's attachment folder."));
+  const toggle = find(item(tab, 'Download and store images from URLs'), 'input');
+  toggle.checked = true;
+  dispatch(toggle, 'change');
+  await settle();
+  assert.equal(p.settings.downloadImages, true);
+  const folder = find(item(tab, 'Attachments folder for stored images'), 'input');
+  folder.value = 'Pics';
+  dispatch(folder, 'change');
+  await settle();
+  assert.equal(p.settings.attachmentFolder, 'Pics');
 });

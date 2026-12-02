@@ -84,3 +84,8 @@ test('unrelated renames save nothing', async () => {
   assert.equal(app.pluginData, 'untouched');
   assert.equal(p.settings.defaultDatabase, 'library');
 });
+test('blocking web images re-renders', async () => {
+  const { p, emitted } = await withLib();
+  await p.updateSettings({ blockWebImages: true });
+  assert.deepEqual(plain(emitted), ['library']);
+});

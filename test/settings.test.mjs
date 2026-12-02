@@ -44,3 +44,9 @@ test('out-of-range saved numbers fall back to defaults', () => {
   assert.equal(s.rowsPerPage, 50);
   assert.equal(s.cardFallbackColumns, 5);
 });
+test('attachment folder check', () => {
+  assert.deepEqual(plain(sdbCheckSetting('attachmentFolder', '')), { ok: true, value: '' });
+  assert.deepEqual(plain(sdbCheckSetting('attachmentFolder', '  ')), { ok: true, value: '' });
+  assert.deepEqual(plain(sdbCheckSetting('attachmentFolder', ' ./Pics//covers/ ')), { ok: true, value: 'Pics/covers' });
+  assert.equal(sdbCheckSetting('attachmentFolder', '../x').message, 'The folder must be inside the vault');
+});

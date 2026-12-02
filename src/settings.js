@@ -48,6 +48,11 @@ function sdbNormaliseFolder(raw) {
 
 /** Checks a value typed in the settings tab; returns the value to store, or the message to show. */
 function sdbCheckSetting(key, raw) {
+  if (key === 'attachmentFolder') {
+    if (String(raw == null ? '' : raw).trim() === '') return { ok: true, value: '' };
+    const n = sdbNormaliseFolder(raw);
+    return n.ok ? { ok: true, value: n.folder } : n;
+  }
   if (key === 'databaseFolder') {
     const n = sdbNormaliseFolder(raw);
     return n.ok ? { ok: true, value: n.folder + '/' } : n;
