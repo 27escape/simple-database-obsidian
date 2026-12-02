@@ -132,6 +132,56 @@ function sdbSyncQuickEntry(plugin) {
   }
 }
 
+/** "1 web image", "2 web images". */
+function sdbCountWord(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** A question with Cancel and one action button; onConfirm runs after the modal closes. */
+class SdbConfirmModal extends Modal {
+  constructor(app, title, text, action, onConfirm) {
+    super(app);
+    this.title = title;
+    this.text = text;
+    this.action = action;
+    this.onConfirm = onConfirm;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('sdb-modal');
+    this.titleEl.setText(this.title);
+    this.contentEl.createEl('p', { text: this.text });
+    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    bar.createEl('button', { cls: 'mod-cta', text: this.action }).addEventListener('click', () => {
+      this.close();
+      this.onConfirm();
+    });
+  }
+}
+
+/** Download web images: store every web image in a database, after asking. It runs even with web images blocked. */
+async function sdbDownloadWebImagesFor(plugin, name) {
+  const db = await sdbGetOrNotice(plugin, name);
+  if (!db) return;
+  const got = await plugin.registry.get(name);
+  if (db.status !== 'ok') {
+    new Notice(`${got.path.split('/').pop()} has problems, so it can't be changed; see Validate database`);
+    return;
+  }
+  const n = sdbWebImageJobs(db, null, null).length;
+  if (n === 0) {
+    new Notice(`No web images in ${name}`);
+    return;
+  }
+  const folder = (await sdbAttachmentFolder(plugin, got.path, `${name}.png`)) || 'the vault folder';
+  new SdbConfirmModal(plugin.app, 'Download web images', `Download ${sdbCountWord(n, 'web image')} from ${name} into ${folder}?`, 'Download', async () => {
+    const r = await sdbDownloadRowImages(plugin, name, null, null);
+    const failed = r.failed.length ? `; ${r.failed.length} failed: ${r.failed[0].message}` : '';
+    new Notice(`Stored ${sdbCountWord(r.done, 'image')}${failed}`);
+  }).open();
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
@@ -168,6 +218,11 @@ function sdbRegisterCommands(plugin) {
     id: 'insert-query-block',
     name: 'Insert query block',
     editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+  });
+  plugin.addCommand({
+    id: 'download-web-images',
+    name: 'Download web images',
+    callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
   plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });

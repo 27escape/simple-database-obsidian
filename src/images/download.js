@@ -79,3 +79,64 @@ async function sdbDownloadImage(plugin, url, base, dbPath) {
   }
   return { ok: true, path };
 }
+
+/** Every https image value to store: [{ table, pk, field, url }], in one table (or all when null), some rows. */
+function sdbWebImageJobs(db, tableName, pks) {
+  const jobs = [];
+  for (const t of db.tables.values()) {
+    if (tableName !== null && tableName !== undefined && t.name !== tableName) continue;
+    const fields = t.fields.filter((f) => f.type === 'image');
+    if (!fields.length || !t.primaryKey) continue;
+    for (const row of t.rows) {
+      const pk = row.values[t.primaryKey];
+      if (pks && !pks.includes(pk)) continue;
+      for (const f of fields) {
+        const v = row.values[f.name];
+        if (typeof v === 'string' && /^https:\/\//i.test(v)) jobs.push({ table: t.name, pk, field: f.name, url: v });
+      }
+    }
+  }
+  return jobs;
+}
+
+/**
+ * Store the web images of some rows (pks null: all rows; tableName null: every table), one download at a time, then
+ * rewrite the fields in one save. A field that no longer holds the URL it had is left alone (its file is kept).
+ * Returns { done, failed: [{ table, pk, message }] }.
+ */
+async function sdbDownloadRowImages(plugin, dbName, tableName, pks) {
+  const got = await plugin.registry.get(dbName);
+  if (!got.ok) return { done: 0, failed: [{ table: tableName, pk: null, message: got.message }] };
+  const failed = [];
+  const stored = [];
+  for (const job of sdbWebImageJobs(got.db, tableName, pks)) {
+    const r = await sdbDownloadImage(plugin, job.url, sdbImageFileBase(dbName, job.table, job.pk, job.field), got.path);
+    if (r.ok) stored.push(Object.assign({ path: r.path }, job));
+    else failed.push({ table: job.table, pk: job.pk, message: r.message });
+  }
+  if (!stored.length) return { done: 0, failed };
+  let done = 0;
+  const res = await plugin.save(dbName, (d) => {
+    done = 0;
+    for (const s of stored) {
+      const row = sdbFindRow(d.tables.get(s.table), s.pk);
+      if (!row || row.values[s.field] !== s.url) continue;
+      sdbUpdateRow(d, s.table, s.pk, { [s.field]: `[[${s.path}]]` });
+      done++;
+    }
+  });
+  if (!res.ok) {
+    for (const s of stored) failed.push({ table: s.table, pk: s.pk, message: res.message });
+    return { done: 0, failed };
+  }
+  return { done, failed };
+}
+
+/** After a row is saved: with "download and store" on, store its web images; a failure keeps the URL and says why. */
+function sdbStoreAfterSave(plugin, dbName, tableName, pk) {
+  if (!plugin.settings.downloadImages) return Promise.resolve(null);
+  return sdbDownloadRowImages(plugin, dbName, tableName, [pk]).then((r) => {
+    for (const f of r.failed) new Notice(`Couldn't store the image for ${f.table} ${f.pk}: ${f.message}`);
+    return r;
+  });
+}

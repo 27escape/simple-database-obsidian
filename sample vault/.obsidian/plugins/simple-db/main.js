@@ -10888,6 +10888,7 @@ class SdbRowFormModal extends Modal {
       return this.errorEl.setText(res.message);
     }
     this.saved = true;
+    sdbStoreAfterSave(this.plugin, this.dbName, this.tableName, savedKey);
     if (this.options.onSaved) this.options.onSaved(savedKey);
     if (again) {
       this.saved = false;
@@ -12382,6 +12383,67 @@ async function sdbDownloadImage(plugin, url, base, dbPath) {
   }
   return { ok: true, path };
 }
+
+/** Every https image value to store: [{ table, pk, field, url }], in one table (or all when null), some rows. */
+function sdbWebImageJobs(db, tableName, pks) {
+  const jobs = [];
+  for (const t of db.tables.values()) {
+    if (tableName !== null && tableName !== undefined && t.name !== tableName) continue;
+    const fields = t.fields.filter((f) => f.type === 'image');
+    if (!fields.length || !t.primaryKey) continue;
+    for (const row of t.rows) {
+      const pk = row.values[t.primaryKey];
+      if (pks && !pks.includes(pk)) continue;
+      for (const f of fields) {
+        const v = row.values[f.name];
+        if (typeof v === 'string' && /^https:\/\//i.test(v)) jobs.push({ table: t.name, pk, field: f.name, url: v });
+      }
+    }
+  }
+  return jobs;
+}
+
+/**
+ * Store the web images of some rows (pks null: all rows; tableName null: every table), one download at a time, then
+ * rewrite the fields in one save. A field that no longer holds the URL it had is left alone (its file is kept).
+ * Returns { done, failed: [{ table, pk, message }] }.
+ */
+async function sdbDownloadRowImages(plugin, dbName, tableName, pks) {
+  const got = await plugin.registry.get(dbName);
+  if (!got.ok) return { done: 0, failed: [{ table: tableName, pk: null, message: got.message }] };
+  const failed = [];
+  const stored = [];
+  for (const job of sdbWebImageJobs(got.db, tableName, pks)) {
+    const r = await sdbDownloadImage(plugin, job.url, sdbImageFileBase(dbName, job.table, job.pk, job.field), got.path);
+    if (r.ok) stored.push(Object.assign({ path: r.path }, job));
+    else failed.push({ table: job.table, pk: job.pk, message: r.message });
+  }
+  if (!stored.length) return { done: 0, failed };
+  let done = 0;
+  const res = await plugin.save(dbName, (d) => {
+    done = 0;
+    for (const s of stored) {
+      const row = sdbFindRow(d.tables.get(s.table), s.pk);
+      if (!row || row.values[s.field] !== s.url) continue;
+      sdbUpdateRow(d, s.table, s.pk, { [s.field]: `[[${s.path}]]` });
+      done++;
+    }
+  });
+  if (!res.ok) {
+    for (const s of stored) failed.push({ table: s.table, pk: s.pk, message: res.message });
+    return { done: 0, failed };
+  }
+  return { done, failed };
+}
+
+/** After a row is saved: with "download and store" on, store its web images; a failure keeps the URL and says why. */
+function sdbStoreAfterSave(plugin, dbName, tableName, pk) {
+  if (!plugin.settings.downloadImages) return Promise.resolve(null);
+  return sdbDownloadRowImages(plugin, dbName, tableName, [pk]).then((r) => {
+    for (const f of r.failed) new Notice(`Couldn't store the image for ${f.table} ${f.pk}: ${f.message}`);
+    return r;
+  });
+}
 /* @src src/commands.js */
 // Commands (SPEC §10, DESIGN §11): New database, Edit schema, Browse table, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
@@ -12517,6 +12579,56 @@ function sdbSyncQuickEntry(plugin) {
   }
 }
 
+/** "1 web image", "2 web images". */
+function sdbCountWord(n, word) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** A question with Cancel and one action button; onConfirm runs after the modal closes. */
+class SdbConfirmModal extends Modal {
+  constructor(app, title, text, action, onConfirm) {
+    super(app);
+    this.title = title;
+    this.text = text;
+    this.action = action;
+    this.onConfirm = onConfirm;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('sdb-modal');
+    this.titleEl.setText(this.title);
+    this.contentEl.createEl('p', { text: this.text });
+    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    bar.createEl('button', { cls: 'mod-cta', text: this.action }).addEventListener('click', () => {
+      this.close();
+      this.onConfirm();
+    });
+  }
+}
+
+/** Download web images: store every web image in a database, after asking. It runs even with web images blocked. */
+async function sdbDownloadWebImagesFor(plugin, name) {
+  const db = await sdbGetOrNotice(plugin, name);
+  if (!db) return;
+  const got = await plugin.registry.get(name);
+  if (db.status !== 'ok') {
+    new Notice(`${got.path.split('/').pop()} has problems, so it can't be changed; see Validate database`);
+    return;
+  }
+  const n = sdbWebImageJobs(db, null, null).length;
+  if (n === 0) {
+    new Notice(`No web images in ${name}`);
+    return;
+  }
+  const folder = (await sdbAttachmentFolder(plugin, got.path, `${name}.png`)) || 'the vault folder';
+  new SdbConfirmModal(plugin.app, 'Download web images', `Download ${sdbCountWord(n, 'web image')} from ${name} into ${folder}?`, 'Download', async () => {
+    const r = await sdbDownloadRowImages(plugin, name, null, null);
+    const failed = r.failed.length ? `; ${r.failed.length} failed: ${r.failed[0].message}` : '';
+    new Notice(`Stored ${sdbCountWord(r.done, 'image')}${failed}`);
+  }).open();
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
@@ -12553,6 +12665,11 @@ function sdbRegisterCommands(plugin) {
     id: 'insert-query-block',
     name: 'Insert query block',
     editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+  });
+  plugin.addCommand({
+    id: 'download-web-images',
+    name: 'Download web images',
+    callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
   plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });

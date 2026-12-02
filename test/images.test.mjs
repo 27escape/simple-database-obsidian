@@ -1,21 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { libWithCovers } from './covers.mjs';
 import { load, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch } from './load.mjs';
 
 const { SimpleDbPlugin, sdbResolveImage, sdbRenderImage } = load(['SimpleDbPlugin', 'sdbResolveImage', 'sdbRenderImage']);
-const golden = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const files = { 'Attachments/covers/a b.png': 'png', 'Attachments/x.jpg': 'jpg', 'Attachments/x.txt': 'txt', 'Notes/n.md': 'n' };
 
-/** The library fixture with books.cover: book 1 a vault image, book 2 a missing file, book 3 the given value. */
-function libWithCovers(third = '"[[x.jpg]]"') {
-  const i = golden.indexOf('    rows:', golden.indexOf('  books:'));
-  let t = golden.slice(0, i) + '      cover:\n        type: image\n        label: Cover\n' + golden.slice(i);
-  t = t.replace('{ id: 1, title:', '{ id: 1, cover: "[[covers/a b.png]]", title:');
-  t = t.replace('{ id: 2, title:', '{ id: 2, cover: "[[gone.png]]", title:');
-  t = t.replace('{ id: 3, title:', `{ id: 3, cover: ${third}, title:`);
-  return t;
-}
+const libDefault = (third = '"[[x.jpg]]"') => libWithCovers({ 1: '"[[covers/a b.png]]"', 2: '"[[gone.png]]"', 3: third });
 
 const settings = (extra = {}) => ({ blockWebImages: false, dateFormat: 'YYYY-MM-DD', ...extra });
 
@@ -70,7 +61,7 @@ test('render: placeholder and error', () => {
 });
 
 async function block(body, extraFiles = {}, data) {
-  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libWithCovers(), ...extraFiles });
+  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libDefault(), ...extraFiles });
   if (data) app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
@@ -92,7 +83,7 @@ test('block shows images', async () => {
 });
 
 test('blocked web images never reach src', async () => {
-  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libWithCovers('https://e.com/c.png') });
+  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libDefault('https://e.com/c.png') });
   app.pluginData = { blockWebImages: true };
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
