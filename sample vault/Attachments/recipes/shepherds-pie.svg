@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect width="200" height="300" fill="#7a4a2a"/>
+  <rect x="12" y="12" width="176" height="276" fill="none" stroke="#e8c070" stroke-width="2"/>
+  <ellipse cx="100" cy="150" rx="70" ry="45" fill="#e8c070"/><path d="M45 140 q15 -20 30 0 q15 -20 30 0 q15 -20 30 0 q15 -20 30 0" fill="none" stroke="#c9963f" stroke-width="5"/>
+  <text x="100" y="255" fill="#333333" font-family="Georgia, serif" font-size="18" text-anchor="middle">Shepherd&#8217;s pie</text>
+</svg>
