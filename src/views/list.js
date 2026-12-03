@@ -9,7 +9,9 @@ function sdbRenderList(parent, rs, info, shaped, env) {
     const li = ul.createEl('li', { cls: 'sdb-list-item' });
     if (env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined) {
       li.addClass('sdb-open-row');
-      li.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
+      const open = () => env.edit.openRow(rs.mainTable, row.pk);
+      li.addEventListener('click', open);
+      sdbActivatable(li, open);
     }
     if (first !== undefined) sdbRenderViewCell(li.createSpan({ cls: 'sdb-list-title' }), rs, info, row, first, env);
     const shown = secondary.filter((c) => sdbHasValue(row.cells[c]) || row.cells[c] === false);

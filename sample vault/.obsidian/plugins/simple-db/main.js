@@ -9926,6 +9926,33 @@ function sdbValidateViews(db) {
     if (problem) db.problems.push(sdbProblem('warning', 'view', `Saved view '${v.name}': ${problem}`, v.pos, ['views', v.name]));
   }
 }
+/* @src src/ui/a11y.js */
+// Keyboard and screen-reader helpers (SPEC §9 "Keyboard, screen readers and touch", DESIGN §12).
+
+let sdbIdCount = 0;
+
+/** A new element id, unique in the whole plugin: `${prefix}-${n}`. */
+function sdbNextId(prefix) {
+  sdbIdCount += 1;
+  return `${prefix}-${sdbIdCount}`;
+}
+
+/**
+ * Make el reachable with Tab and let Enter or Space act as a tap. Only keys aimed at el itself count, so keys typed
+ * in an input inside it (an inline editor) don't act again. role is set only when given: a cell, header, list item
+ * or card keeps its own meaning.
+ */
+function sdbActivatable(el, fn, role) {
+  el.setAttr('tabindex', '0');
+  if (role) el.setAttr('role', role);
+  el.addEventListener('keydown', (e) => {
+    if (e.target !== el || sdbComposing(e)) return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    fn(e);
+  });
+  return el;
+}
 /* @src src/views/display.js */
 // Display values (SPEC §8 "How values display"): the text a value shows in a view or template. A ref shows its
 // target's display field, dates use the date format setting, lists join with ", ", and a bad value kept by M1 shows
@@ -10241,6 +10268,7 @@ function sdbImagePlaceholder(parent, size, problem, before) {
   span.addClass('sdb-img-missing');
   sdbSizeImage(span, size);
   span.setAttr('title', problem);
+  span.setAttr('role', 'img');
   span.setAttr('aria-label', problem);
   setIcon(span, 'image-off');
   if (before) parent.insertBefore(span, before);
@@ -10356,7 +10384,10 @@ function sdbRenderTable(parent, rs, info, shaped, env, onSort) {
     const sorted = shaped.sort && shaped.sort.key === key;
     const th = head.createEl('th', { text: rs.columns[c].label + (sorted ? (shaped.sort.desc ? ' ▼' : ' ▲') : '') });
     th.addClass('sdb-sortable');
-    th.addEventListener('click', () => onSort && onSort(key));
+    if (sorted) th.setAttr('aria-sort', shaped.sort.desc ? 'descending' : 'ascending');
+    const sort = () => onSort && onSort(key);
+    th.addEventListener('click', sort);
+    sdbActivatable(th, sort);
   }
   const withMenu = edit && shaped.rows.some((r) => r.pk !== null && r.pk !== undefined);
   if (withMenu) head.createEl('th', { cls: 'sdb-row-menu-head' });
@@ -10399,17 +10430,22 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
         e.stopPropagation();
         edit.openRow(info.field.options.table, value);
       });
+      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button');
     }
   }
   // An image isn't edited in place: the row form has the image chooser and preview.
   if (inPlace && info.field && info.field.type === 'image') {
     td.addClass('sdb-open-row');
-    td.addEventListener('click', () => edit.openRow(edit.table, row.pk));
+    const open = () => edit.openRow(edit.table, row.pk);
+    td.addEventListener('click', open);
+    sdbActivatable(td, open);
     return;
   }
   if (inPlace) {
     td.addClass('sdb-editable');
-    td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));
+    const start = () => sdbEditCell(td, info, value, row, column, env);
+    td.addEventListener('click', start);
+    sdbActivatable(td, start);
   }
 }
 
@@ -10419,7 +10455,9 @@ function sdbOpenJoinedRow(td, row, source, edit) {
   const key = row.keys[source.alias];
   if (key !== null && key !== undefined) {
     td.addClass('sdb-open-row');
-    td.addEventListener('click', () => edit.openRow(source.table, key));
+    const open = () => edit.openRow(source.table, key);
+    td.addEventListener('click', open);
+    sdbActivatable(td, open);
   }
   return true;
 }
@@ -10435,7 +10473,9 @@ function sdbRenderList(parent, rs, info, shaped, env) {
     const li = ul.createEl('li', { cls: 'sdb-list-item' });
     if (env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined) {
       li.addClass('sdb-open-row');
-      li.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
+      const open = () => env.edit.openRow(rs.mainTable, row.pk);
+      li.addEventListener('click', open);
+      sdbActivatable(li, open);
     }
     if (first !== undefined) sdbRenderViewCell(li.createSpan({ cls: 'sdb-list-title' }), rs, info, row, first, env);
     const shown = secondary.filter((c) => sdbHasValue(row.cells[c]) || row.cells[c] === false);
@@ -10461,7 +10501,9 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
     const card = grid.createDiv({ cls: 'sdb-card' });
     if (env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined) {
       card.addClass('sdb-open-row');
-      card.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
+      const open = () => env.edit.openRow(rs.mainTable, row.pk);
+      card.addEventListener('click', open);
+      sdbActivatable(card, open);
       const menu = card.createEl('button', { cls: 'sdb-card-menu', text: '⋯', attr: { 'aria-label': 'Row menu' } });
       menu.addEventListener('click', (e) => {
         e.stopPropagation();

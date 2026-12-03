@@ -14,7 +14,10 @@ function sdbRenderTable(parent, rs, info, shaped, env, onSort) {
     const sorted = shaped.sort && shaped.sort.key === key;
     const th = head.createEl('th', { text: rs.columns[c].label + (sorted ? (shaped.sort.desc ? ' ▼' : ' ▲') : '') });
     th.addClass('sdb-sortable');
-    th.addEventListener('click', () => onSort && onSort(key));
+    if (sorted) th.setAttr('aria-sort', shaped.sort.desc ? 'descending' : 'ascending');
+    const sort = () => onSort && onSort(key);
+    th.addEventListener('click', sort);
+    sdbActivatable(th, sort);
   }
   const withMenu = edit && shaped.rows.some((r) => r.pk !== null && r.pk !== undefined);
   if (withMenu) head.createEl('th', { cls: 'sdb-row-menu-head' });
@@ -57,17 +60,22 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
         e.stopPropagation();
         edit.openRow(info.field.options.table, value);
       });
+      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button');
     }
   }
   // An image isn't edited in place: the row form has the image chooser and preview.
   if (inPlace && info.field && info.field.type === 'image') {
     td.addClass('sdb-open-row');
-    td.addEventListener('click', () => edit.openRow(edit.table, row.pk));
+    const open = () => edit.openRow(edit.table, row.pk);
+    td.addEventListener('click', open);
+    sdbActivatable(td, open);
     return;
   }
   if (inPlace) {
     td.addClass('sdb-editable');
-    td.addEventListener('click', () => sdbEditCell(td, info, value, row, column, env));
+    const start = () => sdbEditCell(td, info, value, row, column, env);
+    td.addEventListener('click', start);
+    sdbActivatable(td, start);
   }
 }
 
@@ -77,7 +85,9 @@ function sdbOpenJoinedRow(td, row, source, edit) {
   const key = row.keys[source.alias];
   if (key !== null && key !== undefined) {
     td.addClass('sdb-open-row');
-    td.addEventListener('click', () => edit.openRow(source.table, key));
+    const open = () => edit.openRow(source.table, key);
+    td.addEventListener('click', open);
+    sdbActivatable(td, open);
   }
   return true;
 }

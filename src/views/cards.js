@@ -9,7 +9,9 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
     const card = grid.createDiv({ cls: 'sdb-card' });
     if (env.edit && env.edit.canEdit && row.pk !== null && row.pk !== undefined) {
       card.addClass('sdb-open-row');
-      card.addEventListener('click', () => env.edit.openRow(rs.mainTable, row.pk));
+      const open = () => env.edit.openRow(rs.mainTable, row.pk);
+      card.addEventListener('click', open);
+      sdbActivatable(card, open);
       const menu = card.createEl('button', { cls: 'sdb-card-menu', text: '⋯', attr: { 'aria-label': 'Row menu' } });
       menu.addEventListener('click', (e) => {
         e.stopPropagation();

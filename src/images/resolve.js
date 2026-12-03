@@ -32,6 +32,7 @@ function sdbImagePlaceholder(parent, size, problem, before) {
   span.addClass('sdb-img-missing');
   sdbSizeImage(span, size);
   span.setAttr('title', problem);
+  span.setAttr('role', 'img');
   span.setAttr('aria-label', problem);
   setIcon(span, 'image-off');
   if (before) parent.insertBefore(span, before);

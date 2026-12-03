@@ -34,6 +34,7 @@
     "src/query/executor.js",
     "src/query/refs.js",
     "src/block-config.js",
+    "src/ui/a11y.js",
     "src/views/display.js",
     "src/template.js",
     "src/views/shape.js",
