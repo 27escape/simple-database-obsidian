@@ -68,3 +68,11 @@ test('touch targets and focus rings', () => {
   for (const s of ['.sdb-open-row', '.sdb-editable', '.sdb-sortable']) assert.ok(ring.selectors.includes(`${s}:focus-visible`), s);
   for (const f of o.css) assert.ok(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').length <= 500, `${f} is over 500 lines`);
 });
+
+test('the README\'s example database loads without problems', () => {
+  const { sdbLoadDatabase } = load(['sdbLoadDatabase']);
+  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const yaml = readme.match(/```yaml\n([\s\S]*?)\n```/)[1];
+  const db = sdbLoadDatabase(yaml, 'library', 'Databases/library.yaml');
+  assert.deepEqual(plain(db.problems.map((p) => p.message)), []);
+});

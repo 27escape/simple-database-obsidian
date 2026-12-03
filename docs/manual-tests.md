@@ -194,3 +194,37 @@ Open [[Welcome]].
 On a phone:
 
 - [ ] [[Store]] scrolls and pages smoothly; the Recipes cards fit the screen.
+
+## Keyboard, screen readers and phones (M11)
+
+Before the first release, on desktop with the keyboard only (no mouse or trackpad):
+
+- [ ] In [[Views]], Tab reaches each header of the table block; Enter sorts by it (▲, ▼, off) and a focus ring shows
+      where you are.
+- [ ] In [[Editing]], Tab to a title cell and press Enter: the inline editor opens; Enter saves, and focus doesn't
+      reopen the editor. Tab to a list row or a card and press Space: the form opens.
+- [ ] Add row: in the author picker, type `ter`, press Down, then Enter: Terry Pratchett is chosen and the form stays
+      open. Enter with nothing highlighted saves the form (when it's valid).
+- [ ] Press Up from the picker's search box: "New authors…" is highlighted; Enter opens the nested form.
+- [ ] In a new author's `note` field, type `le`, press Down and Enter: the note is picked. Type again and press
+      Escape: the suggestions close and the form stays; Escape again closes the form.
+- [ ] Open database list: Up and Down move the highlight, Enter adds a row.
+
+With a screen reader (VoiceOver on macOS, then VoiceOver on iOS and TalkBack on Android):
+
+- [ ] In the books form, each field is read with its name ("title, edit text"; "status, pop-up button").
+- [ ] Type `99` as the year: the field is read as invalid with "must be at least 1000".
+- [ ] Try to save over a changed file (as in the M5 checks): the form's error line is announced.
+- [ ] In the author picker, Down reads each author as an option, and the chosen one as selected.
+- [ ] A sorted header is read as sorted ascending or descending; a missing cover is read as an image with its reason.
+
+On iOS (iPhone) and on Android, run every "On a phone" item in the sections above, then:
+
+- [ ] The bar's Edit schema and Export CSV buttons, the banner's Validate database, table headers, note suggestions
+      and the buttons in the delete, conflict, Validate, CSV and New database dialogs are all easy to tap.
+- [ ] Light and dark themes both look right on the phone too.
+
+Before running `tools/release.sh 0.1.0`:
+
+- [ ] `tools/release.sh 0.1.0 --dry-run` ends with `Done: Simple DB 0.1.0`.
+- [ ] [[README]] (in `Guide/`) and `docs/release-notes/0.1.0.md` read right.

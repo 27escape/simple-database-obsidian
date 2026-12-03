@@ -7,7 +7,7 @@ it when something here changes.
 
 - SPEC.md and DESIGN.md agreed (1 December 2026), reviewed with the paad skills. DESIGN.md brought in line with the
   SPEC pushback decisions (1 December 2026).
-- M0 (scaffold and tools) in progress: `tools/`, the release workflow and a placeholder plugin that loads.
+- M0 (scaffold and tools) done: `tools/`, the release workflow and a placeholder plugin that loads.
 - M1 (core model) done (1 December 2026), on branch `m1-core-model`: the vendored YAML library, field types,
   parsing with positions, schema and row validation with primary-key repair, limits and status, and the
   deterministic serializer with its golden file. The sample vault has `Databases/library.yaml` (SPEC §11).
@@ -67,23 +67,28 @@ it when something here changes.
   `music.yaml` from `tools/chinook/convert.mjs` (release v1.4.5's JSON, pinned by SHA-256; 498 tracks); example notes
   Contacts, Projects, Recipes, Problems and Store; `Welcome.md` rewritten; sample tests for every field type, the
   broken files, Welcome's links and the Chinook counts. Design: `docs/superpowers/specs/2026-12-02-m10-sample-content-design.md`.
-- Not released. The manifest says 0.0.1 and `minAppVersion` 1.5.0: check that against the APIs used before the
-  first release.
+- M11 (mobile and release) code done (3 December 2026), on `m6-schema-editor`: keyboard reach for sort headers,
+  cells, list rows, cards and ref links (`src/ui/a11y.js`); the ref picker, link suggestions and database list as
+  listboxes worked with the arrow keys; form labels tied to inputs and errors to fields, error lines announced;
+  44 px touch targets and focus rings in `src/styles-touch.css`; `minAppVersion` 1.5.7 (for
+  `getAvailablePathForAttachment`, checked by `test/build.test.mjs`); the user README; `docs/release-notes/0.1.0.md`;
+  the M11 section of `docs/manual-tests.md`. Plan: `docs/superpowers/plans/2026-12-03-m11-mobile-release.md`. The
+  id `simple-db` and name "Simple DB" are free in the community list (checked 3 December 2026).
+- Not released. The manifest says 0.0.1; `tools/release.sh 0.1.0` sets 0.1.0.
 
 ## Next
 
-- M11 (mobile and release) from DESIGN.md §15: iOS and Android pass, accessibility pass, README, release notes,
-  first release with `tools/release.sh`. Not started.
-  Notes carried over:
-  - Known M8 gaps: renaming or moving an image file doesn't update links in database files (Obsidian only rewrites
-    links in notes), so the cover shows the placeholder until edited; only the row form triggers download and store
-    (inline edits don't edit images, and CSV import doesn't download them: SPEC §9 says to run Download web images
-    afterwards).
-  - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
-  - Small gaps left after the 2 December 2026 sweep: the choice select saves on pick and no other select exists, so
-    nothing to do there; touch fixes and the comma and IME handling still need trying on a real phone (checklist).
+- Kevin's manual pass: the whole of `docs/manual-tests.md` on desktop, then the "On a phone" items and the M11
+  section on iOS and Android (touch fixes, comma and IME handling in tags, screen readers).
+- Then the first release: `tools/release.sh 0.1.0` (fast-forwards `main`, tags, pushes, publishes the draft).
+- Later: submit to the community list (a pull request to `obsidianmd/obsidian-releases`).
+- Known gaps, in the README's Known limits: renaming or moving an image file doesn't update links in database files
+  (Obsidian only rewrites links in notes); only the row form triggers download and store (inline edits don't edit
+  images, and CSV import doesn't download them: SPEC §9 says to run Download web images afterwards).
+- `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
 
 ## Checks before a release
 
 - `node tools/build.mjs && node --test test/*.test.mjs && node tools/check.mjs`
-- The manual checklist in `docs/manual-tests.md` on desktop and one phone (once it exists).
+- The manual checklist in `docs/manual-tests.md` on desktop and one phone.
+- `tools/release.sh X.Y.Z --dry-run` first.
