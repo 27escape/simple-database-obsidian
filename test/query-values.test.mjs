@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const names = ['sdbKindOf', 'sdbValueFits', 'sdbCompareKind', 'sdbSortCompare', 'sdbDateTimeKey', 'sdbTodayString', 'sdbNowString', 'sdbLoadDatabase'];
 const V = load(names);
-const db = V.sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const db = V.sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.sdb');
 const kind = (t, f) => V.sdbKindOf(db.tables.get(t).fields.find((x) => x.name === f), db);
 test('kinds from field types', () => {
   assert.deepEqual(['id', 'title', 'author_id', 'year', 'genre', 'status', 'owned', 'rating'].map((f) => kind('books', f)),

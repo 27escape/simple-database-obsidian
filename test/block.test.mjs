@@ -7,7 +7,7 @@ const { SimpleDbPlugin, SdbBlock } = load(['SimpleDbPlugin', 'SdbBlock']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const setup = async (body, files = {}) => {
   const note = `Intro\n\n\`\`\`sdb\n${body}\`\`\`\n`;
-  const { app, log } = fakeApp({ 'Databases/library.yaml': lib, 'Notes/n.md': note, ...files });
+  const { app, log } = fakeApp({ 'Databases/library.sdb': lib, 'Notes/n.md': note, ...files });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   const el = fakeDocument.createElement('div');
@@ -35,12 +35,12 @@ test('errors stay inside the block', async () => {
   }
 });
 test('an unparseable database file shows the can\'t-be-read message', async () => {
-  const { el } = await setup('db: broken\nsql: SELECT x FROM t\n', { 'Databases/broken.yaml': 'tables: [\n' });
-  assert.match(textOf(find(el, '.sdb-error')), /^broken\.yaml can't be read: line \d+, column \d+: /);
+  const { el } = await setup('db: broken\nsql: SELECT x FROM t\n', { 'Databases/broken.sdb': 'tables: [\n' });
+  assert.match(textOf(find(el, '.sdb-error')), /^broken\.sdb can't be read: line \d+, column \d+: /);
 });
 test('a read-only database still renders, under a banner, and the switcher writes nothing', async () => {
-  const { el, app } = await setup('db: library\nsql: SELECT title FROM books\n', { 'Databases/library.yaml': lib.replace('on_delete: restrict', 'on_delete: cascade') });
-  assert.match(textOf(find(el, '.sdb-banner')), /^library\.yaml has problems, so it can't be changed: /);
+  const { el, app } = await setup('db: library\nsql: SELECT title FROM books\n', { 'Databases/library.sdb': lib.replace('on_delete: restrict', 'on_delete: cascade') });
+  assert.match(textOf(find(el, '.sdb-banner')), /^library\.sdb has problems, so it can't be changed: /);
   assert.equal(findAll(el, 'tr').length, 5);
   click(findAll(el, 'button.sdb-switch')[1]);
   await new Promise((r) => setTimeout(r, 10));
@@ -74,13 +74,13 @@ test('template without a template shows the hint and keeps the view', async () =
 });
 test('an outside change to the database re-renders; unload stops listening', async () => {
   const { el, app, block } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id\n');
-  app.vault.set('Databases/library.yaml', lib.replace('Guards! Guards!', 'Mort'));
-  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  app.vault.set('Databases/library.sdb', lib.replace('Guards! Guards!', 'Mort'));
+  await app.vault.trigger('modify', new TFile('Databases/library.sdb'));
   await block.rendering;
   assert.equal(textOf(findAll(findAll(el, 'tr')[3], 'td')[0]), 'Mort');
   block.unload();
-  app.vault.set('Databases/library.yaml', lib);
-  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  app.vault.set('Databases/library.sdb', lib);
+  await app.vault.trigger('modify', new TFile('Databases/library.sdb'));
   assert.equal(textOf(findAll(findAll(el, 'tr')[3], 'td')[0]), 'Mort');
 });
 test('a template note is read and followed', async () => {
@@ -127,14 +127,14 @@ test('a header sort on a column that goes away is dropped, not an error', async 
   const { el, app, block } = await setup('db: library\nsql: SELECT * FROM books\n');
   click(findAll(el, 'th')[7]); // rating
   await block.rendering;
-  app.vault.set('Databases/library.yaml', lib.replace(/rating/g, 'score'));
-  await app.vault.trigger('modify', new TFile('Databases/library.yaml'));
+  app.vault.set('Databases/library.sdb', lib.replace(/rating/g, 'score'));
+  await app.vault.trigger('modify', new TFile('Databases/library.sdb'));
   await block.rendering;
   assert.equal(findAll(el, '.sdb-error').length, 0);
   assert.equal(findAll(el, 'table.sdb-table').length, 1);
 });
 test('MIN and MAX of a date show in the date format, and aggregates are not editable', async () => {
-  const { app } = fakeApp({ 'Databases/library.yaml': lib });
+  const { app } = fakeApp({ 'Databases/library.sdb': lib });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   p.settings.dateFormat = 'DD/MM/YYYY';

@@ -4,7 +4,7 @@ import { libWithCovers } from './covers.mjs';
 import { load, plain, fakeApp, find, findAll, textOf, click, dispatch, notices, web } from './load.mjs';
 
 const { SimpleDbPlugin, sdbDownloadRowImages } = load(['SimpleDbPlugin', 'sdbDownloadRowImages']);
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
@@ -132,5 +132,5 @@ test('command on a read-only database', async () => {
   await p.onload();
   cmd(p).callback();
   await choose(app, 'library');
-  assert.match(notices[0], /^library\.yaml has problems, so it can't be changed/);
+  assert.match(notices[0], /^library\.sdb has problems, so it can't be changed/);
 });

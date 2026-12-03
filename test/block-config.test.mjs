@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const { sdbParseBlock, sdbResolveBlock, sdbLoadDatabase } = load(['sdbParseBlock', 'sdbResolveBlock', 'sdbLoadDatabase']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = sdbLoadDatabase(lib, 'library', 'Databases/library.yaml');
+const db = sdbLoadDatabase(lib, 'library', 'Databases/library.sdb');
 const msg = (src) => sdbParseBlock(src).message;
 test('a good block', () => {
   const r = sdbParseBlock('db: library\nsql: >\n  SELECT title\n  -- note\n  FROM books\nparams:\n  country: UK\nview: cards\nfields: [title]\n');
@@ -39,7 +39,7 @@ test('resolve: saved query, layout and merge order', () => {
   assert.equal(b('db: library\nsql: SELECT 1\nlayout: nope\n').message, "No saved view 'nope' in library");
 });
 test('saved views are checked on load, as warnings', () => {
-  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    feilds: [title]'), 'library', 'l.yaml');
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    feilds: [title]'), 'library', 'l.sdb');
   assert.deepEqual(plain(d.problems.map((p) => [p.severity, p.kind, p.message])),
     [['warning', 'view', "Saved view 'reading_list': Unknown key 'feilds'; did you mean 'fields'?"]]);
 });
@@ -47,17 +47,17 @@ test('image_size accepts sizes and pixel heights', () => {
   const m = 'image_size must be small, medium, large or a height in pixels from 16 to 1000';
   for (const v of ['small', 'medium', 'large', '16', '1000']) assert.equal(sdbParseBlock(`db: x\nquery: q\nimage_size: ${v}\n`).ok, true, v);
   for (const v of ['huge', '15', '1001', '2.5', '"120"']) assert.equal(msg(`db: x\nquery: q\nimage_size: ${v}\n`), m, v);
-  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: big'), 'library', 'l.yaml');
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: big'), 'library', 'l.sdb');
   assert.deepEqual(plain(d.problems.map((p) => [p.severity, p.kind, p.message])), [['warning', 'view', `Saved view 'reading_list': ${m}`]]);
 });
 test('image_size in a saved view reaches the block', () => {
-  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: 90'), 'library', 'l.yaml');
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: [title, author, status, rating]\n    image_size: 90'), 'library', 'l.sdb');
   assert.deepEqual(plain(d.problems), []);
   const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
   assert.equal(r.settings.image_size, 90);
 });
 test('a bad saved view used through layout: says which view and what is wrong', () => {
-  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: title'), 'library', 'l.yaml');
+  const d = sdbLoadDatabase(lib.replace('    fields: [title, author, status, rating]', '    fields: title'), 'library', 'l.sdb');
   const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
   assert.deepEqual(plain(r), { ok: false, message: "Saved view 'reading_list' in library: fields must be a list of field names, such as [title, year]" });
 });

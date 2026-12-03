@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch } from './load.mjs';
 
 const { sdbCreateControl, sdbLoadDatabase } = load(['sdbCreateControl', 'sdbLoadDatabase']);
-const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.sdb');
 const field = (t, f) => db.tables.get(t).fields.find((x) => x.name === f);
 const ctl = (t, f, v) => { const el = fakeDocument.createElement('div'); return { el, c: sdbCreateControl(el, field(t, f), v, { db, app: fakeApp({}).app, settings: { dateFormat: 'YYYY-MM-DD' } }) }; };
 test('text and number read what is typed', () => {
@@ -95,7 +95,7 @@ test('tags: Enter while an input method is composing is left to it', () => {
   }
 });
 test('multichoice: ticked options in options order', () => {
-  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      m: { type: multichoice, options: [a, b, c] }\n    rows: []\n', 't', 't.yaml');
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      m: { type: multichoice, options: [a, b, c] }\n    rows: []\n', 't', 't.sdb');
   const el = fakeDocument.createElement('div');
   const c = sdbCreateControl(el, d.tables.get('t').fields[1], ['c'], { db: d, app: fakeApp({}).app, settings: {} });
   const boxes = findAll(el, 'input');
@@ -113,7 +113,7 @@ test('a number with a thousands comma is kept as typed, not read as a decimal', 
 
 // SPEC §4, 1 Dec 2026: one date input; link fields suggest notes.
 test('a datetime is one input, stored with a space', () => {
-  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.yaml');
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.sdb');
   const el = fakeDocument.createElement('div');
   const c = sdbCreateControl(el, d.tables.get('t').fields[1], '2026-12-01 09:30', { db: d, app: fakeApp({}).app, settings: {} });
   const input = find(el, 'input.sdb-date');
@@ -124,7 +124,7 @@ test('a datetime is one input, stored with a space', () => {
   assert.equal(c.getValue(), '');
 });
 test('a link field suggests notes, stores [[Note]], and allows notes that don\'t exist', () => {
-  const { app } = fakeApp({ 'People/Le Guin.md': '', 'People/Pratchett.md': '', 'Databases/library.yaml': '' });
+  const { app } = fakeApp({ 'People/Le Guin.md': '', 'People/Pratchett.md': '', 'Databases/library.sdb': '' });
   const el = fakeDocument.createElement('div');
   const c = sdbCreateControl(el, field('authors', 'note'), '[[Le Guin]]', { db, app, settings: {} });
   const input = find(el, 'input.sdb-link-input');
@@ -154,14 +154,14 @@ test('a half-typed date or datetime is a problem, not an empty value', () => {
   input.validity = { badInput: false };
   input.value = '1930-01-02';
   assert.equal(c.problem(), null);
-  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.yaml');
+  const d = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 1\n    fields:\n      id: { type: autoindex }\n      at: { type: datetime }\n    rows: []\n', 't', 't.sdb');
   const el2 = fakeDocument.createElement('div');
   const c2 = sdbCreateControl(el2, d.tables.get('t').fields[1], null, { db: d, app: fakeApp({}).app, settings: {} });
   find(el2, 'input.sdb-date').validity = { badInput: true };
   assert.equal(c2.problem(), 'Finish the date and time, or clear them');
 });
 test('ref picker: a date display field uses the date format', () => {
-  const d = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8').replace('display: name', 'display: born'), 'library', 'l.yaml');
+  const d = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8').replace('display: name', 'display: born'), 'library', 'l.sdb');
   const el = fakeDocument.createElement('div');
   sdbCreateControl(el, d.tables.get('books').fields.find((f) => f.name === 'author_id'), 1, { db: d, app: fakeApp({}).app, settings: { dateFormat: 'DD/MM/YYYY' } });
   assert.equal(textOf(findAll(el, '.sdb-ref-option')[0]), '21/10/1929');

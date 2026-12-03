@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const { sdbParseQuery, sdbBindQuery, sdbQueryErrorText, sdbLoadDatabase } = load(['sdbParseQuery', 'sdbBindQuery', 'sdbQueryErrorText', 'sdbLoadDatabase']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = sdbLoadDatabase(lib, 'library', 'l.yaml');
+const db = sdbLoadDatabase(lib, 'library', 'l.sdb');
 const B = (sql) => sdbBindQuery(db, sdbParseQuery(sql));
 const err = (sql) => { try { B(sql); } catch (e) { return sdbQueryErrorText(sql, e); } return null; };
 test('columns, labels and editability', () => {
@@ -50,7 +50,7 @@ test('errors name the place and give hints', () => {
 });
 
 test('SELECT * that would give two columns one name is an error, never a silent clash', () => {
-  const d = sdbLoadDatabase('version: 1\ntables:\n  a:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n      b_id: { type: ref, table: b }\n      b_name: { type: text }\n    rows:\n      - { id: 1, name: x, b_id: 1, b_name: SHADOW }\n  b:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n    rows:\n      - { id: 1, name: REAL }\n', 'd', 'd.yaml');
+  const d = sdbLoadDatabase('version: 1\ntables:\n  a:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n      b_id: { type: ref, table: b }\n      b_name: { type: text }\n    rows:\n      - { id: 1, name: x, b_id: 1, b_name: SHADOW }\n  b:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      name: { type: text }\n    rows:\n      - { id: 1, name: REAL }\n', 'd', 'd.sdb');
   const sql = 'SELECT * FROM a JOIN b ON a.b_id = b.id';
   let msg = null;
   try { sdbBindQuery(d, sdbParseQuery(sql)); } catch (e) { msg = sdbQueryErrorText(sql, e); }

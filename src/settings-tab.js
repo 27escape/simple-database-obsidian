@@ -2,10 +2,10 @@
 // per keystroke, so a half-typed folder is never indexed; only the found-file count follows the typing. The image
 // settings come after the display ones.
 
-/** How many .yaml and .yml files are in the folder or below it. */
+/** How many .sdb files are in the folder or below it. */
 function sdbCountDatabaseFiles(app, folder) {
   const prefix = folder + '/';
-  return app.vault.getFiles().filter((f) => f.path.startsWith(prefix) && /\.ya?ml$/.test(f.path)).length;
+  return app.vault.getFiles().filter((f) => f.path.startsWith(prefix) && /\.sdb$/.test(f.path)).length;
 }
 
 function sdbFileCountText(n) {

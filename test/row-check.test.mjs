@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbCheckRowValues, sdbLoadDatabase } = load(['sdbCheckRowValues', 'sdbLoadDatabase']);
-const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.sdb');
 const C = (values, pk = null, table = 'books') => plain(sdbCheckRowValues(db, table, values, pk));
 test('a good new row', () => {
   const r = C({ title: 'Mort', author_id: 2, year: 1987, genre: ['comedy'], status: 'read', owned: true, rating: 4.5, extra: 'x' });
@@ -24,7 +24,7 @@ test('empty values become null; optional fields may be empty', () => {
 });
 test('unique and key clashes, except with the row itself', () => {
   const t = 'version: 1\ntables:\n  c:\n    primary_key: code\n    fields:\n      code: { type: text, required: true, unique: true }\n      name: { type: text, unique: true }\n    rows:\n      - { code: UK, name: Britain }\n      - { code: US, name: States }\n';
-  const d = sdbLoadDatabase(t, 'c', 'c.yaml');
+  const d = sdbLoadDatabase(t, 'c', 'c.sdb');
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'US', name: 'Britain' }, null).errors), { code: 'already used by row US', name: 'already used by row UK' });
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'UK', name: 'Britain' }, 'UK').errors), {});
 });
@@ -34,7 +34,7 @@ test('text made only of spaces counts as empty', () => {
 });
 test('a text key is trimmed before it is checked and saved', () => {
   const t = 'version: 1\ntables:\n  c:\n    primary_key: code\n    fields:\n      code: { type: text, required: true }\n    rows:\n      - { code: UK }\n';
-  const d = sdbLoadDatabase(t, 'c', 'c.yaml');
+  const d = sdbLoadDatabase(t, 'c', 'c.sdb');
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: ' FR ' }, null)), { values: { code: 'FR' }, errors: {} });
   assert.deepEqual(plain(sdbCheckRowValues(d, 'c', { code: 'UK ' }, null).errors), { code: 'already used by row UK' });
 });

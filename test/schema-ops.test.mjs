@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const S = load(['sdbApplySchemaOps', 'sdbDescribeOp', 'sdbLoadDatabase', 'sdbSerialize']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const L = () => S.sdbLoadDatabase(lib, 'library', 'l.yaml');
+const L = () => S.sdbLoadDatabase(lib, 'library', 'l.sdb');
 const now = new Date(2026, 11, 1, 9, 0, 0);
 const A = (ops, updateQueries = true, db = L()) => { const r = S.sdbApplySchemaOps(db, ops, { now, updateQueries }); return { db, r, text: S.sdbSerialize(db) }; };
 test('rename a field: values, display, queries and views follow', () => {

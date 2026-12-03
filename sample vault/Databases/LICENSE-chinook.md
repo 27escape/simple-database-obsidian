@@ -1,6 +1,6 @@
 # Chinook licence
 
-`store.yaml` and `music.yaml` are converted from the Chinook sample database, release v1.4.5 of https://github.com/lerocha/chinook-database, trimmed as described in `tools/chinook/README.md`. Its licence:
+`store.sdb` and `music.sdb` are converted from the Chinook sample database, release v1.4.5 of https://github.com/lerocha/chinook-database, trimmed as described in `tools/chinook/README.md`. Its licence:
 
 Chinook Database
 --------------------------------------

@@ -5,7 +5,7 @@ import { load, fakeApp, find, findAll, textOf, click, dispatch } from './load.mj
 const { SdbPickModal } = load(['SdbPickModal']);
 
 const items = [
-  { label: 'library', detail: 'Databases/library.yaml', value: 'v1' },
+  { label: 'library', detail: 'Databases/library.sdb', value: 'v1' },
   { label: 'contacts', value: 'v2' },
 ];
 
@@ -89,8 +89,8 @@ test('the help lists the keys for every action given', () => {
 });
 
 test('detail and warning show in smaller text', () => {
-  const t = open({ items: [{ label: 'library', detail: 'Databases/library.yaml', warning: 'Read-only', value: 1 }] });
-  assert.equal(textOf(find(t.m.contentEl, '.sdb-pick-detail')), 'Databases/library.yaml');
+  const t = open({ items: [{ label: 'library', detail: 'Databases/library.sdb', warning: 'Read-only', value: 1 }] });
+  assert.equal(textOf(find(t.m.contentEl, '.sdb-pick-detail')), 'Databases/library.sdb');
   assert.equal(textOf(find(t.m.contentEl, '.sdb-pick-warning')), 'Read-only');
 });
 

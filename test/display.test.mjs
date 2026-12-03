@@ -6,7 +6,7 @@ import { load, plain } from './load.mjs';
 const N = ['sdbHasValue', 'sdbFormatDate', 'sdbColumnInfo', 'sdbCellText', 'sdbParseLink', 'sdbRunQuery', 'sdbLoadDatabase'];
 const D = load(N);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = D.sdbLoadDatabase(lib, 'library', 'l.yaml');
+const db = D.sdbLoadDatabase(lib, 'library', 'l.sdb');
 test('has value', () => {
   assert.deepEqual([null, '', false, [], 0, 'x', ['a'], true].map(D.sdbHasValue), [false, false, false, false, true, true, true, true]);
 });
@@ -23,7 +23,7 @@ test('cell text by type', () => {
   assert.deepEqual(plain(row(1).slice(2, 5)), ['sci-fi, fantasy', '✓', '']);
 });
 test('bad values show as typed, marked bad', () => {
-  const bad = D.sdbLoadDatabase(lib.replace('author_id: 2, year: 1989', 'author_id: 9, year: soon'), 'l', 'l.yaml');
+  const bad = D.sdbLoadDatabase(lib.replace('author_id: 2, year: 1989', 'author_id: 9, year: soon'), 'l', 'l.sdb');
   const rs = D.sdbRunQuery(bad, 'SELECT year, author_id FROM books WHERE id = 3').result;
   const info = D.sdbColumnInfo(bad, rs);
   assert.deepEqual(plain(rs.rows[0].cells.map((v, c) => D.sdbCellText(info[c], v, 'YYYY-MM-DD'))), [{ text: 'soon', bad: true }, { text: '9', bad: true }]);
@@ -33,7 +33,7 @@ test('links', () => {
   assert.equal(D.sdbParseLink('Le Guin'), null);
 });
 test('a ref shown by a date field uses the date format', () => {
-  const d = D.sdbLoadDatabase(lib.replace(/display: name/, 'display: born'), 'l', 'l.yaml');
+  const d = D.sdbLoadDatabase(lib.replace(/display: name/, 'display: born'), 'l', 'l.sdb');
   const rs = D.sdbRunQuery(d, 'SELECT author_id FROM books WHERE id = 1').result;
   const info = D.sdbColumnInfo(d, rs, 'DD/MM/YYYY');
   assert.equal(D.sdbCellText(info[0], rs.rows[0].cells[0], 'DD/MM/YYYY').text, '21/10/1929');

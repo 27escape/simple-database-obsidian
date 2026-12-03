@@ -61,7 +61,7 @@ test('render: placeholder and error', () => {
 });
 
 async function block(body, extraFiles = {}, data) {
-  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libDefault(), ...extraFiles });
+  const { app } = fakeApp({ ...files, 'Databases/library.sdb': libDefault(), ...extraFiles });
   if (data) app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
@@ -83,7 +83,7 @@ test('block shows images', async () => {
 });
 
 test('blocked web images never reach src', async () => {
-  const { app } = fakeApp({ ...files, 'Databases/library.yaml': libDefault('https://e.com/c.png') });
+  const { app } = fakeApp({ ...files, 'Databases/library.sdb': libDefault('https://e.com/c.png') });
   app.pluginData = { blockWebImages: true };
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();

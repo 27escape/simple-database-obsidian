@@ -12795,10 +12795,10 @@ function sdbFolderOf(settings) {
 // per keystroke, so a half-typed folder is never indexed; only the found-file count follows the typing. The image
 // settings come after the display ones.
 
-/** How many .yaml and .yml files are in the folder or below it. */
+/** How many .sdb files are in the folder or below it. */
 function sdbCountDatabaseFiles(app, folder) {
   const prefix = folder + '/';
-  return app.vault.getFiles().filter((f) => f.path.startsWith(prefix) && /\.ya?ml$/.test(f.path)).length;
+  return app.vault.getFiles().filter((f) => f.path.startsWith(prefix) && /\.sdb$/.test(f.path)).length;
 }
 
 function sdbFileCountText(n) {
@@ -12979,10 +12979,10 @@ class SdbRegistry {
     this.emit(sdbDatabaseName(file.path));
   }
 
-  /** True for a .yaml or .yml file in the database folder or below it. */
+  /** True for a .sdb file in the database folder or below it. */
   isDatabasePath(path) {
     const folder = sdbFolderOf(this.getSettings());
-    return typeof path === 'string' && path.startsWith(folder + '/') && /\.ya?ml$/.test(path);
+    return typeof path === 'string' && path.startsWith(folder + '/') && /\.sdb$/.test(path);
   }
 
   /** Rebuild the name index from the vault's files. */
@@ -13052,9 +13052,9 @@ class SdbRegistry {
   }
 }
 
-/** The database name of a path: the file name without its .yaml or .yml extension. */
+/** The database name of a path: the file name without its .sdb extension. */
 function sdbDatabaseName(path) {
-  return String(path).split('/').pop().replace(/\.ya?ml$/, '');
+  return String(path).split('/').pop().replace(/\.sdb$/, '');
 }
 /* @src src/save-pipeline.js */
 // The save pipeline (DESIGN §6.3, SPEC §9 "Safe saving"): the one way a database file is written. The change is made
@@ -13372,14 +13372,14 @@ async function sdbExportBlock(plugin, block) {
 
 const SDB_NEW_DATABASE_TEXT = 'version: 1\n\ntables: {}\n';
 
-/** Create <folder>/<name>.yaml with version 1 and no tables (SPEC §10): { ok, path } or { ok: false, message }. */
+/** Create <folder>/<name>.sdb with version 1 and no tables (SPEC §10): { ok, path } or { ok: false, message }. */
 async function sdbCreateDatabase(plugin, name) {
   const n = String(name === undefined || name === null ? '' : name).trim();
   if (!SDB_NAME_RE.test(n)) return { ok: false, message: sdbSchemaBadName(n) };
   plugin.registry.index();
   if (plugin.registry.names.has(n)) return { ok: false, message: `There is already a database called ${n}` };
   const folder = sdbFolderOf(plugin.settings);
-  const path = `${folder}/${n}.yaml`;
+  const path = `${folder}/${n}.sdb`;
   const vault = plugin.app.vault;
   try {
     if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
@@ -13554,7 +13554,7 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'new-database',
     name: 'New database',
-    callback: () => new SdbNameModal(plugin.app, 'New database', 'Name, such as recipes (the file is <name>.yaml)', async (name) => {
+    callback: () => new SdbNameModal(plugin.app, 'New database', 'Name, such as recipes (the file is <name>.sdb)', async (name) => {
       const r = await sdbCreateDatabase(plugin, name);
       if (!r.ok) return r.message;
       new Notice(`Created ${r.path}`);

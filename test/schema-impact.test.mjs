@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const { sdbAnalyseSchemaOps, sdbLoadDatabase } = load(['sdbAnalyseSchemaOps', 'sdbLoadDatabase']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = sdbLoadDatabase(lib, 'library', 'l.yaml');
+const db = sdbLoadDatabase(lib, 'library', 'l.sdb');
 const ctx = { now: new Date(2026, 11, 1), updateQueries: true };
 const items = (ops, c = ctx) => plain(sdbAnalyseSchemaOps(db, ops, c).items.map((i) => [i.level, i.message]));
 test('remove a field: rows losing values, queries and views that break', () => {

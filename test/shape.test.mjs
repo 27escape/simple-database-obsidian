@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbShapeView, sdbColumnInfo, sdbRunQuery, sdbLoadDatabase } = load(['sdbShapeView', 'sdbColumnInfo', 'sdbRunQuery', 'sdbLoadDatabase']);
-const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.sdb');
 const rs = sdbRunQuery(db, 'SELECT id, title, year, rating, status, owned FROM books').result;
 const info = sdbColumnInfo(db, rs);
 const env = { rowsPerPage: 3, cardFallbackColumns: 5, isPhone: false };

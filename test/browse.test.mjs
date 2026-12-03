@@ -8,7 +8,7 @@ const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
 async function setup() {
-  const { app, log } = fakeApp({ 'Databases/library.yaml': lib });
+  const { app, log } = fakeApp({ 'Databases/library.sdb': lib });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.views = p.views;

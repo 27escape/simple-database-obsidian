@@ -5,7 +5,7 @@ import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispa
 
 const { SimpleDbPlugin } = load(['SimpleDbPlugin']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const show = async (body, dbText = lib) => {
   const note = `\`\`\`sdb\n${body}\`\`\`\n`;
   const { app } = fakeApp({ [P]: dbText, 'Notes/n.md': note });

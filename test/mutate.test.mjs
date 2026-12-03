@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const M = load(['sdbFindRow', 'sdbKeyIsReferenced', 'sdbDefaultValues', 'sdbInsertRow', 'sdbUpdateRow', 'sdbPlanDelete', 'sdbDeleteRow', 'sdbLoadDatabase', 'sdbSerialize']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const L = (t = lib) => M.sdbLoadDatabase(t, 'library', 'l.yaml');
+const L = (t = lib) => M.sdbLoadDatabase(t, 'library', 'l.sdb');
 const books = (db) => db.tables.get('books');
 test('insert gives the next id and moves next_id; tags grow', () => {
   const db = L();

@@ -6,7 +6,7 @@ import { load, plain } from './load.mjs';
 const { sdbParseCsv, sdbLoadDatabase, sdbCsvImportInto, sdbCsvPreview, sdbCsvSameOutcome, sdbInsertRow } = load(['sdbParseCsv', 'sdbLoadDatabase', 'sdbCsvImportInto', 'sdbCsvPreview', 'sdbCsvSameOutcome', 'sdbInsertRow']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const now = new Date(2026, 11, 2, 9, 30);
-const fresh = (text = lib) => sdbLoadDatabase(text, 'library', 'Databases/library.yaml');
+const fresh = (text = lib) => sdbLoadDatabase(text, 'library', 'Databases/library.sdb');
 const csv = (t) => sdbParseCsv(t).rows;
 const books = (db) => db.tables.get('books');
 const row = (db, id) => plain(books(db).rows.find((r) => r.values.id === id).values);
@@ -73,7 +73,7 @@ test('failing rows don\'t stop the others', () => {
 
 test('text keys must be new', () => {
   const y = 'version: 1\ntables:\n  codes:\n    primary_key: code\n    fields:\n      code: { type: text }\n      name: { type: text }\n    rows:\n      - { code: A1, name: x }\n';
-  const db = sdbLoadDatabase(y, 'c', 'c.yaml');
+  const db = sdbLoadDatabase(y, 'c', 'c.sdb');
   const r = plain(sdbCsvImportInto(db, 'codes', csv('code,name\nA1,y\nB2,z\nB2,w\n'), now));
   assert.deepEqual(r.rows.map((x) => x.errors), [['code: A1 is already used'], [], ['code: B2 is already used']]);
   assert.deepEqual(r.rows.map((x) => x.key), [null, 'B2', null]);

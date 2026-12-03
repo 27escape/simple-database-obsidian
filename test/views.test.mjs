@@ -6,7 +6,7 @@ import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click } from
 const N = ['sdbImageSize', 'sdbRenderTable', 'sdbRenderPager', 'sdbShapeView', 'sdbColumnInfo', 'sdbRunQuery', 'sdbLoadDatabase'];
 const V = load(N);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = V.sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'library', 'l.yaml');
+const db = V.sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'library', 'l.sdb');
 const { app } = fakeApp({});
 const env = { app, sourcePath: 'Notes/n.md', settings: { dateFormat: 'YYYY-MM-DD' }, isPhone: false };
 const run = (sql) => { const rs = V.sdbRunQuery(db, sql).result; return { rs, info: V.sdbColumnInfo(db, rs) }; };
@@ -44,7 +44,7 @@ test('pager only with more than one page', () => {
   assert.equal(textOf(find(el, '.sdb-pager')).includes('Page 1 of 2'), true);
 });
 test('a value with HTML in it stays text', () => {
-  const d = V.sdbLoadDatabase(lib.replace('title: Normal People', 'title: "<b>Normal</b>"'), 'l', 'l.yaml');
+  const d = V.sdbLoadDatabase(lib.replace('title: Normal People', 'title: "<b>Normal</b>"'), 'l', 'l.sdb');
   const rs = V.sdbRunQuery(d, 'SELECT title FROM books WHERE id = 5').result;
   const info = V.sdbColumnInfo(d, rs);
   const el = fakeDocument.createElement('div');

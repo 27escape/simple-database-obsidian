@@ -6,7 +6,7 @@ import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispa
 
 const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const start = async (files = {}) => {
   const { app } = fakeApp({ [P]: lib, ...files });
   app.modals = [];
@@ -56,7 +56,7 @@ test('a change on disk meanwhile asks; Reload keeps the form open and says so', 
   click(button(m, 'Save'));
   await new Promise((r) => setTimeout(r, 10));
   const ask = app.modals[app.modals.length - 1];
-  assert.equal(textOf(find(ask.contentEl, 'p')), 'library.yaml changed on disk since it was loaded');
+  assert.equal(textOf(find(ask.contentEl, 'p')), 'library.sdb changed on disk since it was loaded');
   click(findAll(ask.contentEl, 'button').find((b) => textOf(b) === 'Reload'));
   await m.saving;
   assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), "Reloaded from the file; your change wasn't saved");
@@ -169,7 +169,7 @@ test('validate lists errors then warnings, with lines', async () => {
   const { p } = await start({ [P]: lib.replace('on_delete: restrict', 'on_delete: cascade').replace('author_id: 3, year: 2018', 'author_id: 3, year: 99') });
   const m = p.openValidate('library');
   await m.ready;
-  assert.equal(textOf(m.titleEl), 'Problems in library.yaml');
+  assert.equal(textOf(m.titleEl), 'Problems in library.sdb');
   const items = findAll(m.contentEl, '.sdb-problem');
   assert.equal(items[0].hasClass('sdb-problem-error'), true);
   assert.match(textOf(items[0]), /^line \d+, column \d+: books\.author_id: on_delete: cascade isn't supported yet; only restrict is$/);

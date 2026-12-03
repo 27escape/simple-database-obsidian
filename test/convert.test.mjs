@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbConvertValue, sdbLoadDatabase } = load(['sdbConvertValue', 'sdbLoadDatabase']);
-const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.yaml');
+const db = sdbLoadDatabase(fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8'), 'library', 'l.sdb');
 const F = (type, options = {}) => ({ name: 'x', type, options, required: false, unique: false });
 const C = (v, type, options) => plain(sdbConvertValue(v, F(type, options), db));
 test('to numbers', () => {

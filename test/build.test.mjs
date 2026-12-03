@@ -73,6 +73,6 @@ test('the README\'s example database loads without problems', () => {
   const { sdbLoadDatabase } = load(['sdbLoadDatabase']);
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const yaml = readme.match(/```yaml\n([\s\S]*?)\n```/)[1];
-  const db = sdbLoadDatabase(yaml, 'library', 'Databases/library.yaml');
+  const db = sdbLoadDatabase(yaml, 'library', 'Databases/library.sdb');
   assert.deepEqual(plain(db.problems.map((p) => p.message)), []);
 });

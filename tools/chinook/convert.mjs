@@ -1,4 +1,4 @@
-// Builds the Chinook samples (sample vault/Databases/store.yaml, music.yaml, LICENSE-chinook.md) from the pinned
+// Builds the Chinook samples (sample vault/Databases/store.sdb, music.sdb, LICENSE-chinook.md) from the pinned
 // release's ChinookData.json (DESIGN §14.2). Run: node tools/chinook/convert.mjs
 // The conversion itself (sdbChinookConvert) is pure and tested on a small extract in test/chinook.test.mjs.
 import fs from 'node:fs';
@@ -94,8 +94,8 @@ const QUERIES = {
 /** The database text in Simple DB's written form; throws naming the first problem. */
 function writeDatabase(name, tables) {
   const text = P.YAML.stringify({ version: 1, tables, queries: QUERIES[name] }, { aliasDuplicateObjects: false });
-  const db = P.sdbLoadDatabase(text, name, `Databases/${name}.yaml`);
-  if (db.problems.length) throw new Error(`${name}.yaml: ${P.sdbProblemText(db.problems[0])}`);
+  const db = P.sdbLoadDatabase(text, name, `Databases/${name}.sdb`);
+  if (db.problems.length) throw new Error(`${name}.sdb: ${P.sdbProblemText(db.problems[0])}`);
   return P.sdbSerialize(db);
 }
 
@@ -142,9 +142,9 @@ async function main() {
   if (!res.ok) throw new Error(`Licence download failed: ${res.status}`);
   const licence = await res.text();
   const out = path.join(root, 'sample vault', 'Databases');
-  fs.writeFileSync(path.join(out, 'store.yaml'), r.store);
-  fs.writeFileSync(path.join(out, 'music.yaml'), r.music);
-  fs.writeFileSync(path.join(out, 'LICENSE-chinook.md'), `# Chinook licence\n\n\`store.yaml\` and \`music.yaml\` are converted from the Chinook sample database, release ${CHINOOK_SOURCE.tag} of https://github.com/lerocha/chinook-database, trimmed as described in \`tools/chinook/README.md\`. Its licence:\n\n${licence.trim()}\n`);
+  fs.writeFileSync(path.join(out, 'store.sdb'), r.store);
+  fs.writeFileSync(path.join(out, 'music.sdb'), r.music);
+  fs.writeFileSync(path.join(out, 'LICENSE-chinook.md'), `# Chinook licence\n\n\`store.sdb\` and \`music.sdb\` are converted from the Chinook sample database, release ${CHINOOK_SOURCE.tag} of https://github.com/lerocha/chinook-database, trimmed as described in \`tools/chinook/README.md\`. Its licence:\n\n${licence.trim()}\n`);
   console.log(Object.entries(r.counts).map(([t, n]) => `${t}: ${n}`).join('\n'));
 }
 

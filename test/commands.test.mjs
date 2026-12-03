@@ -9,7 +9,7 @@ const films = 'version: 1\ntables:\n  films:\n    fields:\n      id: { type: aut
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
 async function setup(data) {
-  const { app } = fakeApp({ 'Databases/library.yaml': lib });
+  const { app } = fakeApp({ 'Databases/library.sdb': lib });
   if (data) app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
@@ -44,10 +44,10 @@ test('static command ids', async () => {
 
 test('quick entry follows the folder', async () => {
   const { app, p } = await setup();
-  await app.vault.create('Databases/films.yaml', films);
+  await app.vault.create('Databases/films.sdb', films);
   assert.ok(cmd(p, 'add-row-films'));
   assert.equal(p.commands.filter((c) => c.id === 'add-row-films').length, 1);
-  await app.vault.remove('Databases/films.yaml');
+  await app.vault.remove('Databases/films.sdb');
   const c = cmd(p, 'add-row-films');
   assert.ok(c);
   assert.equal(c.checkCallback(true), true);
@@ -112,7 +112,7 @@ test('insert query block command', async () => {
 
 test('insert query block on an empty database', async () => {
   const { app, p } = await setup();
-  await app.vault.create('Databases/empty.yaml', 'version: 1\n\ntables: {}\n');
+  await app.vault.create('Databases/empty.sdb', 'version: 1\n\ntables: {}\n');
   cmd(p, 'insert-query-block').editorCallback(fakeEditor('', 0));
   choose(picker(app), 'empty');
   await settle();
@@ -145,9 +145,9 @@ test('edit schema, browse table and validate commands', async () => {
 
 test("insert query block on a file that can't be read says so", async () => {
   const { app, p } = await setup();
-  await app.vault.create('Databases/broken.yaml', 'tables: [\n');
+  await app.vault.create('Databases/broken.sdb', 'tables: [\n');
   cmd(p, 'insert-query-block').editorCallback(fakeEditor('', 0));
   choose(picker(app), 'broken');
   await settle();
-  assert.match(notices[0], /^broken\.yaml can't be read: /);
+  assert.match(notices[0], /^broken\.sdb can't be read: /);
 });

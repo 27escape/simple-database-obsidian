@@ -11,17 +11,17 @@ const mini = JSON.parse(fs.readFileSync('test/fixtures/chinook-mini.json', 'utf8
 test('mini Chinook converts to two clean databases in written form', () => {
   const r = sdbChinookConvert(mini);
   for (const [name, text] of [['store', r.store], ['music', r.music]]) {
-    const db = sdbLoadDatabase(text, name, `Databases/${name}.yaml`);
+    const db = sdbLoadDatabase(text, name, `Databases/${name}.sdb`);
     assert.deepEqual(plain(db.problems), [], name);
     assert.equal(sdbSerialize(db), text, name);
   }
-  const music = sdbLoadDatabase(r.music, 'music', 'm.yaml');
+  const music = sdbLoadDatabase(r.music, 'music', 'm.sdb');
   assert.deepEqual(plain(music.tables.get('tracks').rows.find((x) => x.values.id === 1).values.playlists), ['Music']);
   assert.equal(music.tables.get('artists').rows.some((x) => x.values.name === 'AC/DC'), true);
   assert.equal(music.tables.get('genres').rows.some((x) => x.values.name === 'Rock & Roll'), true);
   assert.equal(music.tables.get('albums').rows.some((x) => x.values.title === 'Live: In Concert'), true);
   assert.equal(r.counts.artists, 2); // the artist with no tracks is skipped
-  const store = sdbLoadDatabase(r.store, 'store', 's.yaml');
+  const store = sdbLoadDatabase(r.store, 'store', 's.sdb');
   assert.equal(store.tables.get('employees').fields.length, 14);
   assert.match(String(store.tables.get('employees').rows[0].values.birth_date), /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(store.tables.get('employees').rows.find((x) => x.values.id === 2).values.reports_to, 1);

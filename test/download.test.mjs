@@ -40,27 +40,27 @@ test('safe names', () => {
 test('downloads into the attachment folder', async () => {
   let { app, p } = plugin();
   web.responses['https://e.com/a.png'] = { status: 200, bytes: PNG };
-  assert.deepEqual({ ...(await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.yaml')) }, { ok: true, path: 'Attachments/library-books-1-cover.png' });
+  assert.deepEqual({ ...(await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.sdb')) }, { ok: true, path: 'Attachments/library-books-1-cover.png' });
   assert.deepEqual([...app.vault.text('Attachments/library-books-1-cover.png')], [...PNG]);
   ({ app, p } = plugin({ attachmentFolder: 'Pics' }));
   web.responses['https://e.com/a.png'] = { status: 200, bytes: PNG };
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.yaml')).path, 'Pics/library-books-1-cover.png');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.sdb')).path, 'Pics/library-books-1-cover.png');
 });
 
 test('taken names get a number', async () => {
   const { p } = plugin({}, { 'Attachments/library-books-1-cover.png': 'old' });
   web.responses['https://e.com/a.png'] = { status: 200, bytes: PNG };
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.yaml')).path, 'Attachments/library-books-1-cover-2.png');
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.yaml')).path, 'Attachments/library-books-1-cover-3.png');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.sdb')).path, 'Attachments/library-books-1-cover-2.png');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/a.png', 'library-books-1-cover', 'Databases/library.sdb')).path, 'Attachments/library-books-1-cover-3.png');
 });
 
 test('a server that lies', async () => {
   const { log, p } = plugin();
   web.responses['https://e.com/a.png'] = { status: 200, bytes: bytes('<html>not an image</html>') };
-  assert.deepEqual({ ...(await sdbDownloadImage(p, 'https://e.com/a.png', 'b', 'Databases/library.yaml')) }, { ok: false, message: 'Not a png, jpg, gif, webp or svg image' });
+  assert.deepEqual({ ...(await sdbDownloadImage(p, 'https://e.com/a.png', 'b', 'Databases/library.sdb')) }, { ok: false, message: 'Not a png, jpg, gif, webp or svg image' });
   assert.equal(log.filter((l) => l.startsWith('createBinary')).length, 0);
   web.responses['https://e.com/x.php'] = { status: 200, bytes: SVG };
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/x.php', 'b', 'Databases/library.yaml')).path, 'Attachments/b.svg');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/x.php', 'b', 'Databases/library.sdb')).path, 'Attachments/b.svg');
 });
 
 test('failures', async () => {
@@ -68,9 +68,9 @@ test('failures', async () => {
   web.responses['https://e.com/404'] = { status: 404, bytes: bytes('nope') };
   web.responses['https://e.com/off'] = { error: 'offline' };
   web.responses['https://e.com/big'] = { status: 200, bytes: new Uint8Array(10 * 1024 * 1024 + 1) };
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/404', 'b', 'x.yaml')).message, 'Download failed (status 404)');
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/off', 'b', 'x.yaml')).message, 'Download failed: offline');
-  assert.equal((await sdbDownloadImage(p, 'https://e.com/big', 'b', 'x.yaml')).message, 'The image is over 10 MB');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/404', 'b', 'x.sdb')).message, 'Download failed (status 404)');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/off', 'b', 'x.sdb')).message, 'Download failed: offline');
+  assert.equal((await sdbDownloadImage(p, 'https://e.com/big', 'b', 'x.sdb')).message, 'The image is over 10 MB');
 });
 test('unclosed prologue parts are not svg', () => {
   assert.equal(sdbImageKind(bytes('<?xml version="1.0" <svg/>')), null);

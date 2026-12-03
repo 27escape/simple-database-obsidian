@@ -9,7 +9,7 @@ const settle = () => new Promise((r) => setTimeout(r, 10));
 const CSV = 'id,title,author_id,year\n6,Dune,1,1965\n,Beautiful World,Sally Rooney,2021\n,Bad,1,99\n2,Taken,2,2000\n';
 
 async function setup(files = {}, text = lib) {
-  const { app, log } = fakeApp({ 'Databases/library.yaml': text, 'Imports/books.csv': CSV, ...files });
+  const { app, log } = fakeApp({ 'Databases/library.sdb': text, 'Imports/books.csv': CSV, ...files });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.modals = [];
@@ -45,7 +45,7 @@ test('import writes once', async () => {
   const m = await open(p);
   click(importButton(m));
   await m.saving;
-  assert.deepEqual(log.filter((l) => l.startsWith('modify:')), ['modify:Databases/library.yaml']);
+  assert.deepEqual(log.filter((l) => l.startsWith('modify:')), ['modify:Databases/library.sdb']);
   const titles = (await rows(p)).map((v) => v.title);
   assert.ok(['Dune', 'Beautiful World', 'Taken'].every((t) => titles.includes(t)));
   assert.ok(!titles.includes('Bad'));
@@ -131,7 +131,7 @@ test('command: read-only database and big files', async () => {
   await settle();
   choose(app, 'library');
   await settle();
-  assert.deepEqual(notices, ["library.yaml has problems, so it can't be changed; see Validate database"]);
+  assert.deepEqual(notices, ["library.sdb has problems, so it can't be changed; see Validate database"]);
   notices.length = 0;
   c.callback();
   choose(app, 'Imports/big.csv');

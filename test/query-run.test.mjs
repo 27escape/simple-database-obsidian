@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const { sdbRunQuery, sdbLoadDatabase } = load(['sdbRunQuery', 'sdbLoadDatabase']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = sdbLoadDatabase(lib, 'library', 'l.yaml');
+const db = sdbLoadDatabase(lib, 'library', 'l.sdb');
 const Q = (sql, params, d = db) => sdbRunQuery(d, sql, params);
 const cells = (r) => { assert.equal(r.ok, true, r.message); return plain(r.result.rows.map((x) => x.cells)); };
 test('plain select in key order', () => {
@@ -20,7 +20,7 @@ test('many-to-one join, ResultSet shape', () => {
   assert.deepEqual(plain(r.result.columns[1]), { key: 'author', label: 'author', source: { index: 1, alias: 'a', table: 'authors', field: 'name' }, editable: false });
 });
 test('one-to-many and LEFT JOIN', () => {
-  const extra = sdbLoadDatabase(lib.replace('      - { id: 3, name: Sally Rooney', '      - { id: 4, name: Nobody, country: UK }\n      - { id: 3, name: Sally Rooney').replace('next_id: 4', 'next_id: 5'), 'l', 'l.yaml');
+  const extra = sdbLoadDatabase(lib.replace('      - { id: 3, name: Sally Rooney', '      - { id: 4, name: Nobody, country: UK }\n      - { id: 3, name: Sally Rooney').replace('next_id: 4', 'next_id: 5'), 'l', 'l.sdb');
   assert.deepEqual(cells(Q('SELECT a.name, b.title FROM authors AS a LEFT JOIN books AS b ON b.author_id = a.id', {}, extra)), [
     ['Ursula K. Le Guin', 'A Wizard of Earthsea'], ['Ursula K. Le Guin', 'The Dispossessed'], ['Terry Pratchett', 'Guards! Guards!'],
     ['Sally Rooney', 'Normal People'], ['Nobody', null]]);
@@ -31,7 +31,7 @@ test('ORDER BY DESC keeps empty values last', () => {
   assert.deepEqual(cells(Q('SELECT id, rating FROM books ORDER BY rating')), [[1, 4.5], [3, 5], [2, null], [5, null]]);
 });
 test('a bad value kept by M1 sorts after the good ones and never crashes', () => {
-  const bad = sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'l', 'l.yaml');
+  const bad = sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'l', 'l.sdb');
   assert.deepEqual(cells(Q('SELECT id FROM books ORDER BY year DESC', {}, bad)), [[5], [3], [1], [2]]);
 });
 test('LIMIT and OFFSET', () => {
@@ -65,7 +65,7 @@ test('aggregate type errors name the field', () => {
 test('the 10,000-row guard stops a fan-out quickly', () => {
   const rows = (n, f) => Array.from({ length: n }, (_, i) => `      - { id: ${i + 1}${f(i)} }`).join('\n');
   const big = `version: 1\ntables:\n  p:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1 }\n  c:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n  d:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n`;
-  const bigDb = sdbLoadDatabase(big, 'big', 'big.yaml');
+  const bigDb = sdbLoadDatabase(big, 'big', 'big.sdb');
   const t0 = Date.now();
   const r = Q('SELECT c.id, d.id AS d_id FROM p JOIN c ON c.p_id = p.id JOIN d ON d.p_id = p.id', {}, bigDb);
   assert.deepEqual(plain([r.ok, r.message]), [false, 'This query gives more than 10,000 rows; narrow it with WHERE or LIMIT, at column 1']);
@@ -87,7 +87,7 @@ test('the SPEC §11 saved queries', () => {
   assert.deepEqual(saved('authors_without_books'), []);
 });
 test('the spec fixture with its folded > SQL runs the same', () => {
-  const folded = sdbLoadDatabase(fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8'), 'library', 'l.yaml');
+  const folded = sdbLoadDatabase(fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8'), 'library', 'l.sdb');
   assert.deepEqual(cells(sdbRunQuery(folded, folded.queries.get('by_author').sql, { author: '%Le Guin%' })), [['A Wizard of Earthsea', 1968, 4.5], ['The Dispossessed', 1974, null]]);
 });
 
@@ -96,12 +96,12 @@ test('a -- comment in a > folded saved query ends at its line, as written', () =
   for (const chomp of ['>', '>-']) {
     const text = lib.replace("    sql: SELECT title, year, status FROM books WHERE status != 'read' ORDER BY year DESC",
       `    sql: ${chomp}\n      select title, year\n      from books\n      -- comment\n      where status != 'read'\n      order by year desc;`);
-    const d = sdbLoadDatabase(text, 'library', 'l.yaml');
+    const d = sdbLoadDatabase(text, 'library', 'l.sdb');
     assert.deepEqual(plain(d.problems), []);
     assert.deepEqual(cells(sdbRunQuery(d, d.queries.get('unread_books').sql)), [['Normal People', 2018], ['The Dispossessed', 1974]], chomp);
   }
 });
-const kwDb = sdbLoadDatabase('version: 1\ntables:\n  order:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      count: { type: number }\n      left: { type: text }\n      full: { type: text }\n      desc: { type: number }\n    rows:\n      - { id: 1, count: 3, left: x, full: y, desc: 2 }\n', 'k', 'k.yaml');
+const kwDb = sdbLoadDatabase('version: 1\ntables:\n  order:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      count: { type: number }\n      left: { type: text }\n      full: { type: text }\n      desc: { type: number }\n    rows:\n      - { id: 1, count: 3, left: x, full: y, desc: 2 }\n', 'k', 'k.sdb');
 test('tables and fields named like keywords can be queried', () => {
   assert.deepEqual(plain(kwDb.problems), []);
   assert.deepEqual(cells(Q('SELECT count, left, full FROM order WHERE count > 1 AND left = \'x\' ORDER BY desc DESC', {}, kwDb)), [[3, 'x', 'y']]);

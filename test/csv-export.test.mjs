@@ -9,7 +9,7 @@ const settle = () => new Promise((r) => setTimeout(r, 10));
 const rowsOf = (text) => plain(sdbParseCsv(text).rows);
 
 async function plugin(text = lib, files = {}) {
-  const { app, log } = fakeApp({ 'Databases/library.yaml': text, ...files });
+  const { app, log } = fakeApp({ 'Databases/library.sdb': text, ...files });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.modals = [];

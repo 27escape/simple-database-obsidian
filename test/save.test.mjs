@@ -5,7 +5,7 @@ import { load, plain, fakeApp, TFile } from './load.mjs';
 
 const { SdbRegistry, sdbLoadSettings, sdbSave } = load(['SdbRegistry', 'sdbLoadSettings', 'sdbSave']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const setup = (text = lib, settings = {}) => {
   const { app, log } = fakeApp({ [P]: text });
   const s = sdbLoadSettings(settings);
@@ -51,7 +51,7 @@ test('existing data warnings do not block an unrelated save', async () => {
 test('a read-only file is refused', async () => {
   const r = await setup('tables: [\n').save(rename('x'));
   assert.equal(r.reason, 'readonly');
-  assert.match(r.message, /^library\.yaml can't be changed until its problems are fixed: line \d+, column \d+: /);
+  assert.match(r.message, /^library\.sdb can't be changed until its problems are fixed: line \d+, column \d+: /);
 });
 test('an unknown name is refused', async () => {
   const { reg, s } = setup();
@@ -63,7 +63,7 @@ test('a conflict writes nothing; force overwrites', async () => {
   log.length = 0;
   app.vault.set(P, app.vault.text(P).replace('Guards! Guards!', 'Mort')); // sync, no event yet
   const r = await save(rename('Second'));
-  assert.deepEqual(plain([r.reason, r.message]), ['conflict', 'library.yaml changed on disk since it was loaded']);
+  assert.deepEqual(plain([r.reason, r.message]), ['conflict', 'library.sdb changed on disk since it was loaded']);
   assert.deepEqual(plain(log), []);
   assert.equal((await save(rename('Second'), { force: true })).ok, true);
   assert.match(app.vault.text(P), /title: Second/);
@@ -117,7 +117,7 @@ test('a failed write keeps the old cache and says why', async () => {
   const before = (await reg.get('library')).db;
   app.vault.fail = 'modify';
   const r = await save(rename('X'));
-  assert.deepEqual(plain([r.reason, r.message]), ['write', "library.yaml couldn't be saved: disk full"]);
+  assert.deepEqual(plain([r.reason, r.message]), ['write', "library.sdb couldn't be saved: disk full"]);
   assert.equal((await reg.get('library')).db, before);
 });
 
@@ -167,7 +167,7 @@ test('a read failure is a refused save, not a rejected promise', async () => {
   const { app, save } = setup();
   app.vault.cachedReadImpl = async () => { throw new Error('ENOENT'); };
   const r = await save(rename('Z'));
-  assert.deepEqual(plain([r.ok, r.reason, r.message]), [false, 'read', "library.yaml couldn't be read: ENOENT"]);
+  assert.deepEqual(plain([r.ok, r.reason, r.message]), [false, 'read', "library.sdb couldn't be read: ENOENT"]);
 });
 
 test('a file that can no longer be read on disk is never overwritten, even with force', async () => {
@@ -178,14 +178,14 @@ test('a file that can no longer be read on disk is never overwritten, even with 
   for (const o of [{}, { force: true }]) {
     const r = await save(rename('Second'), o);
     assert.equal(r.reason, 'unreadable');
-    assert.match(r.message, /^library\.yaml can't be read on disk, so it wasn't overwritten: line \d+/);
+    assert.match(r.message, /^library\.sdb can't be read on disk, so it wasn't overwritten: line \d+/);
   }
   assert.deepEqual(plain(log), []);
   assert.equal(app.vault.text(P), 'tables: [\n');
 });
 test('a file renamed during a save: the save is refused, with no stray .bak or cache entry', async () => {
   const { app, reg, save } = setup();
-  const Q = 'Databases/books.yaml';
+  const Q = 'Databases/books.sdb';
   const read = app.vault.read;
   app.vault.read = async (f) => {
     const text = await read(f);

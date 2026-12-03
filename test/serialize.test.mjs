@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbLoadDatabase, sdbSerialize } = load(['sdbLoadDatabase', 'sdbSerialize']);
-const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.yaml');
+const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.sdb');
 const golden = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const spec = fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8');
 const mini = (title) => `version: 1\ntables:\n  t:\n    next_id: 2\n    fields:\n      id:\n        type: autoindex\n      title:\n        type: text\n    rows:\n      - { id: 1, title: ${JSON.stringify(title)} }\n`;

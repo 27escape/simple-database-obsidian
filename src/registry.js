@@ -89,10 +89,10 @@ class SdbRegistry {
     this.emit(sdbDatabaseName(file.path));
   }
 
-  /** True for a .yaml or .yml file in the database folder or below it. */
+  /** True for a .sdb file in the database folder or below it. */
   isDatabasePath(path) {
     const folder = sdbFolderOf(this.getSettings());
-    return typeof path === 'string' && path.startsWith(folder + '/') && /\.ya?ml$/.test(path);
+    return typeof path === 'string' && path.startsWith(folder + '/') && /\.sdb$/.test(path);
   }
 
   /** Rebuild the name index from the vault's files. */
@@ -162,7 +162,7 @@ class SdbRegistry {
   }
 }
 
-/** The database name of a path: the file name without its .yaml or .yml extension. */
+/** The database name of a path: the file name without its .sdb extension. */
 function sdbDatabaseName(path) {
-  return String(path).split('/').pop().replace(/\.ya?ml$/, '');
+  return String(path).split('/').pop().replace(/\.sdb$/, '');
 }

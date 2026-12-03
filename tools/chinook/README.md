@@ -1,6 +1,6 @@
 # Chinook conversion
 
-Builds the large sample databases `sample vault/Databases/store.yaml` and `music.yaml`, and
+Builds the large sample databases `sample vault/Databases/store.sdb` and `music.sdb`, and
 `LICENSE-chinook.md` beside them, from the Chinook sample database (MIT licence).
 
 ```sh

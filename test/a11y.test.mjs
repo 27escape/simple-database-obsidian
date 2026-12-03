@@ -6,7 +6,7 @@ import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, dispatch } f
 
 const V = load(['SimpleDbPlugin', 'sdbRenderTable', 'sdbShapeView', 'sdbColumnInfo', 'sdbRunQuery', 'sdbLoadDatabase', 'sdbImagePlaceholder', 'sdbNextId']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const settle = () => new Promise((r) => setTimeout(r, 15));
 const show = async (body) => {
   const { app } = fakeApp({ [P]: lib, 'Notes/n.md': `\`\`\`sdb\n${body}\`\`\`\n` });
@@ -23,7 +23,7 @@ const lastTitle = (app) => textOf(app.modals[app.modals.length - 1].titleEl);
 const key = (el, k, extra = {}) => dispatch(el, 'keydown', { key: k, target: el, ...extra });
 
 test('sortable headers take Enter and say their order', () => {
-  const db = V.sdbLoadDatabase(lib, 'library', 'l.yaml');
+  const db = V.sdbLoadDatabase(lib, 'library', 'l.sdb');
   const draw = (sort) => {
     const rs = V.sdbRunQuery(db, 'SELECT title, year FROM books').result;
     const info = V.sdbColumnInfo(db, rs);

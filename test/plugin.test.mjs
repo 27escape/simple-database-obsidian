@@ -5,7 +5,7 @@ import { load, plain, fakeApp } from './load.mjs';
 
 const { SimpleDbPlugin } = load(['SimpleDbPlugin']);
 test('the plugin loads settings, indexes the folder and saves', async () => {
-  const { app } = fakeApp({ 'Databases/library.yaml': fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8') });
+  const { app } = fakeApp({ 'Databases/library.sdb': fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8') });
   app.pluginData = { rowsPerPage: 20 };
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
@@ -13,10 +13,10 @@ test('the plugin loads settings, indexes the folder and saves', async () => {
   assert.deepEqual(plain(p.registry.list().map((d) => d.name)), ['library']);
   const r = await p.save('library', (db) => { db.tables.get('authors').rows[0].values.name = 'U. K. Le Guin'; });
   assert.equal(r.ok, true);
-  assert.match(app.vault.text('Databases/library.yaml'), /name: U\. K\. Le Guin/);
+  assert.match(app.vault.text('Databases/library.sdb'), /name: U\. K\. Le Guin/);
 });
 test('changing the folder re-indexes', async () => {
-  const { app } = fakeApp({ 'Work/a.yaml': 'version: 1\ntables: {}\n' });
+  const { app } = fakeApp({ 'Work/a.sdb': 'version: 1\ntables: {}\n' });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   p.settings.databaseFolder = 'Work';
@@ -27,7 +27,7 @@ test('changing the folder re-indexes', async () => {
 
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 async function withLib(data) {
-  const { app } = fakeApp({ 'Databases/library.yaml': lib, 'Work/a.yaml': 'version: 1\ntables: {}\n' });
+  const { app } = fakeApp({ 'Databases/library.sdb': lib, 'Work/a.sdb': 'version: 1\ntables: {}\n' });
   if (data) app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
@@ -59,20 +59,20 @@ test('hiding a quick entry and showing it again registers it', async () => {
 });
 test('default follows rename and delete', async () => {
   let { app, p } = await withLib({ defaultDatabase: 'library' });
-  await app.vault.rename('Databases/library.yaml', 'Databases/books.yaml');
+  await app.vault.rename('Databases/library.sdb', 'Databases/books.sdb');
   assert.equal(p.settings.defaultDatabase, 'books');
   assert.equal(app.pluginData.defaultDatabase, 'books');
-  await app.vault.remove('Databases/books.yaml');
+  await app.vault.remove('Databases/books.sdb');
   assert.equal(p.settings.defaultDatabase, '');
   assert.equal(app.pluginData.defaultDatabase, '');
 
   ({ app, p } = await withLib({ defaultDatabase: 'library' }));
-  await app.vault.rename('Databases/library.yaml', 'Elsewhere/books.yaml');
+  await app.vault.rename('Databases/library.sdb', 'Elsewhere/books.sdb');
   assert.equal(p.settings.defaultDatabase, '');
 });
 test('hidden list follows rename', async () => {
   const { app, p } = await withLib({ hiddenQuickEntry: ['library'] });
-  await app.vault.rename('Databases/library.yaml', 'Databases/books.yaml');
+  await app.vault.rename('Databases/library.sdb', 'Databases/books.sdb');
   assert.deepEqual(plain(p.settings.hiddenQuickEntry), ['books']);
 });
 test('unrelated renames save nothing', async () => {

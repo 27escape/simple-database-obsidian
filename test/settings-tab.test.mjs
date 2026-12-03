@@ -7,7 +7,7 @@ const { SimpleDbPlugin, sdbCountDatabaseFiles } = load(['SimpleDbPlugin', 'sdbCo
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 
 async function setup() {
-  const { app } = fakeApp({ 'Databases/library.yaml': lib, 'Databases/old.yml': 'version: 1\ntables: {}\n', 'Databases/readme.md': 'x' });
+  const { app } = fakeApp({ 'Databases/library.sdb': lib, 'Databases/old.sdb': 'version: 1\ntables: {}\n', 'Databases/readme.md': 'x' });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   const tab = p.settingTab;

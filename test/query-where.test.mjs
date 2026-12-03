@@ -5,7 +5,7 @@ import { load, plain } from './load.mjs';
 
 const { sdbRunQuery, sdbLoadDatabase } = load(['sdbRunQuery', 'sdbLoadDatabase']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const db = sdbLoadDatabase(lib, 'library', 'l.yaml');
+const db = sdbLoadDatabase(lib, 'library', 'l.sdb');
 const now = new Date(2026, 11, 1, 12, 0, 0);
 const ids = (where, params = {}, d = db) => {
   const r = sdbRunQuery(d, `SELECT id FROM books WHERE ${where}`, params, { now });
@@ -30,7 +30,7 @@ test('three-valued logic: empty values are unknown', () => {
   assert.deepEqual(ids('rating IS NOT NULL OR year > 2000'), [1, 3, 5]);
 });
 test('a bad value is unknown, not empty', () => {
-  const bad = sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'l', 'l.yaml');
+  const bad = sdbLoadDatabase(lib.replace('year: 1974', 'year: soon'), 'l', 'l.sdb');
   assert.deepEqual(ids('year > 1000', {}, bad), [1, 3, 5]);
   assert.deepEqual(ids('year IS NULL', {}, bad), []);
 });
@@ -38,7 +38,7 @@ test('LIKE is case-insensitive, and only % and _ are wildcards', () => {
   assert.deepEqual(ids("title LIKE '%guards%'"), [3]);
   assert.deepEqual(ids("title LIKE 'a_wizard%'"), [1]);
   assert.deepEqual(ids("title NOT LIKE '%e%'"), [3]);
-  const odd = sdbLoadDatabase(lib.replace('title: Normal People', "title: 'O''Brien (C++) [a.b] $^\\x'"), 'l', 'l.yaml');
+  const odd = sdbLoadDatabase(lib.replace('title: Normal People', "title: 'O''Brien (C++) [a.b] $^\\x'"), 'l', 'l.sdb');
   assert.deepEqual(ids("title LIKE 'o''brien (c++) [a.b] $^\\x'", {}, odd), [5]);
   assert.deepEqual(ids("title LIKE 'o''brien (c++) [a_b] %'", {}, odd), [5]);
   assert.deepEqual(ids("title LIKE 'o''brien (c+) %'", {}, odd), []);

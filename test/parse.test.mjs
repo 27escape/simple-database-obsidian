@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { load, plain } from './load.mjs';
 
 const { sdbParse, sdbHash } = load(['sdbParse', 'sdbHash']);
-const P = (t) => sdbParse(t, 'test', 'Databases/test.yaml');
+const P = (t) => sdbParse(t, 'test', 'Databases/test.sdb');
 const lib = 'version: 1\ntables:\n  books:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n      title: { type: text, max_length: 120 }\n    rows:\n      - { id: 1, title: Dune, extra_key: x }\n';
 const messages = (db) => plain(db.problems.map((p) => p.message));
 
@@ -64,7 +64,7 @@ test('database fields, hash of the original text and no status', () => {
   const text = '\uFEFF' + lib;
   const db = P(text);
   assert.equal(db.name, 'test');
-  assert.equal(db.path, 'Databases/test.yaml');
+  assert.equal(db.path, 'Databases/test.sdb');
   assert.equal(db.version, 1);
   assert.equal(db.sourceHash, sdbHash(text));
   assert.notEqual(db.sourceHash, sdbHash(lib));

@@ -5,7 +5,7 @@ import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispa
 
 const { SimpleDbPlugin } = load(['SimpleDbPlugin']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const P = 'Databases/library.yaml';
+const P = 'Databases/library.sdb';
 const start = async () => { const { app } = fakeApp({ [P]: lib }); app.modals = []; const p = new SimpleDbPlugin(app, { id: 'simple-db' }); await p.onload(); return { app, p }; };
 const open = async (p, table = 'books') => { const m = p.openSchema('library', table); await m.ready; return m; };
 const field = (m, name) => findAll(m.contentEl, '.sdb-schema-field').find((f) => f.getAttr('data-field') === name);
@@ -13,7 +13,7 @@ const btn = (el, text) => findAll(el, 'button').find((b) => textOf(b) === text |
 test('shows tables and fields, with the meter and the key', async () => {
   const { p } = await start();
   const m = await open(p);
-  assert.equal(textOf(m.titleEl), 'Schema of library.yaml');
+  assert.equal(textOf(m.titleEl), 'Schema of library.sdb');
   assert.deepEqual(findAll(m.contentEl, '.sdb-schema-tab').map(textOf), ['authors', 'books']);
   assert.equal(textOf(find(m.contentEl, '.sdb-field-meter')), '8 of 15 fields');
   assert.equal(textOf(find(field(m, 'id'), '.sdb-schema-type')), 'autoindex · key');
@@ -42,7 +42,7 @@ test('a read-only database is not edited here', async () => {
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   const m = await open(p);
-  assert.match(textOf(m.contentEl), /library\.yaml has problems, so its schema can't be changed here/);
+  assert.match(textOf(m.contentEl), /library\.sdb has problems, so its schema can't be changed here/);
 });
 test('a schema save re-renders a block showing the database', async () => {
   const { app, p } = await start();
@@ -145,15 +145,16 @@ test('Edit schema from a block', async () => {
   await block.rendering;
   click(find(el, 'button.sdb-edit-schema'));
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Schema of library.yaml');
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Schema of library.sdb');
 });
 test('New database creates the file and refuses a taken or bad name', async () => {
   const { app, p } = await start();
   const C = load(['sdbCreateDatabase']).sdbCreateDatabase;
-  assert.deepEqual(plain(await C(p, 'recipes')), { ok: true, path: 'Databases/recipes.yaml' });
-  assert.equal(app.vault.text('Databases/recipes.yaml'), 'version: 1\n\ntables: {}\n');
+  assert.deepEqual(plain(await C(p, 'recipes')), { ok: true, path: 'Databases/recipes.sdb' });
+  assert.equal(app.vault.text('Databases/recipes.sdb'), 'version: 1\n\ntables: {}\n');
   assert.deepEqual(plain(p.registry.list().map((d) => d.name)), ['library', 'recipes']);
   assert.equal((await C(p, 'library')).message, 'There is already a database called library');
   assert.equal((await C(p, 'my db')).message, "'my db' isn't a valid name: use letters, digits and _, starting with a letter");
   assert.ok(p.commands.some((c) => c.id === 'new-database' && c.name === 'New database'));
+  assert.ok(fs.readFileSync('src/commands.js', 'utf8').includes('(the file is <name>.sdb)'));
 });

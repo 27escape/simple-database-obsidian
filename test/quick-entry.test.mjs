@@ -23,7 +23,7 @@ tables:
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
 async function setup(files = {}) {
-  const { app } = fakeApp({ 'Databases/library.yaml': lib, 'Databases/notes.yaml': notesDb, 'Note.md': 'x', ...files });
+  const { app } = fakeApp({ 'Databases/library.sdb': lib, 'Databases/notes.sdb': notesDb, 'Note.md': 'x', ...files });
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.views = p.views;
@@ -96,20 +96,20 @@ test('default_table naming a missing table asks instead', async () => {
 });
 
 test('one table needs no pick list', async () => {
-  const { app, p } = await setup({ 'Databases/one.yaml': 'version: 1\ntables:\n  only:\n    fields:\n      id: { type: autoindex }\n    rows: []\n' });
+  const { app, p } = await setup({ 'Databases/one.sdb': 'version: 1\ntables:\n  only:\n    fields:\n      id: { type: autoindex }\n    rows: []\n' });
   await sdbOpenEntry(p, 'one');
   assert.equal(kind(app, 'SdbRowFormModal')[0].tableName, 'only');
 });
 
 test('no tables', async () => {
-  const { app, p } = await setup({ 'Databases/empty.yaml': 'version: 1\n\ntables: {}\n' });
+  const { app, p } = await setup({ 'Databases/empty.sdb': 'version: 1\n\ntables: {}\n' });
   await sdbOpenEntry(p, 'empty');
   assert.deepEqual(notices, ['empty has no tables yet; add one with Edit schema']);
   assert.equal(app.modals.length, 0);
 });
 
 test('duplicate and unknown names notice', async () => {
-  const { app, p } = await setup({ 'Databases/dup.yaml': notesDb, 'Databases/more/dup.yaml': notesDb });
+  const { app, p } = await setup({ 'Databases/dup.sdb': notesDb, 'Databases/more/dup.sdb': notesDb });
   await sdbOpenEntry(p, 'dup');
   assert.match(notices[0], /^Two files are named dup: /);
   await sdbOpenEntry(p, 'gone');
@@ -118,11 +118,11 @@ test('duplicate and unknown names notice', async () => {
 });
 
 test('database items mark duplicates', async () => {
-  const { p } = await setup({ 'Databases/dup.yaml': notesDb, 'Databases/more/dup.yaml': notesDb });
+  const { p } = await setup({ 'Databases/dup.sdb': notesDb, 'Databases/more/dup.sdb': notesDb });
   const items = sdbDatabaseItems(p.registry);
   const dup = items.find((i) => i.label === 'dup');
   assert.equal(dup.warning, '2 files have this name');
-  assert.equal(items.find((i) => i.label === 'library').detail, 'Databases/library.yaml');
+  assert.equal(items.find((i) => i.label === 'library').detail, 'Databases/library.sdb');
   assert.equal(items.find((i) => i.label === 'library').warning, undefined);
 });
 
@@ -178,9 +178,9 @@ test('open default goes straight to entry', async () => {
 });
 
 test("a file that can't be read says so, not that it has no tables", async () => {
-  const { app, p } = await setup({ 'Databases/broken.yaml': 'tables: [\n' });
+  const { app, p } = await setup({ 'Databases/broken.sdb': 'tables: [\n' });
   await sdbOpenEntry(p, 'broken');
   assert.equal(notices.length, 1);
-  assert.match(notices[0], /^broken\.yaml can't be read: line \d+, column \d+: /);
+  assert.match(notices[0], /^broken\.sdb can't be read: line \d+, column \d+: /);
   assert.equal(app.modals.length, 0);
 });
