@@ -1,6 +1,8 @@
 // Query parser (DESIGN §7.1): recursive descent for exactly the SPEC §6 grammar, giving an AST with offsets.
 // Precedence: OR < AND < NOT < predicate. Anything outside the subset gets a friendly error.
 
+const SDB_AGGREGATES = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX'];
+
 const SDB_QUERY_REFUSED = new Set(['GROUP', 'HAVING', 'DISTINCT', 'UNION', 'RIGHT', 'FULL', 'CROSS', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'WITH']);
 
 /** Parse a query into its AST. Throws SdbQueryError. */
@@ -65,14 +67,14 @@ class SdbQueryParser {
   query() {
     if (!this.isKw('SELECT')) throw new SdbQueryError('Simple DB queries start with SELECT', this.peek().offset);
     const selectTok = this.next();
-    const q = { count: null, star: null, columns: [], from: null, joins: [], where: null, orderBy: [], limit: null, offset: null, selectOffset: selectTok.offset };
+    const q = { aggregates: [], star: null, columns: [], from: null, joins: [], where: null, orderBy: [], limit: null, offset: null, selectOffset: selectTok.offset };
     this.selectList(q);
     this.expectKw('FROM');
     q.from = this.tableRef();
     this.joins(q);
     if (this.accept('WHERE')) q.where = this.or();
     if (this.isKw('ORDER')) {
-      if (q.count) this.fail("COUNT(*) can't be used with ORDER BY or LIMIT");
+      if (q.aggregates.length) this.fail("Aggregates can't be used with ORDER BY or LIMIT");
       this.next();
       this.expectKw('BY');
       do {
@@ -84,7 +86,7 @@ class SdbQueryParser {
       } while (this.isPunct(',') && this.next());
     }
     if (this.isKw('LIMIT')) {
-      if (q.count) this.fail("COUNT(*) can't be used with ORDER BY or LIMIT");
+      if (q.aggregates.length) this.fail("Aggregates can't be used with ORDER BY or LIMIT");
       this.next();
       q.limit = { n: this.wholeNumber('LIMIT'), offset: this.toks[this.i - 1].offset };
       if (this.accept('OFFSET')) q.offset = this.wholeNumber('OFFSET');
@@ -111,22 +113,17 @@ class SdbQueryParser {
       }
       return;
     }
-    if (this.isKw('COUNT') && this.isPunct('(', 1)) {
-      this.next();
-      this.expectPunct('(');
-      if (!this.isPunct('*')) this.fail('Only COUNT(*) is supported');
-      this.next();
-      this.expectPunct(')');
-      q.count = { alias: this.alias(), offset: this.peek().offset };
-      if (this.isPunct(',')) {
-        this.next();
-        this.fail('COUNT(*) must be the only column');
-      }
-      return;
-    }
+    const mixed = "Aggregates can't be mixed with plain fields; there is no GROUP BY";
     for (;;) {
       if (this.isPunct('*')) this.fail("* can't be combined with other columns");
-      if (this.isKw('COUNT') && this.isPunct('(', 1)) this.fail('COUNT(*) must be the only column');
+      if (this.isAggregate()) {
+        if (q.columns.length) this.fail(mixed);
+        q.aggregates.push(this.aggregate());
+        if (!this.isPunct(',')) return;
+        this.next();
+        continue;
+      }
+      if (q.aggregates.length) this.fail(mixed);
       // A keyword is read as a field name only where nothing else fits, so DISTINCT a still says DISTINCT.
       if (this.peek().type === 'kw' && !(this.isPunct(',', 1) || this.isKw('FROM', 1) || this.isKw('AS', 1) || this.isPunct('.', 1))) {
         this.fail('Expected a field name');
@@ -186,6 +183,30 @@ class SdbQueryParser {
       j.on = { a, b: this.fieldRef(), offset: onStart };
       q.joins.push(j);
     }
+  }
+
+  // COUNT (a keyword) or SUM, AVG, MIN, MAX (plain names, so fields may still be called max) followed by (.
+  isAggregate() {
+    const t = this.peek();
+    if (!(t.type === 'kw' || t.type === 'ident') || !this.isPunct('(', 1)) return false;
+    return SDB_AGGREGATES.includes(this.raw(t).toUpperCase());
+  }
+
+  // COUNT(*) or FN(field) [AS alias]: { fn, ref, alias, offset }.
+  aggregate() {
+    const t = this.next();
+    const fn = this.raw(t).toUpperCase();
+    this.expectPunct('(');
+    let ref = null;
+    if (this.isPunct('*')) {
+      if (fn !== 'COUNT') this.fail('Only COUNT can take *');
+      this.next();
+    } else {
+      if (fn === 'COUNT') this.fail('Only COUNT(*) is supported');
+      ref = this.fieldRef();
+    }
+    this.expectPunct(')');
+    return { fn, ref, alias: this.alias(), offset: t.offset };
   }
 
   // A field reference. Keywords are accepted as names here: callers only come here where a name must stand.

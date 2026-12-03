@@ -359,8 +359,8 @@ FROM invoices AS i WHERE i.customer_id = :customer
   a plain field is an error, "Aggregates can't be mixed with plain fields; there is
   no GROUP BY", because without `GROUP BY` there is no row to take the field from.
 - Joins and `WHERE` work as usual, and the result is always one row. `ORDER BY`
-  next to aggregates is an error; `LIMIT` and `OFFSET` are allowed and change
-  nothing.
+  and `LIMIT` next to aggregates are errors, "Aggregates can't be used with ORDER
+  BY or LIMIT", as they were for `COUNT(*)`.
 - `SUM` and `AVG` take `number` and `float` fields. `MIN` and `MAX` also take
   `date` and `datetime`. Any other type is an error naming the field and its type,
   for example "SUM needs a number or float field; title is text, at column 12".

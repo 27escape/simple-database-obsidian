@@ -133,3 +133,16 @@ test('a header sort on a column that goes away is dropped, not an error', async 
   assert.equal(findAll(el, '.sdb-error').length, 0);
   assert.equal(findAll(el, 'table.sdb-table').length, 1);
 });
+test('MIN and MAX of a date show in the date format, and aggregates are not editable', async () => {
+  const { app } = fakeApp({ 'Databases/library.yaml': lib });
+  const p = new SimpleDbPlugin(app, { id: 'simple-db' });
+  await p.onload();
+  p.settings.dateFormat = 'DD/MM/YYYY';
+  const el = fakeDocument.createElement('div');
+  let block;
+  const body = 'db: library\nsql: SELECT MIN(born) AS first, MAX(born), COUNT(*) FROM authors\nview: table\n';
+  p.processors.sdb(body, el, { sourcePath: 'Notes/n.md', getSectionInfo: () => null, addChild: (c) => { block = c; c.load(); } });
+  await block.rendering;
+  assert.deepEqual(findAll(el, 'tbody td').map(textOf), ['21/10/1929', '20/02/1991', '3']);
+  assert.equal(findAll(el, 'td.sdb-editable').length, 0);
+});

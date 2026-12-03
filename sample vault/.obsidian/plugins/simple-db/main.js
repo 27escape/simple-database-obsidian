@@ -8799,6 +8799,8 @@ function sdbQueryErrorText(sql, err) {
 // Query parser (DESIGN §7.1): recursive descent for exactly the SPEC §6 grammar, giving an AST with offsets.
 // Precedence: OR < AND < NOT < predicate. Anything outside the subset gets a friendly error.
 
+const SDB_AGGREGATES = ['COUNT', 'SUM', 'AVG', 'MIN', 'MAX'];
+
 const SDB_QUERY_REFUSED = new Set(['GROUP', 'HAVING', 'DISTINCT', 'UNION', 'RIGHT', 'FULL', 'CROSS', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'WITH']);
 
 /** Parse a query into its AST. Throws SdbQueryError. */
@@ -8863,14 +8865,14 @@ class SdbQueryParser {
   query() {
     if (!this.isKw('SELECT')) throw new SdbQueryError('Simple DB queries start with SELECT', this.peek().offset);
     const selectTok = this.next();
-    const q = { count: null, star: null, columns: [], from: null, joins: [], where: null, orderBy: [], limit: null, offset: null, selectOffset: selectTok.offset };
+    const q = { aggregates: [], star: null, columns: [], from: null, joins: [], where: null, orderBy: [], limit: null, offset: null, selectOffset: selectTok.offset };
     this.selectList(q);
     this.expectKw('FROM');
     q.from = this.tableRef();
     this.joins(q);
     if (this.accept('WHERE')) q.where = this.or();
     if (this.isKw('ORDER')) {
-      if (q.count) this.fail("COUNT(*) can't be used with ORDER BY or LIMIT");
+      if (q.aggregates.length) this.fail("Aggregates can't be used with ORDER BY or LIMIT");
       this.next();
       this.expectKw('BY');
       do {
@@ -8882,7 +8884,7 @@ class SdbQueryParser {
       } while (this.isPunct(',') && this.next());
     }
     if (this.isKw('LIMIT')) {
-      if (q.count) this.fail("COUNT(*) can't be used with ORDER BY or LIMIT");
+      if (q.aggregates.length) this.fail("Aggregates can't be used with ORDER BY or LIMIT");
       this.next();
       q.limit = { n: this.wholeNumber('LIMIT'), offset: this.toks[this.i - 1].offset };
       if (this.accept('OFFSET')) q.offset = this.wholeNumber('OFFSET');
@@ -8909,22 +8911,17 @@ class SdbQueryParser {
       }
       return;
     }
-    if (this.isKw('COUNT') && this.isPunct('(', 1)) {
-      this.next();
-      this.expectPunct('(');
-      if (!this.isPunct('*')) this.fail('Only COUNT(*) is supported');
-      this.next();
-      this.expectPunct(')');
-      q.count = { alias: this.alias(), offset: this.peek().offset };
-      if (this.isPunct(',')) {
-        this.next();
-        this.fail('COUNT(*) must be the only column');
-      }
-      return;
-    }
+    const mixed = "Aggregates can't be mixed with plain fields; there is no GROUP BY";
     for (;;) {
       if (this.isPunct('*')) this.fail("* can't be combined with other columns");
-      if (this.isKw('COUNT') && this.isPunct('(', 1)) this.fail('COUNT(*) must be the only column');
+      if (this.isAggregate()) {
+        if (q.columns.length) this.fail(mixed);
+        q.aggregates.push(this.aggregate());
+        if (!this.isPunct(',')) return;
+        this.next();
+        continue;
+      }
+      if (q.aggregates.length) this.fail(mixed);
       // A keyword is read as a field name only where nothing else fits, so DISTINCT a still says DISTINCT.
       if (this.peek().type === 'kw' && !(this.isPunct(',', 1) || this.isKw('FROM', 1) || this.isKw('AS', 1) || this.isPunct('.', 1))) {
         this.fail('Expected a field name');
@@ -8984,6 +8981,30 @@ class SdbQueryParser {
       j.on = { a, b: this.fieldRef(), offset: onStart };
       q.joins.push(j);
     }
+  }
+
+  // COUNT (a keyword) or SUM, AVG, MIN, MAX (plain names, so fields may still be called max) followed by (.
+  isAggregate() {
+    const t = this.peek();
+    if (!(t.type === 'kw' || t.type === 'ident') || !this.isPunct('(', 1)) return false;
+    return SDB_AGGREGATES.includes(this.raw(t).toUpperCase());
+  }
+
+  // COUNT(*) or FN(field) [AS alias]: { fn, ref, alias, offset }.
+  aggregate() {
+    const t = this.next();
+    const fn = this.raw(t).toUpperCase();
+    this.expectPunct('(');
+    let ref = null;
+    if (this.isPunct('*')) {
+      if (fn !== 'COUNT') this.fail('Only COUNT can take *');
+      this.next();
+    } else {
+      if (fn === 'COUNT') this.fail('Only COUNT(*) is supported');
+      ref = this.fieldRef();
+    }
+    this.expectPunct(')');
+    return { fn, ref, alias: this.alias(), offset: t.offset };
   }
 
   // A field reference. Keywords are accepted as names here: callers only come here where a name must stand.
@@ -9230,11 +9251,12 @@ class SdbBinder {
     const ast = this.ast;
     this.addTable(ast.from);
     const joins = ast.joins.map((j) => this.join(j));
+    this.aggs = null;
     const columns = this.columns();
     const order = ast.orderBy.map((o) => this.orderItem(o, columns));
     const where = ast.where ? sdbBindCondition(ast.where, (ref) => this.resolve(ref), ctx) : null;
     return {
-      tables: this.tables, joins, columns, count: !!ast.count, order, where,
+      tables: this.tables, joins, columns, aggregates: this.aggs, order, where,
       limit: ast.limit ? ast.limit.n : null, offset: ast.offset || 0, selectOffset: ast.selectOffset || 0,
     };
   }
@@ -9318,9 +9340,17 @@ class SdbBinder {
 
   columns() {
     const ast = this.ast;
-    if (ast.count) {
-      const key = ast.count.alias || 'count';
-      return [{ key, label: key, source: null, kind: 'number', editable: false }];
+    if (ast.aggregates && ast.aggregates.length) {
+      const made = ast.aggregates.map((g) => sdbAggregateColumn(this, g));
+      const seen = new Map();
+      ast.aggregates.forEach((g, i) => {
+        const key = made[i].column.key;
+        const written = g.ref ? `${g.fn}(${g.ref.table ? `${g.ref.table}.` : ''}${g.ref.field})` : 'COUNT(*)';
+        if (seen.has(key)) throw new SdbQueryError(`Two columns are named '${key}' (${seen.get(key)}, ${written}); add AS to one`, g.offset);
+        seen.set(key, written);
+      });
+      this.aggs = made.map((m) => m.agg);
+      return made.map((m) => m.column);
     }
     const label = (f) => (typeof f.label === 'string' && f.label !== '' ? f.label : f.name);
     if (ast.star !== null && ast.star !== undefined) {
@@ -9359,6 +9389,73 @@ class SdbBinder {
     const r = this.resolve(o.ref);
     return { index: r.index, field: r.field.name, kind: r.kind, desc: o.desc };
   }
+}
+/* @src src/query/aggregate.js */
+// Aggregates (SPEC §6): COUNT(*), SUM, AVG, MIN and MAX over the rows that pass WHERE, giving one result row. The
+// binder makes their columns here; the executor folds each row in with sdbAggregateStep and ends with sdbAggregateRow.
+
+const SDB_AGGREGATE_TYPES = {
+  SUM: { types: ['number', 'float'], words: 'a number or float' },
+  AVG: { types: ['number', 'float'], words: 'a number or float' },
+  MIN: { types: ['number', 'float', 'date', 'datetime'], words: 'a number, float, date or datetime' },
+  MAX: { types: ['number', 'float', 'date', 'datetime'], words: 'a number, float, date or datetime' },
+};
+
+/**
+ * The result column of one aggregate, and what the executor needs: { column, agg: { fn, index, field, kind } }.
+ * MIN and MAX keep the field as source, so a date shows in the date format; none is editable.
+ */
+function sdbAggregateColumn(binder, g) {
+  if (g.fn === 'COUNT') {
+    const key = g.alias || 'count';
+    return { column: { key, label: key, source: null, kind: 'number', editable: false }, agg: { fn: 'COUNT', index: null, field: null, kind: 'number' } };
+  }
+  const r = binder.resolve(g.ref);
+  const rule = SDB_AGGREGATE_TYPES[g.fn];
+  if (!rule.types.includes(r.field.type)) {
+    throw new SdbQueryError(`${g.fn} needs ${rule.words} field; ${r.field.name} is ${r.field.type}`, g.ref.offset);
+  }
+  const key = g.alias || `${g.fn.toLowerCase()}_${r.field.name}`;
+  const keepsField = g.fn === 'MIN' || g.fn === 'MAX';
+  const t = binder.tables[r.index];
+  const source = keepsField ? { index: r.index, alias: t.alias, table: t.table.name, field: r.field.name } : null;
+  return {
+    column: { key, label: key, source, kind: keepsField ? r.kind : 'number', editable: false },
+    agg: { fn: g.fn, index: r.index, field: r.field.name, kind: r.kind },
+  };
+}
+
+/** Fresh running state, one per aggregate. */
+function sdbAggregateStart(aggs) {
+  return aggs.map(() => ({ n: 0, sum: 0, best: null }));
+}
+
+/** Fold one joined tuple into the running state. Empty values and values that don't fit the kind are skipped. */
+function sdbAggregateStep(aggs, state, tuple) {
+  aggs.forEach((a, i) => {
+    const s = state[i];
+    if (a.fn === 'COUNT') {
+      s.n++;
+      return;
+    }
+    const row = tuple[a.index];
+    const v = row ? row.values[a.field] : null;
+    if (v === null || v === undefined || !sdbValueFits(a.kind, v)) return;
+    s.n++;
+    if (a.fn === 'SUM' || a.fn === 'AVG') s.sum += v;
+    else if (s.best === null || sdbSortCompare(a.kind, v, s.best) * (a.fn === 'MIN' ? 1 : -1) < 0) s.best = v;
+  });
+}
+
+/** The one result row's cells. With no values, SUM is 0 and AVG, MIN and MAX are empty. */
+function sdbAggregateRow(aggs, state) {
+  return aggs.map((a, i) => {
+    const s = state[i];
+    if (a.fn === 'COUNT') return s.n;
+    if (a.fn === 'SUM') return s.sum;
+    if (a.fn === 'AVG') return s.n ? s.sum / s.n : null;
+    return s.best;
+  });
 }
 /* @src src/query/conditions.js */
 // WHERE conditions (SPEC §6, DESIGN §7.1): a parsed condition compiled once into a predicate over a tuple of rows.
@@ -9634,13 +9731,13 @@ function sdbExecute(db, bound) {
   const tables = bound.tables;
   const lookups = bound.joins.map((j) => sdbJoinLookup(db, tables, j));
   const out = [];
-  let count = 0;
+  const totals = bound.aggregates ? sdbAggregateStart(bound.aggregates) : null;
   let stop = false;
   const need = bound.order.length === 0 && bound.limit !== null ? bound.offset + bound.limit : Infinity;
   const emit = (tuple) => {
     if (bound.where && bound.where(tuple) !== true) return;
-    if (bound.count) {
-      count++;
+    if (totals) {
+      sdbAggregateStep(bound.aggregates, totals, tuple);
       return;
     }
     out.push(tuple.slice());
@@ -9671,7 +9768,7 @@ function sdbExecute(db, bound) {
     walk(tuple, 0);
     if (stop) break;
   }
-  if (bound.count) return sdbResultSet(bound, [{ pk: null, keys: {}, cells: [count] }]);
+  if (totals) return sdbResultSet(bound, [{ pk: null, keys: {}, cells: sdbAggregateRow(bound.aggregates, totals) }]);
   if (bound.order.length) out.sort((a, b) => sdbCompareTuples(bound.order, a, b));
   const end = bound.limit === null ? out.length : bound.offset + bound.limit;
   const rows = out.slice(bound.offset, end).map((tuple) => sdbProjectRow(bound, tuple));

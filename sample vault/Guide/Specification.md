@@ -57,13 +57,18 @@ it is back within the limit (**Decided**).
 
 ## 3. File format
 
-Each database is one `.yaml` or `.yml` file in the database folder (Decided). The
-file name, without extension, is the database name used in code blocks:
-`library.yaml` is `library`.
+Each database is one `.sdb` file in the database folder (Decided; changed 3 Dec 2026
+from `.yaml` and `.yml`). The file is plain YAML; the `.sdb` extension lets Simple DB
+claim it, so database files show in Obsidian's file explorer and open in Simple DB
+when clicked (see Opening a database, section 10). Obsidian takes the extension after
+the last dot, so `library.sdb.yaml` would not work. The file name, without
+extension, is the database name used in code blocks: `library.sdb` is `library`.
+Other editors can be told the file is YAML, for example in VS Code with
+`"files.associations": { "*.sdb": "yaml" }`.
 
 Database names must be unique across the folder and its subfolders (**Decided**).
-If two files share a name, for example `Books/library.yaml` and
-`Work/library.yaml`, or `library.yaml` and `library.yml`, both show a warning in the database list, and code blocks
+If two files share a name, for example `Books/library.sdb` and
+`Work/library.sdb`, both show a warning in the database list, and code blocks
 naming that database show an error until one file is renamed.
 
 ### Top-level keys
@@ -75,6 +80,7 @@ naming that database show an error until one file is renamed.
 | `queries` | No | A map of saved query name to query text and default view |
 | `views` | No | A map of saved view name to view settings, see Views |
 | `default_table` | No | The table that "Add row to *name*" opens; kept in the file so it survives a rename (Decided) |
+| `default_query` | No | The saved query shown when the database is opened (Decided, 3 Dec 2026). A name that matches no saved query, or a query with `:parameters`, is a warning and is skipped |
 
 ### Rules for the file
 
@@ -336,18 +342,43 @@ FROM table [AS t]
 | Empty values | `IS NULL`, `IS NOT NULL` |
 | Literals | `'text'`, numbers, `true`, `false`, `today`, `now` |
 | Parameters | `:name`, filled from the code block's `params` |
-| Counting | `SELECT COUNT(*) FROM ... [JOIN ...] [WHERE ...]`, returning one row with one number (Decided) |
+| Aggregates | `COUNT(*)`, `SUM(f)`, `AVG(f)`, `MIN(f)`, `MAX(f)`, returning one row (Decided; `SUM` to `MAX` added 3 Dec 2026) |
 
-Left out of v1: `GROUP BY`, other aggregates (`COUNT(field)`, `SUM` and so on),
-subqueries, `UNION`, `DISTINCT` and functions. `COUNT(*)` is in v1 (Decided), for
-dashboards such as "12 unread books"; it can be combined with `AS` to name the
-column, for example `SELECT COUNT(*) AS unread FROM books WHERE status = 'unread'`.
+Left out of v1: `GROUP BY`, `COUNT(field)`, arithmetic such as `price * qty`,
+subqueries, `UNION`, `DISTINCT` and functions.
+
+### Aggregates (Decided, 3 Dec 2026)
+
+Aggregates are for dashboards such as "12 unread books" or "total spent: 342.50".
+Each can be named with `AS`:
+
+```sql
+SELECT COUNT(*) AS invoices, SUM(i.total) AS spent, MAX(i.date) AS latest
+FROM invoices AS i WHERE i.customer_id = :customer
+```
+
+- The `SELECT` list holds one or more aggregates and nothing else. Mixing one with
+  a plain field is an error, "Aggregates can't be mixed with plain fields; there is
+  no GROUP BY", because without `GROUP BY` there is no row to take the field from.
+- Joins and `WHERE` work as usual, and the result is always one row. `ORDER BY`
+  and `LIMIT` next to aggregates are errors, "Aggregates can't be used with ORDER
+  BY or LIMIT", as they were for `COUNT(*)`.
+- `SUM` and `AVG` take `number` and `float` fields. `MIN` and `MAX` also take
+  `date` and `datetime`. Any other type is an error naming the field and its type,
+  for example "SUM needs a number or float field; title is text, at column 12".
+- Empty values are skipped. With no values at all, `SUM` is 0 and `AVG`, `MIN` and
+  `MAX` are empty. `COUNT(*)` counts rows, empty or not.
+- Result types: `SUM` of a `number` field is a number, otherwise a float; `AVG` is
+  a float; `MIN` and `MAX` keep the field's type, so dates show in the date format.
+- Aggregate results can't be edited in place.
 
 ### Result column names (Decided)
 
 Templates (`{{name}}`), a block's `fields:` key and saved views refer to result
 columns by name. A column is named by its `AS` alias if it has one, otherwise
-by its bare field name, so `b.title` is `title`.
+by its bare field name, so `b.title` is `title`. An aggregate without `AS` is
+named `count`, `sum_<field>`, `avg_<field>`, `min_<field>` or `max_<field>`, so
+`SUM(i.total)` is `sum_total`.
 
 - If two columns in the `SELECT` list would get the same name, the query fails
   with an error naming both, for example "Two columns are named 'name' (a.name,
@@ -386,7 +417,7 @@ later). The block body is YAML, so it reads like the database file.
 
 | Key | Required | Meaning |
 |---|---|---|
-| `db` | Yes | Database name, the file name in the database folder without `.yaml` |
+| `db` | Yes | Database name, the file name in the database folder without `.sdb` |
 | `query` | One of `query` or `sql` | Name of a saved query in that file |
 | `sql` | One of `query` or `sql` | An inline query |
 | `params` | No | Values for `:name` parameters in the query |
@@ -584,7 +615,7 @@ shows its error in place.
 
 **Broken YAML (Decided).** On load, the file is parsed and then checked against its own schema.
 
-- A parse error makes the database read-only. Every view of it shows "library.yaml can't be read: line 42, column 7: bad indentation". The plugin never writes to a file it can't parse.
+- A parse error makes the database read-only. Every view of it shows "library.sdb can't be read: line 42, column 7: bad indentation". The plugin never writes to a file it can't parse.
 - Schema problems (unknown type, a ref to a missing table, a duplicate or empty primary key, an `on_delete` other than `restrict`) also make the file read-only, but its data still shows (Decided). Blocks run their queries as usual, under a banner naming the first problem and pointing to "Validate database". Editing, deleting, "Add row" and the view switcher's write to the note are turned off until the file is fixed. Going over the field or row limit does not make the file read-only; see section 2.
 - The red error box in place of the result is kept for parse errors, unknown database names and duplicate database names.
 - Data problems (a bad value in one row, a dangling reference) are warnings. The file stays editable, and the bad cells are highlighted.
@@ -593,7 +624,7 @@ shows its error in place.
 **Safe saving (Decided).**
 
 1. Just before writing, re-read the file from disk and compare it with the version loaded. If it changed, for example from sync on another device, stop and offer "Reload" or "Overwrite".
-2. Copy the current file to `library.yaml.bak`, replacing any older `.bak`.
+2. Copy the current file to `library.sdb.bak`, replacing any older `.bak`.
 3. Write the new file in one call through Obsidian's vault API, so it works on mobile.
 
 A file renamed or moved while a save reads it is not written: the save is refused with "renamed or moved while
@@ -645,8 +676,10 @@ Two commands move data in and out of a table as CSV. The detailed rules below ar
 | Block images from the web | Off | Decided |
 | Default database | None | Decided |
 
-Only `.yaml` and `.yml` files in the database folder (and its subfolders) are
-treated as databases, so other YAML in the vault is never touched.
+Only `.sdb` files in the database folder (and its subfolders) are treated as
+databases. A `.sdb` file elsewhere in the vault still opens in Simple DB's tab, but
+shows only "library.sdb is outside the database folder (Databases/), so Simple DB
+doesn't read it" (Decided, 3 Dec 2026).
 
 ### Commands (Decided)
 
@@ -666,21 +699,39 @@ binds them in Settings, Hotkeys.
 |---|---|---|
 | Open database list | A searchable list of every database in the folder. Pick one, then a table if it has several, and the entry form opens | Ctrl/Cmd+Shift+D |
 | Add row to *name* | One command per database (for example "Add row to library"), opening its entry form directly | Person's choice per database |
-| Open default database | Opens the entry form of the default database, or of the database named by the current note's `simpledb` property. Also on a sidebar (ribbon) button | Person's choice |
+| Open default database | Opens the default database, or the database named by the current note's `simpledb` property, in a tab (see Opening a database). Also on a sidebar (ribbon) button | Person's choice |
 
 Rules for these:
 
 - From the database list, Enter opens the entry form. Shift+Enter browses the table instead (Decided), and Ctrl/Cmd+Enter opens Edit schema. Each row also has Browse and Edit schema buttons, for phones.
 - There is one "Add row to *name*" command per database, not per table (Decided). Each database can name a `default_table` key at the top of its file. The command opens that table's form, or asks which table if none is set.
 - Per-database commands are registered when the plugin loads, and a command for a new database is added straight away. Obsidian can't remove a command until it reloads, so after a database is renamed or deleted its old command stays until the next restart and just shows "No database named *name*" (Decided). Settings has a switch per database to hide its command, so the command list stays short (Decided).
-- **Default database (Decided, 1 Dec 2026).** Settings names one default database. The "Open default database" command and its sidebar button open that database's entry form, using its `default_table` or asking which table.
+- **Default database (Decided, 1 Dec 2026; changed 3 Dec 2026).** Settings names one default database. The "Open default database" command and its sidebar button open that database in a tab (see Opening a database), not its entry form.
 - **Per-note override (Decided).** If the note open in the editor has a `simpledb` property in its frontmatter whose value matches a database name, that database opens instead of the default, for example `simpledb: library`. Details (Decided): the value is the bare database name, as in a code block's `db:`; a value that matches no database shows "No database named X" and opens the database list; with no default set and no property, the database list opens.
 - The entry form has "Save" and "Save and add another", so several rows can go in without reopening it.
 - On mobile, these commands work from the command palette and can be pinned to the mobile toolbar, since phones usually have no hotkeys.
 
+### Opening a database (Decided, 3 Dec 2026)
+
+Clicking a `.sdb` file in the file explorer (or opening it from a link or the quick
+switcher), the sidebar button, and the "Open default database" command all open the
+database the same way: a full tab, titled with what it shows and the database name.
+It shows the first of these that exists:
+
+1. The saved query named by `default_query`.
+2. The first saved query in the file that needs no `:parameters`.
+3. Every row of `default_table`, as in Browse table.
+4. Every row of the first table.
+5. If the database has no tables, a message with an Edit schema button.
+
+The tab works like a code block: sorting, pages, inline editing, "Add row" and the
+view switcher, which changes the view without writing anywhere. Picking from the
+database list is unchanged: Enter opens the entry form, Shift+Enter browses a table
+and Ctrl/Cmd+Enter opens Edit schema.
+
 ## 11. Example database file
 
-`Databases/library.yaml` holds two related tables: each book points at one
+`Databases/library.sdb` holds two related tables: each book points at one
 author. Book 4 was deleted, so `next_id` is 6 and id 4 is never reused. The file
 also shows a `link` field and the `views:` key.
 
@@ -830,13 +881,13 @@ builds both files from the original, so they can be rebuilt.
 
 | File | Table | Rows | Fields and links shown |
 |---|---|---|---|
-| `store.yaml` | employees | 8 | Dates, title as a fixed list, `reports_to` linking to another employee. Fax dropped to stay at 14 fields. |
-| `store.yaml` | customers | 59 | Email, phone and postcode with regex patterns, country as an extendable list, link to the support rep. |
-| `store.yaml` | invoices | 412 | Link to the customer, date, float total. Chain: invoice to customer to employee. |
-| `music.yaml` | genres | 25 | Name. |
-| `music.yaml` | artists | 25 | Name. |
-| `music.yaml` | albums | 40 | Title, link to the artist. |
-| `music.yaml` | tracks | 498 | Link to album and genre, media type as a fixed list, length and bytes as numbers, price as a float, playlists as tags. |
+| `store.sdb` | employees | 8 | Dates, title as a fixed list, `reports_to` linking to another employee. Fax dropped to stay at 14 fields. |
+| `store.sdb` | customers | 59 | Email, phone and postcode with regex patterns, country as an extendable list, link to the support rep. |
+| `store.sdb` | invoices | 412 | Link to the customer, date, float total. Chain: invoice to customer to employee. |
+| `music.sdb` | genres | 25 | Name. |
+| `music.sdb` | artists | 25 | Name. |
+| `music.sdb` | albums | 40 | Title, link to the artist. |
+| `music.sdb` | tracks | 498 | Link to album and genre, media type as a fixed list, length and bytes as numbers, price as a float, playlists as tags. |
 
 Tracks are trimmed from 3,503 by keeping the first 25 artists (by Chinook id, skipping
 artists with no tracks) whose tracks fit under 500 (Decided, 2 Dec 2026: 498 tracks). Invoice lines (2,240) and the playlist tables are
@@ -847,12 +898,12 @@ databases cover those types.
 
 | File | Tables | Shows off |
 |---|---|---|
-| `library.yaml` | authors, books | ref with restrict, tags, choice, float, image, link, a join and a template table |
-| `contacts.yaml` | people | text with patterns (phone, postcode, email), date with `default: today`, boolean |
-| `projects.yaml` | projects, tasks, tags, task_tags | datetime with `default: now`, multichoice, a join table for many-to-many (tasks and tags), a self-referencing `parent_id` on tasks |
-| `recipes.yaml` | recipes | text primary key instead of autoindex, number with min/max, cards with images |
-| `broken.yaml` | (deliberately unreadable) | How a YAML syntax error is reported, with its line |
-| `problems.yaml` | owners, pets (deliberately invalid) | A schema error making the file read-only, plus a dangling reference and bad values as warnings (Decided, 2 Dec 2026: two files, since a syntax error stops everything else being reported) |
+| `library.sdb` | authors, books | ref with restrict, tags, choice, float, image, link, a join and a template table |
+| `contacts.sdb` | people | text with patterns (phone, postcode, email), date with `default: today`, boolean |
+| `projects.sdb` | projects, tasks, tags, task_tags | datetime with `default: now`, multichoice, a join table for many-to-many (tasks and tags), a self-referencing `parent_id` on tasks |
+| `recipes.sdb` | recipes | text primary key instead of autoindex, number with min/max, cards with images |
+| `broken.sdb` | (deliberately unreadable) | How a YAML syntax error is reported, with its line |
+| `problems.sdb` | owners, pets (deliberately invalid) | A schema error making the file read-only, plus a dangling reference and bad values as warnings (Decided, 2 Dec 2026: two files, since a syntax error stops everything else being reported) |
 | `import-me.csv` | none | A CSV file to try Import CSV on, including two rows that fail validation |
 
 Images in the sample vault are small, freely licensed files kept in the vault,
@@ -872,7 +923,7 @@ Decided by Kevin on 1 December 2026, and already reflected above:
 | Keep YAML comments on save? | No, the file is rewritten and comments are lost |
 | Row layout in the file | One row per line, as a flow mapping |
 | Update saved queries when a field is renamed? | Yes, offered in the schema editor |
-| `.yml` as well as `.yaml`? | Yes |
+| `.yml` as well as `.yaml`? | Yes (replaced on 3 Dec 2026: databases are `.sdb` files) |
 | Does autoindex count toward 15 fields? | Yes |
 | `link` and `multichoice` types | Accepted |
 | Plugin name | Simple DB, id `simple-db` |
@@ -898,5 +949,8 @@ Decided by Kevin on 1 December 2026, and already reflected above:
 | Field types in template view | A rendering per type; `link` values must be `[[target]]` or `[[target\|alias]]`; `{{#if}}` treats `false` and empty lists as empty |
 | Databases with schema problems | Read-only, data still shown under a banner; the red box is for parse errors and bad names |
 | Row order for text primary keys | Unicode code point order, the same on every device |
+| Database file extension (3 Dec 2026) | `.sdb`, plain YAML inside, so the files show in the file explorer and open in Simple DB |
+| Sidebar button and Open default database (3 Dec 2026) | Open the database in a tab: `default_query`, else the first saved query, else a table |
+| More aggregates (3 Dec 2026) | `SUM`, `AVG`, `MIN`, `MAX` beside `COUNT(*)`; no `GROUP BY` |
 
 No open questions remain.

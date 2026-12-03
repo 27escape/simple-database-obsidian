@@ -34,11 +34,12 @@ class SdbBinder {
     const ast = this.ast;
     this.addTable(ast.from);
     const joins = ast.joins.map((j) => this.join(j));
+    this.aggs = null;
     const columns = this.columns();
     const order = ast.orderBy.map((o) => this.orderItem(o, columns));
     const where = ast.where ? sdbBindCondition(ast.where, (ref) => this.resolve(ref), ctx) : null;
     return {
-      tables: this.tables, joins, columns, count: !!ast.count, order, where,
+      tables: this.tables, joins, columns, aggregates: this.aggs, order, where,
       limit: ast.limit ? ast.limit.n : null, offset: ast.offset || 0, selectOffset: ast.selectOffset || 0,
     };
   }
@@ -122,9 +123,17 @@ class SdbBinder {
 
   columns() {
     const ast = this.ast;
-    if (ast.count) {
-      const key = ast.count.alias || 'count';
-      return [{ key, label: key, source: null, kind: 'number', editable: false }];
+    if (ast.aggregates && ast.aggregates.length) {
+      const made = ast.aggregates.map((g) => sdbAggregateColumn(this, g));
+      const seen = new Map();
+      ast.aggregates.forEach((g, i) => {
+        const key = made[i].column.key;
+        const written = g.ref ? `${g.fn}(${g.ref.table ? `${g.ref.table}.` : ''}${g.ref.field})` : 'COUNT(*)';
+        if (seen.has(key)) throw new SdbQueryError(`Two columns are named '${key}' (${seen.get(key)}, ${written}); add AS to one`, g.offset);
+        seen.set(key, written);
+      });
+      this.aggs = made.map((m) => m.agg);
+      return made.map((m) => m.column);
     }
     const label = (f) => (typeof f.label === 'string' && f.label !== '' ? f.label : f.name);
     if (ast.star !== null && ast.star !== undefined) {

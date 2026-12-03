@@ -25,6 +25,11 @@ test('SELECT * with a join names joined columns alias_field', () => {
 test('COUNT(*)', () => {
   assert.deepEqual(plain(B('SELECT COUNT(*) AS unread FROM books').columns), [{ key: 'unread', label: 'unread', source: null, kind: 'number', editable: false }]);
   assert.equal(B('SELECT COUNT(*) FROM books').columns[0].key, 'count');
+  assert.deepEqual(plain(B('SELECT SUM(b.year), AVG(year), MIN(rating), MAX(year), COUNT(*) FROM books AS b').columns.map((c) => [c.key, c.kind])),
+    [['sum_year', 'number'], ['avg_year', 'number'], ['min_rating', 'number'], ['max_year', 'number'], ['count', 'number']]);
+  assert.equal(B('SELECT MIN(born) FROM authors').columns[0].kind, 'date');
+  assert.deepEqual(plain(B('SELECT MAX(born) FROM authors').columns[0].source), { index: 0, alias: 'authors', table: 'authors', field: 'born' });
+  assert.equal(B('SELECT SUM(year) FROM books').columns[0].source, null);
 });
 test('ORDER BY an AS name, or a field not selected', () => {
   assert.deepEqual(plain(B('SELECT a.name AS author FROM books AS b JOIN authors AS a ON b.author_id = a.id ORDER BY author, b.year DESC').order.map((o) => [o.index, o.field, o.desc])),

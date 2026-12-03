@@ -46,13 +46,13 @@ function sdbExecute(db, bound) {
   const tables = bound.tables;
   const lookups = bound.joins.map((j) => sdbJoinLookup(db, tables, j));
   const out = [];
-  let count = 0;
+  const totals = bound.aggregates ? sdbAggregateStart(bound.aggregates) : null;
   let stop = false;
   const need = bound.order.length === 0 && bound.limit !== null ? bound.offset + bound.limit : Infinity;
   const emit = (tuple) => {
     if (bound.where && bound.where(tuple) !== true) return;
-    if (bound.count) {
-      count++;
+    if (totals) {
+      sdbAggregateStep(bound.aggregates, totals, tuple);
       return;
     }
     out.push(tuple.slice());
@@ -83,7 +83,7 @@ function sdbExecute(db, bound) {
     walk(tuple, 0);
     if (stop) break;
   }
-  if (bound.count) return sdbResultSet(bound, [{ pk: null, keys: {}, cells: [count] }]);
+  if (totals) return sdbResultSet(bound, [{ pk: null, keys: {}, cells: sdbAggregateRow(bound.aggregates, totals) }]);
   if (bound.order.length) out.sort((a, b) => sdbCompareTuples(bound.order, a, b));
   const end = bound.limit === null ? out.length : bound.offset + bound.limit;
   const rows = out.slice(bound.offset, end).map((tuple) => sdbProjectRow(bound, tuple));

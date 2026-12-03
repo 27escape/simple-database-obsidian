@@ -41,6 +41,27 @@ test('COUNT(*)', () => {
   const r = Q('SELECT COUNT(*) AS n FROM books AS b JOIN authors AS a ON b.author_id = a.id');
   assert.deepEqual(plain(r.result.rows), [{ pk: null, keys: {}, cells: [4] }]);
 });
+test('SUM, AVG, MIN and MAX skip empty values', () => {
+  assert.deepEqual(cells(Q('SELECT SUM(year), SUM(rating), AVG(rating), COUNT(*) FROM books')), [[7949, 9.5, 4.75, 4]]);
+  assert.deepEqual(cells(Q('SELECT MIN(born), MAX(born) FROM authors')), [['1929-10-21', '1991-02-20']]);
+  assert.deepEqual(cells(Q('SELECT MIN(year) AS lo, MAX(rating) AS hi FROM books')), [[1968, 5]]);
+});
+test('aggregates over no values', () => {
+  assert.deepEqual(cells(Q("SELECT SUM(year), AVG(year), MIN(born), MAX(year), COUNT(*) FROM books AS b JOIN authors AS a ON b.author_id = a.id WHERE b.status = 'nope'")), [[0, null, null, null, 0]]);
+  assert.deepEqual(cells(Q("SELECT SUM(rating), AVG(rating) FROM books WHERE status = 'unread'")), [[0, null]]);
+});
+test('aggregates with a join and WHERE give one row', () => {
+  const r = Q("SELECT COUNT(*) AS n, SUM(b.year) AS years, MAX(a.born) FROM books AS b JOIN authors AS a ON b.author_id = a.id WHERE a.country = 'US'");
+  assert.deepEqual(plain(r.result.rows), [{ pk: null, keys: {}, cells: [2, 3942, '1929-10-21'] }]);
+  assert.deepEqual(plain(r.result.columns.map((c) => [c.key, c.editable])), [['n', false], ['years', false], ['max_born', false]]);
+});
+test('aggregate type errors name the field', () => {
+  const e = (sql) => { const r = Q(sql); assert.equal(r.ok, false); return r.message; };
+  assert.equal(e('SELECT SUM(title) FROM books'), 'SUM needs a number or float field; title is text, at column 12');
+  assert.equal(e('SELECT AVG(born) FROM authors'), 'AVG needs a number or float field; born is date, at column 12');
+  assert.equal(e('SELECT MIN(title) FROM books'), 'MIN needs a number, float, date or datetime field; title is text, at column 12');
+  assert.equal(e('SELECT SUM(year) AS y, SUM(rating) AS y FROM books'), "Two columns are named 'y' (SUM(year), SUM(rating)); add AS to one, at column 24");
+});
 test('the 10,000-row guard stops a fan-out quickly', () => {
   const rows = (n, f) => Array.from({ length: n }, (_, i) => `      - { id: ${i + 1}${f(i)} }`).join('\n');
   const big = `version: 1\ntables:\n  p:\n    next_id: 2\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1 }\n  c:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n  d:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n      p_id: { type: ref, table: p }\n    rows:\n${rows(500, () => ', p_id: 1')}\n`;

@@ -30,6 +30,7 @@
     "src/query/parser.js",
     "src/query/values.js",
     "src/query/binder.js",
+    "src/query/aggregate.js",
     "src/query/conditions.js",
     "src/query/executor.js",
     "src/query/refs.js",
