@@ -2,7 +2,7 @@
   "id": "simple-db",
   "name": "Simple DB",
   "version": "0.0.1",
-  "minAppVersion": "1.5.0",
+  "minAppVersion": "1.5.7",
   "description": "A small relational database in a YAML file in your vault, with forms, SQL-like queries and table, list, card and template views.",
   "author": "Kevin Mulholland",
   "authorUrl": "https://github.com/27escape",

@@ -543,6 +543,14 @@ table's form on top of the current one. Saving it adds the row straight away and
 selects it in the picker. If the first form is then cancelled, the new target row
 stays, and the form says so.
 
+**Keyboard, screen readers and touch (Decided, 3 Dec 2026).** Everything a pointer
+can do in a block or form can also be done from the keyboard:
+
+- Tab reaches the sort headers, editable cells, the rows of lists and cards, and links in cells. Enter or Space acts as a tap.
+- In a ref picker or a link box, Up and Down move through the options and Enter picks the highlighted one. With none highlighted, Enter saves the form, as before. Typing clears the highlight. In a link box, Escape closes the suggestions first and cancels the form the second time.
+- Each field's label names its input for screen readers, an error is read with its field, the form's own error line is announced, and the sorted column says its direction.
+- Touch targets are at least 44 px on phones and tablets, and anything reachable with Tab shows a focus ring.
+
 **Editing from rendered views (Decided).** Every query result carries the primary
 key of its `FROM` table, even if not selected, so an edit always knows which row
 it changes. Rules (Decided):

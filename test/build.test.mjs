@@ -35,3 +35,19 @@ test('the vendored YAML library loads and keeps positions', () => {
   assert.deepEqual(plain(doc.toJS()), { a: 1, b: ['x', 'y'] });
   assert.deepEqual(plain(lc.linePos(doc.contents.items[1].key.range[0])), { line: 2, col: 1 });
 });
+
+// Obsidian APIs newer than 1.5.0 that the plugin uses, with the version that added them (obsidian.d.ts @since).
+const SDB_API_SINCE = { getAvailablePathForAttachment: '1.5.7' };
+const sdbVersionParts = (v) => v.split('.').map(Number);
+const sdbAtLeast = (v, min) => {
+  const [a, b] = [sdbVersionParts(v), sdbVersionParts(min)];
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+  return true;
+};
+
+test('minAppVersion covers the APIs used', () => {
+  const code = o.js.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n');
+  for (const [api, since] of Object.entries(SDB_API_SINCE)) {
+    if (code.includes(api)) assert.ok(sdbAtLeast(manifest.minAppVersion, since), `${api} needs Obsidian ${since}, the manifest says ${manifest.minAppVersion}`);
+  }
+});

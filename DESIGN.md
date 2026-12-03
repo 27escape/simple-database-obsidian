@@ -714,6 +714,16 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
   is a few milliseconds; the registry caches it so typing in a note doesn't
   re-parse.
 - Manual test pass on iOS and Android before each release (§13).
+- Keyboard and screen readers (SPEC §9, added in M11): `src/ui/a11y.js` holds
+  `sdbActivatable` (tabindex 0, Enter or Space on the element itself acts as a
+  click; `role="button"` only where the element has no meaning of its own) and
+  `sdbNextId`. The ref picker and link suggestions are listboxes driven from
+  their text box (`aria-activedescendant`), so focus stays in the box. The row
+  form ties labels to inputs and errors to fields (`for`, `aria-describedby`,
+  `aria-invalid`); error lines are `role="alert"`.
+- Touch sizes and focus rings live in `src/styles-touch.css`.
+- `minAppVersion` is 1.5.7, for `fileManager.getAvailablePathForAttachment`;
+  `test/build.test.mjs` lists the newer APIs used and their versions.
 
 ## 13. Testing approach
 
