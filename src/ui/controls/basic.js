@@ -33,12 +33,16 @@ function sdbComposing(e) {
   return e.isComposing === true || e.keyCode === 229;
 }
 
-/** Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. */
-function sdbWireInput(input, api, submitOnEnter = true) {
+/**
+ * Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. onKey(e), when given,
+ * sees each key first; returning true means it handled the key.
+ */
+function sdbWireInput(input, api, submitOnEnter = true, onKey = null) {
   input.addEventListener('input', () => api.fire('change'));
   input.addEventListener('change', () => api.fire('change'));
   input.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
+    if (onKey && onKey(e)) return;
     if (e.key === 'Enter' && submitOnEnter) {
       e.preventDefault();
       api.fire('submit');
@@ -145,7 +149,14 @@ function sdbDateControl(wrap, field, value, ctx, api, withTime) {
 // typed without brackets becomes a link to a note of that name, which may not exist yet.
 function sdbLinkControl(wrap, field, value, ctx, api) {
   const input = wrap.createEl('input', { cls: 'sdb-input sdb-link-input', attr: { type: 'text', placeholder: 'A note, such as Le Guin' } });
-  const list = wrap.createDiv({ cls: 'sdb-link-list' });
+  const list = wrap.createDiv({ cls: 'sdb-link-list', attr: { id: sdbNextId('sdb-link-list'), role: 'listbox', 'aria-label': `${field.name}: notes` } });
+  input.setAttr('role', 'combobox');
+  input.setAttr('aria-controls', list.getAttr('id'));
+  input.setAttr('aria-autocomplete', 'list');
+  input.setAttr('aria-expanded', 'false');
+  // The highlighted suggestion, moved with Up and Down; -1 is none.
+  let active = -1;
+  let items = [];
   const shown = (v) => {
     const link = sdbParseLink(v);
     return link && link.alias === null ? link.target : sdbAsText(v);
@@ -155,21 +166,55 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     const files = ctx.app && ctx.app.vault && ctx.app.vault.getMarkdownFiles ? ctx.app.vault.getMarkdownFiles() : [];
     return files.map((f) => f.basename).filter((n, i, all) => all.indexOf(n) === i).sort(sdbCompareText);
   };
-  const draw = () => {
+  const mark = () => {
+    items.forEach((it, i) => it.el.toggleClass('is-active', i === active));
+    input.setAttr('aria-activedescendant', active >= 0 ? items[active].el.getAttr('id') : null);
+  };
+  const close = () => {
     list.empty();
+    items = [];
+    active = -1;
+    input.setAttr('aria-expanded', 'false');
+    mark();
+  };
+  const pick = (name) => {
+    input.value = name;
+    close();
+    api.fire('change');
+  };
+  const draw = () => {
+    close();
     const q = input.value.trim().toLowerCase();
     if (q === '' || q.startsWith('[[')) return;
     for (const name of notes().filter((n) => n.toLowerCase().includes(q)).slice(0, 8)) {
-      const item = list.createDiv({ cls: 'sdb-link-option', text: name });
-      item.addEventListener('click', () => {
-        input.value = name;
-        list.empty();
-        api.fire('change');
-      });
+      const el = list.createDiv({ cls: 'sdb-link-option', text: name, attr: { id: sdbNextId('sdb-link-option'), role: 'option' } });
+      el.addEventListener('click', () => pick(name));
+      items.push({ el, name });
     }
+    input.setAttr('aria-expanded', items.length > 0 ? 'true' : 'false');
   };
   input.addEventListener('input', draw);
-  sdbWireInput(input, api);
+  sdbWireInput(input, api, true, (e) => {
+    if (items.length === 0) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 ? (step > 0 ? 0 : items.length - 1) : (active + step + items.length) % items.length;
+      mark();
+      return true;
+    }
+    if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      pick(items[active].name);
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return true;
+    }
+    return false;
+  });
   api.getValue = () => {
     const t = input.value.trim();
     if (t === '') return '';
@@ -177,7 +222,7 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   };
   api.setValue = (v) => {
     input.value = shown(v);
-    list.empty();
+    close();
   };
   api.focus = () => input.focus();
 }

@@ -25,41 +25,67 @@ function sdbRefEntries(db, field, dateFormat = 'YYYY-MM-DD') {
 sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   const targetName = (field.options || {}).table;
   let selected = value === null || value === undefined ? '' : value;
+  // The highlighted option, moved with Up and Down while typing in the box; -1 is none, so Enter saves the form.
+  let active = -1;
+  let options = [];
   const search = wrap.createEl('input', { cls: 'sdb-ref-search sdb-input', attr: { type: 'text', placeholder: 'Search' } });
-  const list = wrap.createDiv({ cls: 'sdb-ref-list' });
+  const list = wrap.createDiv({ cls: 'sdb-ref-list', attr: { id: sdbNextId('sdb-ref-list'), role: 'listbox', 'aria-label': field.name } });
+  search.setAttr('role', 'combobox');
+  search.setAttr('aria-controls', list.getAttr('id'));
+  search.setAttr('aria-autocomplete', 'list');
+  const mark = () => {
+    options.forEach((o, i) => o.el.toggleClass('is-active', i === active));
+    search.setAttr('aria-activedescendant', active >= 0 ? options[active].el.getAttr('id') : null);
+    if (active >= 0 && options[active].el.scrollIntoView) options[active].el.scrollIntoView({ block: 'nearest' });
+  };
+  const option = (text, cls, pick) => {
+    const el = list.createDiv({ cls, text, attr: { id: sdbNextId('sdb-ref-option'), role: 'option' } });
+    el.addEventListener('click', pick);
+    options.push({ el, pick });
+    return el;
+  };
   const draw = () => {
     list.empty();
+    options = [];
+    active = -1;
     const q = search.value.trim().toLowerCase();
     for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
-      const item = list.createDiv({ cls: 'sdb-ref-option', text: e.text });
-      if (e.key === selected) item.addClass('is-selected');
-      item.addEventListener('click', () => {
+      const item = option(e.text, 'sdb-ref-option', () => {
         selected = e.key;
         draw();
         api.fire('change');
       });
+      item.setAttr('aria-selected', e.key === selected ? 'true' : 'false');
+      if (e.key === selected) item.addClass('is-selected');
     }
     if (ctx.onNew) {
       const target = ctx.db.tables.get(targetName);
       const label = target && typeof target.label === 'string' && target.label ? target.label : targetName;
-      const add = list.createDiv({ cls: 'sdb-ref-option sdb-ref-new', text: `New ${label}…` });
-      add.addEventListener('click', () => ctx.onNew(targetName, (pk) => {
+      option(`New ${label}…`, 'sdb-ref-option sdb-ref-new', () => ctx.onNew(targetName, (pk) => {
         selected = pk;
         draw();
         api.fire('change');
       }));
     }
+    search.setAttr('aria-expanded', options.length > 0 ? 'true' : 'false');
+    mark();
   };
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
-    if (e.key === 'Escape') {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length > 0) {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 ? (step > 0 ? 0 : options.length - 1) : (active + step + options.length) % options.length;
+      mark();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       api.fire('cancel');
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      api.fire('submit');
+      if (active >= 0) options[active].pick();
+      else api.fire('submit');
     }
   });
   draw();

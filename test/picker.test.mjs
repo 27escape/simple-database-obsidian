@@ -101,3 +101,14 @@ test('empty list shows its text', () => {
   assert.deepEqual(t.calls, []);
   assert.equal(t.app.modals.length, 1);
 });
+
+test('the list is a listbox whose highlighted row is selected', () => {
+  const { m, input } = open();
+  assert.equal(m.listEl.getAttr('role'), 'listbox');
+  const rows = findAll(m.listEl, '.sdb-pick-row');
+  assert.ok(rows.every((r) => r.getAttr('role') === 'option'));
+  assert.deepEqual(rows.map((r) => r.getAttr('aria-selected')), ['true', 'false']);
+  dispatch(input, 'keydown', { key: 'ArrowDown' });
+  assert.deepEqual(rows.map((r) => r.getAttr('aria-selected')), ['false', 'true']);
+  assert.equal(input.getAttr('aria-activedescendant'), rows[1].getAttr('id'));
+});

@@ -22,7 +22,10 @@ class SdbPickModal extends Modal {
     const el = this.contentEl;
     el.empty();
     this.input = el.createEl('input', { cls: 'sdb-pick-input', type: 'text', attr: { placeholder: this.opts.placeholder || '' } });
-    this.listEl = el.createDiv({ cls: 'sdb-pick-list' });
+    this.listEl = el.createDiv({ cls: 'sdb-pick-list', attr: { id: sdbNextId('sdb-pick-list'), role: 'listbox', 'aria-label': this.opts.title || this.opts.placeholder || 'Choices' } });
+    this.input.setAttr('role', 'combobox');
+    this.input.setAttr('aria-controls', this.listEl.getAttr('id'));
+    this.input.setAttr('aria-autocomplete', 'list');
     el.createDiv({ cls: 'sdb-pick-help', text: this.helpText() });
     this.input.addEventListener('input', () => this.filter());
     this.input.addEventListener('keydown', (e) => this.onKey(e));
@@ -54,7 +57,7 @@ class SdbPickModal extends Modal {
       return;
     }
     this.shown.forEach((it, i) => {
-      const row = list.createDiv({ cls: 'sdb-pick-row' });
+      const row = list.createDiv({ cls: 'sdb-pick-row', attr: { id: sdbNextId('sdb-pick-row'), role: 'option', 'aria-selected': 'false' } });
       const text = row.createDiv({ cls: 'sdb-pick-text' });
       text.createDiv({ cls: 'sdb-pick-label', text: it.label });
       if (it.detail) text.createDiv({ cls: 'sdb-pick-detail', text: it.detail });
@@ -69,14 +72,24 @@ class SdbPickModal extends Modal {
         });
       }
       this.rows.push(row);
-      if (i === this.selected) row.addClass('is-selected');
     });
+    this.markSelected();
+  }
+
+  // The highlighted row, for sight (is-selected) and for screen readers (aria-selected, aria-activedescendant).
+  markSelected() {
+    this.rows.forEach((r, j) => {
+      r.toggleClass('is-selected', j === this.selected);
+      r.setAttr('aria-selected', j === this.selected ? 'true' : 'false');
+    });
+    const row = this.rows[this.selected];
+    this.input.setAttr('aria-activedescendant', row ? row.getAttr('id') : null);
   }
 
   highlight(i) {
     if (this.shown.length === 0) return;
     this.selected = (i + this.shown.length) % this.shown.length;
-    this.rows.forEach((r, j) => r.toggleClass('is-selected', j === this.selected));
+    this.markSelected();
     const row = this.rows[this.selected];
     if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   }

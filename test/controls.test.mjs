@@ -166,3 +166,83 @@ test('ref picker: a date display field uses the date format', () => {
   sdbCreateControl(el, d.tables.get('books').fields.find((f) => f.name === 'author_id'), 1, { db: d, app: fakeApp({}).app, settings: { dateFormat: 'DD/MM/YYYY' } });
   assert.equal(textOf(findAll(el, '.sdb-ref-option')[0]), '21/10/1929');
 });
+
+// Keyboard in the ref picker and link box (SPEC §9 "Keyboard, screen readers and touch").
+const refCtl = (extra = {}) => {
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, field('books', 'author_id'), 1, { db, app: fakeApp({}).app, settings: {}, ...extra });
+  const fired = [];
+  c.onSubmit(() => fired.push('submit'));
+  c.onCancel(() => fired.push('cancel'));
+  const box = find(el, 'input.sdb-ref-search');
+  const key = (k, more = {}) => dispatch(box, 'keydown', { key: k, ...more });
+  return { el, c, box, key, fired };
+};
+test('ref picker: arrows and Enter choose a row', () => {
+  const { el, c, box, key, fired } = refCtl();
+  const list = find(el, '.sdb-ref-list');
+  assert.deepEqual([box.getAttr('role'), list.getAttr('role'), box.getAttr('aria-controls')], ['combobox', 'listbox', list.getAttr('id')]);
+  const options = findAll(el, '.sdb-ref-option');
+  assert.ok(options.every((o) => o.getAttr('role') === 'option' && o.getAttr('id')));
+  assert.equal(options[0].getAttr('aria-selected'), 'true');
+  key('ArrowDown');
+  key('ArrowDown');
+  const active = find(el, '.sdb-ref-option.is-active');
+  assert.equal(box.getAttr('aria-activedescendant'), active.getAttr('id'));
+  key('Enter');
+  assert.equal(c.getValue(), 2);
+  assert.deepEqual(fired, []);
+  assert.equal(find(el, '.sdb-ref-option.is-selected').getAttr('aria-selected'), 'true');
+});
+test('ref picker: Enter with nothing highlighted submits', () => {
+  const { c, key, fired } = refCtl();
+  key('Enter');
+  assert.deepEqual([fired, c.getValue()], [['submit'], 1]);
+});
+test('ref picker: typing clears the highlight', () => {
+  const { c, box, key, fired } = refCtl();
+  key('ArrowDown');
+  key('ArrowDown');
+  box.value = 'e';
+  dispatch(box, 'input');
+  key('Enter');
+  assert.deepEqual([fired, c.getValue()], [['submit'], 1]);
+});
+test('ref picker: keys while composing are left alone', () => {
+  const { el, key, fired } = refCtl();
+  key('ArrowDown', { isComposing: true });
+  key('Enter', { isComposing: true });
+  assert.deepEqual([findAll(el, '.sdb-ref-option.is-active').length, fired], [0, []]);
+});
+test('ref picker: ArrowUp from nothing goes to New…, and Enter opens it', () => {
+  const asked = [];
+  const { el, key, fired } = refCtl({ onNew: (t) => asked.push(t) });
+  key('ArrowUp');
+  assert.ok(find(el, '.sdb-ref-new').hasClass('is-active'));
+  key('Enter');
+  assert.deepEqual([asked, fired], [['authors'], []]);
+});
+test('link box: arrows and Enter pick a note; Escape closes the list first', () => {
+  const { app } = fakeApp({ 'People/Le Guin.md': '', 'People/Leckie.md': '' });
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, field('authors', 'note'), '', { db, app, settings: {} });
+  const fired = [];
+  c.onSubmit(() => fired.push('submit'));
+  c.onCancel(() => fired.push('cancel'));
+  const input = find(el, 'input.sdb-link-input');
+  const key = (k) => dispatch(input, 'keydown', { key: k });
+  const type = (t) => { input.value = t; dispatch(input, 'input'); };
+  type('le');
+  assert.equal(find(el, '.sdb-link-list').getAttr('role'), 'listbox');
+  assert.equal(input.getAttr('aria-expanded'), 'true');
+  key('ArrowDown');
+  key('ArrowDown');
+  key('Enter');
+  assert.deepEqual([c.getValue(), findAll(el, '.sdb-link-option').length, fired], ['[[Leckie]]', 0, []]);
+  assert.equal(input.getAttr('aria-expanded'), 'false');
+  type('le');
+  key('Escape');
+  assert.deepEqual([findAll(el, '.sdb-link-option').length, fired], [0, []]);
+  key('Escape');
+  assert.deepEqual(fired, ['cancel']);
+});

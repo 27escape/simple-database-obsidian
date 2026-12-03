@@ -10671,12 +10671,16 @@ function sdbComposing(e) {
   return e.isComposing === true || e.keyCode === 229;
 }
 
-/** Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. */
-function sdbWireInput(input, api, submitOnEnter = true) {
+/**
+ * Wire an input to the control's callbacks: typing is a change, Enter submits, Escape cancels. onKey(e), when given,
+ * sees each key first; returning true means it handled the key.
+ */
+function sdbWireInput(input, api, submitOnEnter = true, onKey = null) {
   input.addEventListener('input', () => api.fire('change'));
   input.addEventListener('change', () => api.fire('change'));
   input.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
+    if (onKey && onKey(e)) return;
     if (e.key === 'Enter' && submitOnEnter) {
       e.preventDefault();
       api.fire('submit');
@@ -10783,7 +10787,14 @@ function sdbDateControl(wrap, field, value, ctx, api, withTime) {
 // typed without brackets becomes a link to a note of that name, which may not exist yet.
 function sdbLinkControl(wrap, field, value, ctx, api) {
   const input = wrap.createEl('input', { cls: 'sdb-input sdb-link-input', attr: { type: 'text', placeholder: 'A note, such as Le Guin' } });
-  const list = wrap.createDiv({ cls: 'sdb-link-list' });
+  const list = wrap.createDiv({ cls: 'sdb-link-list', attr: { id: sdbNextId('sdb-link-list'), role: 'listbox', 'aria-label': `${field.name}: notes` } });
+  input.setAttr('role', 'combobox');
+  input.setAttr('aria-controls', list.getAttr('id'));
+  input.setAttr('aria-autocomplete', 'list');
+  input.setAttr('aria-expanded', 'false');
+  // The highlighted suggestion, moved with Up and Down; -1 is none.
+  let active = -1;
+  let items = [];
   const shown = (v) => {
     const link = sdbParseLink(v);
     return link && link.alias === null ? link.target : sdbAsText(v);
@@ -10793,21 +10804,55 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     const files = ctx.app && ctx.app.vault && ctx.app.vault.getMarkdownFiles ? ctx.app.vault.getMarkdownFiles() : [];
     return files.map((f) => f.basename).filter((n, i, all) => all.indexOf(n) === i).sort(sdbCompareText);
   };
-  const draw = () => {
+  const mark = () => {
+    items.forEach((it, i) => it.el.toggleClass('is-active', i === active));
+    input.setAttr('aria-activedescendant', active >= 0 ? items[active].el.getAttr('id') : null);
+  };
+  const close = () => {
     list.empty();
+    items = [];
+    active = -1;
+    input.setAttr('aria-expanded', 'false');
+    mark();
+  };
+  const pick = (name) => {
+    input.value = name;
+    close();
+    api.fire('change');
+  };
+  const draw = () => {
+    close();
     const q = input.value.trim().toLowerCase();
     if (q === '' || q.startsWith('[[')) return;
     for (const name of notes().filter((n) => n.toLowerCase().includes(q)).slice(0, 8)) {
-      const item = list.createDiv({ cls: 'sdb-link-option', text: name });
-      item.addEventListener('click', () => {
-        input.value = name;
-        list.empty();
-        api.fire('change');
-      });
+      const el = list.createDiv({ cls: 'sdb-link-option', text: name, attr: { id: sdbNextId('sdb-link-option'), role: 'option' } });
+      el.addEventListener('click', () => pick(name));
+      items.push({ el, name });
     }
+    input.setAttr('aria-expanded', items.length > 0 ? 'true' : 'false');
   };
   input.addEventListener('input', draw);
-  sdbWireInput(input, api);
+  sdbWireInput(input, api, true, (e) => {
+    if (items.length === 0) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 ? (step > 0 ? 0 : items.length - 1) : (active + step + items.length) % items.length;
+      mark();
+      return true;
+    }
+    if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      pick(items[active].name);
+      return true;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return true;
+    }
+    return false;
+  });
   api.getValue = () => {
     const t = input.value.trim();
     if (t === '') return '';
@@ -10815,7 +10860,7 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   };
   api.setValue = (v) => {
     input.value = shown(v);
-    list.empty();
+    close();
   };
   api.focus = () => input.focus();
 }
@@ -10956,41 +11001,67 @@ function sdbRefEntries(db, field, dateFormat = 'YYYY-MM-DD') {
 sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   const targetName = (field.options || {}).table;
   let selected = value === null || value === undefined ? '' : value;
+  // The highlighted option, moved with Up and Down while typing in the box; -1 is none, so Enter saves the form.
+  let active = -1;
+  let options = [];
   const search = wrap.createEl('input', { cls: 'sdb-ref-search sdb-input', attr: { type: 'text', placeholder: 'Search' } });
-  const list = wrap.createDiv({ cls: 'sdb-ref-list' });
+  const list = wrap.createDiv({ cls: 'sdb-ref-list', attr: { id: sdbNextId('sdb-ref-list'), role: 'listbox', 'aria-label': field.name } });
+  search.setAttr('role', 'combobox');
+  search.setAttr('aria-controls', list.getAttr('id'));
+  search.setAttr('aria-autocomplete', 'list');
+  const mark = () => {
+    options.forEach((o, i) => o.el.toggleClass('is-active', i === active));
+    search.setAttr('aria-activedescendant', active >= 0 ? options[active].el.getAttr('id') : null);
+    if (active >= 0 && options[active].el.scrollIntoView) options[active].el.scrollIntoView({ block: 'nearest' });
+  };
+  const option = (text, cls, pick) => {
+    const el = list.createDiv({ cls, text, attr: { id: sdbNextId('sdb-ref-option'), role: 'option' } });
+    el.addEventListener('click', pick);
+    options.push({ el, pick });
+    return el;
+  };
   const draw = () => {
     list.empty();
+    options = [];
+    active = -1;
     const q = search.value.trim().toLowerCase();
     for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
-      const item = list.createDiv({ cls: 'sdb-ref-option', text: e.text });
-      if (e.key === selected) item.addClass('is-selected');
-      item.addEventListener('click', () => {
+      const item = option(e.text, 'sdb-ref-option', () => {
         selected = e.key;
         draw();
         api.fire('change');
       });
+      item.setAttr('aria-selected', e.key === selected ? 'true' : 'false');
+      if (e.key === selected) item.addClass('is-selected');
     }
     if (ctx.onNew) {
       const target = ctx.db.tables.get(targetName);
       const label = target && typeof target.label === 'string' && target.label ? target.label : targetName;
-      const add = list.createDiv({ cls: 'sdb-ref-option sdb-ref-new', text: `New ${label}…` });
-      add.addEventListener('click', () => ctx.onNew(targetName, (pk) => {
+      option(`New ${label}…`, 'sdb-ref-option sdb-ref-new', () => ctx.onNew(targetName, (pk) => {
         selected = pk;
         draw();
         api.fire('change');
       }));
     }
+    search.setAttr('aria-expanded', options.length > 0 ? 'true' : 'false');
+    mark();
   };
   search.addEventListener('input', draw);
   search.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
-    if (e.key === 'Escape') {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length > 0) {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      active = active < 0 ? (step > 0 ? 0 : options.length - 1) : (active + step + options.length) % options.length;
+      mark();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       api.fire('cancel');
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      api.fire('submit');
+      if (active >= 0) options[active].pick();
+      else api.fire('submit');
     }
   });
   draw();
@@ -12136,7 +12207,10 @@ class SdbPickModal extends Modal {
     const el = this.contentEl;
     el.empty();
     this.input = el.createEl('input', { cls: 'sdb-pick-input', type: 'text', attr: { placeholder: this.opts.placeholder || '' } });
-    this.listEl = el.createDiv({ cls: 'sdb-pick-list' });
+    this.listEl = el.createDiv({ cls: 'sdb-pick-list', attr: { id: sdbNextId('sdb-pick-list'), role: 'listbox', 'aria-label': this.opts.title || this.opts.placeholder || 'Choices' } });
+    this.input.setAttr('role', 'combobox');
+    this.input.setAttr('aria-controls', this.listEl.getAttr('id'));
+    this.input.setAttr('aria-autocomplete', 'list');
     el.createDiv({ cls: 'sdb-pick-help', text: this.helpText() });
     this.input.addEventListener('input', () => this.filter());
     this.input.addEventListener('keydown', (e) => this.onKey(e));
@@ -12168,7 +12242,7 @@ class SdbPickModal extends Modal {
       return;
     }
     this.shown.forEach((it, i) => {
-      const row = list.createDiv({ cls: 'sdb-pick-row' });
+      const row = list.createDiv({ cls: 'sdb-pick-row', attr: { id: sdbNextId('sdb-pick-row'), role: 'option', 'aria-selected': 'false' } });
       const text = row.createDiv({ cls: 'sdb-pick-text' });
       text.createDiv({ cls: 'sdb-pick-label', text: it.label });
       if (it.detail) text.createDiv({ cls: 'sdb-pick-detail', text: it.detail });
@@ -12183,14 +12257,24 @@ class SdbPickModal extends Modal {
         });
       }
       this.rows.push(row);
-      if (i === this.selected) row.addClass('is-selected');
     });
+    this.markSelected();
+  }
+
+  // The highlighted row, for sight (is-selected) and for screen readers (aria-selected, aria-activedescendant).
+  markSelected() {
+    this.rows.forEach((r, j) => {
+      r.toggleClass('is-selected', j === this.selected);
+      r.setAttr('aria-selected', j === this.selected ? 'true' : 'false');
+    });
+    const row = this.rows[this.selected];
+    this.input.setAttr('aria-activedescendant', row ? row.getAttr('id') : null);
   }
 
   highlight(i) {
     if (this.shown.length === 0) return;
     this.selected = (i + this.shown.length) % this.shown.length;
-    this.rows.forEach((r, j) => r.toggleClass('is-selected', j === this.selected));
+    this.markSelected();
     const row = this.rows[this.selected];
     if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
   }
