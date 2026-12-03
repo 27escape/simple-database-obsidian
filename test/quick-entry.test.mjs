@@ -170,11 +170,12 @@ test('open default with nothing set opens the list silently', async () => {
   assert.ok(picker(app));
 });
 
-test('open default goes straight to entry', async () => {
+test('open default opens the database tab, not the entry form', async () => {
   const { app, p } = await setup();
   p.settings.defaultDatabase = 'library';
   await sdbOpenDefault(p);
-  assert.equal(kind(app, 'SdbRowFormModal')[0].tableName, 'books');
+  assert.equal(kind(app, 'SdbRowFormModal').length, 0);
+  assert.equal(app.workspace.getLeavesOfType('sdb-database')[0].view.file.path, 'Databases/library.sdb');
 });
 
 test("a file that can't be read says so, not that it has no tables", async () => {

@@ -382,8 +382,14 @@
 }
 
 /* Browse table tab */
-.sdb-browse {
+.sdb-browse,
+.sdb-database {
   padding: var(--size-4-4);
+}
+
+.sdb-database-message {
+  color: var(--text-muted);
+  margin-bottom: var(--size-4-3);
 }
 
 /* Settings tab */

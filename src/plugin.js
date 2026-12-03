@@ -24,6 +24,8 @@ class SimpleDbPlugin extends Plugin {
     });
     this.registerMarkdownCodeBlockProcessor('sdb', (source, el, ctx) => ctx.addChild(new SdbBlock(this, source, el, ctx)));
     this.registerView(SDB_BROWSE_VIEW, (leaf) => new SdbBrowseView(leaf, this));
+    this.registerView(SDB_DATABASE_VIEW, (leaf) => new SdbDatabaseView(leaf, this));
+    this.registerExtensions(['sdb'], SDB_DATABASE_VIEW);
     sdbRegisterCommands(this);
     this.addRibbonIcon('database', 'Open default database', () => sdbOpenDefault(this));
     this.addSettingTab(new SdbSettingTab(this.app, this));

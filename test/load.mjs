@@ -38,6 +38,7 @@ class Plugin {
   addRibbonIcon(icon, title, cb) { const r = { icon, title, cb }; (this.ribbon = this.ribbon || []).push(r); return r; }
   addSettingTab(tab) { this.settingTab = tab; }
   registerView(type, factory) { (this.views = this.views || {})[type] = factory; }
+  registerExtensions(exts, type) { for (const e of exts) (this.app.extensionViews = this.app.extensionViews || {})[e] = type; }
 }
 
 /**
@@ -113,6 +114,23 @@ class ItemView extends Component {
   }
   async setState() {}
   getState() { return {}; }
+}
+
+/** Obsidian's FileView: setState({ file }) unloads the old file and loads the new one through onLoadFile. */
+class FileView extends ItemView {
+  constructor(leaf) {
+    super(leaf);
+    this.file = null;
+  }
+  async setState(state) {
+    const f = state && state.file ? this.app.vault.getAbstractFileByPath(state.file) : null;
+    if (!f) return;
+    if (this.file && this.onUnloadFile) await this.onUnloadFile(this.file);
+    this.file = f;
+    if (this.onLoadFile) await this.onLoadFile(f);
+  }
+  getState() { return { file: this.file ? this.file.path : null }; }
+  onunload() { if (this.file && this.onUnloadFile) this.onUnloadFile(this.file); }
 }
 
 /** Obsidian's PluginSettingTab. */
@@ -240,7 +258,7 @@ const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting, requestUrl, Scope,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, FileView, PluginSettingTab, Setting, requestUrl, Scope,
   }),
 };
 
@@ -344,11 +362,14 @@ export function fakeApp(files = {}, options = {}) {
     activeFile: null,
     frontmatter: {},
     leaves: [],
+    revealed: [],
     views: {},
     workspace: {
       onLayoutReady: (cb) => cb(),
       openLinkText: (link, source) => app.opened.push([link, source]),
       getActiveFile: () => app.activeFile,
+      getLeavesOfType: (type) => app.leaves.filter((l) => l.view && l.view.getViewType() === type),
+      revealLeaf: (leaf) => app.revealed.push(leaf),
       getLeaf() {
         const leaf = {
           app,
@@ -360,6 +381,11 @@ export function fakeApp(files = {}, options = {}) {
             view.load();
             if (view.onOpen) await view.onOpen();
             app.leaves.push(leaf);
+          },
+          async openFile(file) {
+            const type = (app.extensionViews || {})[file.extension];
+            if (!type) throw new Error(`no view for .${file.extension}`);
+            await leaf.setViewState({ type, state: { file: file.path } });
           },
           detach() {
             if (leaf.view) leaf.view.unload();

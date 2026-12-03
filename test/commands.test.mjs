@@ -76,7 +76,8 @@ test('ribbon', async () => {
   assert.deepEqual(plain(p.ribbon.map((r) => [r.icon, r.title])), [['database', 'Open default database']]);
   p.ribbon[0].cb();
   await settle();
-  assert.equal(kind(app, 'SdbRowFormModal')[0].dbName, 'library');
+  assert.equal(kind(app, 'SdbRowFormModal').length, 0);
+  assert.equal(app.workspace.getLeavesOfType('sdb-database')[0].view.file.path, 'Databases/library.sdb');
 });
 
 test('block text', () => {

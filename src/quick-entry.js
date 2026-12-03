@@ -117,10 +117,10 @@ function sdbOpenDatabaseList(plugin) {
   });
 }
 
-/** Open default database: quick entry for the target database, else the list (after a notice, if it was wrong). */
+/** Open default database: the target database in its tab, else the list (after a notice, if it was wrong). */
 async function sdbOpenDefault(plugin) {
   const target = sdbTargetDatabase(plugin.app, plugin.registry, plugin.settings);
-  if (target.name) return sdbOpenEntry(plugin, target.name);
+  if (target.name) return sdbOpenDatabase(plugin, target.name);
   if (target.message) new Notice(target.message);
   sdbOpenDatabaseList(plugin);
   return undefined;
