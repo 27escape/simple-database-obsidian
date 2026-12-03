@@ -75,8 +75,8 @@ What shows, first match wins (Claude's call):
 - `SELECT` may list one or more of `COUNT(*)`, `SUM(f)`, `AVG(f)`, `MIN(f)`, `MAX(f)`, each with optional `AS`.
   `f` may be `alias.field` after a join. Joins and `WHERE` work as usual; the result is one row.
 - Mixing an aggregate with plain fields is an error ("Aggregates can't be mixed with plain fields; v1 has no GROUP
-  BY"). `ORDER BY` next to aggregates is an error. `LIMIT`/`OFFSET` are allowed and act on the one result row, as for
-  `COUNT(*)` today.
+  BY"). `ORDER BY` next to aggregates is an error. `LIMIT`/`OFFSET` are allowed and change nothing, as for `COUNT(*)`
+  today.
 - Types: `SUM` and `AVG` take `number` and `float`; `MIN` and `MAX` also take `date` and `datetime`. Anything else is
   an error naming the field and its type.
 - Empty values are skipped. With no values, `SUM` is 0 and `AVG`, `MIN`, `MAX` are empty.
