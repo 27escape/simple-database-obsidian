@@ -39,7 +39,7 @@ class SdbDeleteModal extends Modal {
         if (res.ok) this.close();
         else {
           del.disabled = false;
-          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error' });
+          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error', attr: { role: 'alert' } });
           error.setText(res.message);
         }
       });

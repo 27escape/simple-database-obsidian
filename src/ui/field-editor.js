@@ -98,7 +98,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
   };
   drawOptions();
   inputs.type.addEventListener('change', drawOptions);
-  const errorEl = box.createDiv({ cls: 'sdb-form-error' });
+  const errorEl = box.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
   const bar = box.createDiv({ cls: 'modal-button-container' });
   bar.createEl('button', { text: 'Cancel' }).addEventListener('click', onCancel);
   bar.createEl('button', { cls: 'mod-cta', text: 'Stage change' }).addEventListener('click', () => {
@@ -172,7 +172,7 @@ function sdbRenderTableEditor(parent, db, onStage, onCancel) {
   keyType.value = 'autoindex';
   const keyName = field('Key field name').createEl('input', { cls: 'sdb-input', attr: { type: 'text', 'data-key': 'key_name' } });
   keyName.value = 'id';
-  const errorEl = box.createDiv({ cls: 'sdb-form-error' });
+  const errorEl = box.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
   const bar = box.createDiv({ cls: 'modal-button-container' });
   bar.createEl('button', { text: 'Cancel' }).addEventListener('click', onCancel);
   bar.createEl('button', { cls: 'mod-cta', text: 'Stage change' }).addEventListener('click', () => {

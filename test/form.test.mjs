@@ -304,3 +304,49 @@ test('preview says what is wrong', async () => {
   assert.equal(find(find(field, '.sdb-image-preview'), 'img'), null);
   assert.equal(find(field, '.sdb-image-problem'), null);
 });
+
+// Screen readers (SPEC §9 "Keyboard, screen readers and touch").
+const firstInput = (f) => find(f, 'input') || find(f, 'select') || find(f, 'textarea');
+test('each field\'s label names its input', async () => {
+  // genre as multichoice here, to see the group of boxes labelled too
+  const { p } = await start({ [P]: lib.replace('type: tags', 'type: multichoice') });
+  const m = await openForm(p, 'books', null);
+  let tied = 0;
+  for (const f of findAll(m.contentEl, '.sdb-field')) {
+    const label = find(f, 'label');
+    if (f.getAttr('data-field') === 'genre') {
+      const group = find(f, '.sdb-multi');
+      assert.deepEqual([group.getAttr('role'), group.getAttr('aria-labelledby')], ['group', label.getAttr('id')]);
+      assert.ok(label.getAttr('id'));
+      continue;
+    }
+    const input = firstInput(f);
+    if (!input) continue;
+    assert.ok(input.getAttr('id'), f.getAttr('data-field'));
+    assert.equal(label.getAttr('for'), input.getAttr('id'), f.getAttr('data-field'));
+    tied += 1;
+  }
+  assert.ok(tied >= 5, `${tied} fields tied`);
+});
+test('errors are tied to their field', async () => {
+  const { p } = await start();
+  const m = await openForm(p, 'books', null);
+  const year = find(fieldEl(m, 'year'), 'input');
+  const err = find(fieldEl(m, 'year'), '.sdb-field-error');
+  assert.ok(err.getAttr('id'));
+  assert.equal(year.getAttr('aria-describedby'), err.getAttr('id'));
+  setText(m, 'year', '99');
+  assert.equal(year.getAttr('aria-invalid'), 'true');
+  setText(m, 'year', '1999');
+  assert.equal(year.getAttr('aria-invalid'), null);
+});
+test('every error line is announced (role alert)', () => {
+  const o = JSON.parse(fs.readFileSync('tools/files.json', 'utf8'));
+  const bad = [];
+  for (const f of o.js) {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (line.includes("cls: 'sdb-form-error'") && !line.includes("role: 'alert'")) bad.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(bad, []);
+});

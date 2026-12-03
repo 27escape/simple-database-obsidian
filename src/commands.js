@@ -43,7 +43,7 @@ class SdbNameModal extends Modal {
     const field = this.contentEl.createDiv({ cls: 'sdb-field' });
     field.createEl('label', { text: this.label });
     const input = field.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
-    const error = this.contentEl.createDiv({ cls: 'sdb-form-error' });
+    const error = this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
     bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });

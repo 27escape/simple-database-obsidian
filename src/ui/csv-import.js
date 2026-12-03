@@ -29,7 +29,7 @@ class SdbCsvImportModal extends Modal {
   fail(text) {
     const el = this.contentEl;
     el.empty();
-    el.createDiv({ cls: 'sdb-form-error', text });
+    el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text });
     this.buttons(null);
   }
 
@@ -98,11 +98,11 @@ class SdbCsvImportModal extends Modal {
     if (String(res.message).includes(SDB_CSV_CHANGED)) {
       await this.draw();
       const el = this.contentEl;
-      el.insertBefore(el.createDiv({ cls: 'sdb-form-error', text: SDB_CSV_CHANGED }), el.childNodes[0]);
+      el.insertBefore(el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text: SDB_CSV_CHANGED }), el.childNodes[0]);
       return;
     }
     go.disabled = false;
-    this.contentEl.createDiv({ cls: 'sdb-form-error', text: res.message });
+    this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text: res.message });
   }
 }
 

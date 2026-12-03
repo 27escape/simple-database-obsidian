@@ -20,7 +20,7 @@ class SdbValidateModal extends Modal {
     const got = await this.plugin.registry.get(this.dbName);
     if (!got.ok) {
       this.titleEl.setText('Validate database');
-      el.createEl('p', { cls: 'sdb-form-error', text: got.message });
+      el.createEl('p', { cls: 'sdb-form-error', attr: { role: 'alert' }, text: got.message });
       return;
     }
     const file = got.path.split('/').pop();

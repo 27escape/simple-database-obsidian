@@ -96,7 +96,7 @@ class SdbSchemaModal extends Modal {
     const el = this.contentEl;
     el.empty();
     const root = el.createDiv({ cls: 'sdb-schema' });
-    this.errorEl = root.createDiv({ cls: 'sdb-form-error' });
+    this.errorEl = root.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     const tabs = root.createDiv({ cls: 'sdb-schema-tabs' });
     for (const name of this.draft.tables.keys()) {
       const tab = tabs.createEl('button', { cls: 'sdb-schema-tab', text: name });

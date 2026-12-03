@@ -11211,7 +11211,7 @@ class SdbRowFormModal extends Modal {
   // A message with only a Close button.
   showOnly(message) {
     this.contentEl.empty();
-    this.contentEl.createEl('p', { cls: 'sdb-form-error', text: message });
+    this.contentEl.createEl('p', { cls: 'sdb-form-error', text: message, attr: { role: 'alert' } });
     const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
     buttons.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
   }
@@ -11243,14 +11243,16 @@ class SdbRowFormModal extends Modal {
     this.snapshot = Object.assign({}, values);
     const el = this.contentEl;
     el.empty();
-    this.errorEl = el.createDiv({ cls: 'sdb-form-error' });
+    this.errorEl = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     this.controls = new Map();
     this.errorEls = new Map();
+    this.inputs = new Map();
     const keyName = this.table.primaryKey;
     for (const f of this.table.fields) {
       const box = el.createDiv({ cls: 'sdb-field', attr: { 'data-field': f.name } });
       const name = typeof f.label === 'string' && f.label ? f.label : f.name;
-      const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name });
+      const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name, attr: { id: sdbNextId('sdb-label') } });
+      const errorId = sdbNextId('sdb-field-error');
       if (f.required === true || (f.name === keyName && f.type !== 'autoindex')) label.addClass('sdb-required');
       const locked = this.pk !== null && f.name === keyName && f.type !== 'autoindex' && sdbKeyIsReferenced(this.db, this.tableName, this.pk);
       if (locked) {
@@ -11264,8 +11266,9 @@ class SdbRowFormModal extends Modal {
         control.onSubmit(() => this.submit(false));
         control.onCancel(() => this.close());
         this.controls.set(f.name, control);
+        this.labelControl(f.name, label, control.el, errorId);
       }
-      this.errorEls.set(f.name, box.createDiv({ cls: 'sdb-field-error' }));
+      this.errorEls.set(f.name, box.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
     }
     const buttons = el.createDiv({ cls: 'modal-button-container' });
     buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
@@ -11297,6 +11300,23 @@ class SdbRowFormModal extends Modal {
     return values;
   }
 
+  // Screen readers: the label names the control's first input (or, for a multichoice, its group of boxes), and the
+  // input is described by the field's error line.
+  labelControl(name, label, controlEl, errorId) {
+    const group = controlEl.querySelector('.sdb-multi');
+    if (group) {
+      group.setAttr('role', 'group');
+      group.setAttr('aria-labelledby', label.getAttr('id'));
+      return;
+    }
+    const input = controlEl.querySelector('input') || controlEl.querySelector('select') || controlEl.querySelector('textarea');
+    if (!input) return;
+    if (!input.getAttr('id')) input.setAttr('id', sdbNextId('sdb-input'));
+    label.setAttr('for', input.getAttr('id'));
+    input.setAttr('aria-describedby', errorId);
+    this.inputs.set(name, input);
+  }
+
   // Every field's problem shows; only the changed fields' problems (all, for a new row) block Save, so a bad value
   // kept from the file doesn't stop an unrelated edit.
   // A control's own problem (a half-typed date) always blocks, changed or not.
@@ -11310,7 +11330,11 @@ class SdbRowFormModal extends Modal {
         own.push(name);
       }
     }
-    for (const [name, errEl] of this.errorEls) errEl.setText(r.errors[name] || '');
+    for (const [name, errEl] of this.errorEls) {
+      errEl.setText(r.errors[name] || '');
+      const input = this.inputs.get(name);
+      if (input) input.setAttr('aria-invalid', r.errors[name] ? 'true' : null);
+    }
     const blocking = this.pk === null ? Object.keys(r.errors) : this.changedFields().filter((f) => r.errors[f]).concat(own);
     this.valid = blocking.length === 0;
     for (const b of this.saveButtons) b.disabled = !this.valid || this.busy;
@@ -11482,7 +11506,7 @@ class SdbDeleteModal extends Modal {
         if (res.ok) this.close();
         else {
           del.disabled = false;
-          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error' });
+          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error', attr: { role: 'alert' } });
           error.setText(res.message);
         }
       });
@@ -11700,7 +11724,7 @@ class SdbValidateModal extends Modal {
     const got = await this.plugin.registry.get(this.dbName);
     if (!got.ok) {
       this.titleEl.setText('Validate database');
-      el.createEl('p', { cls: 'sdb-form-error', text: got.message });
+      el.createEl('p', { cls: 'sdb-form-error', attr: { role: 'alert' }, text: got.message });
       return;
     }
     const file = got.path.split('/').pop();
@@ -11851,7 +11875,7 @@ function sdbRenderFieldEditor(parent, field, db, table, onStage, onCancel) {
   };
   drawOptions();
   inputs.type.addEventListener('change', drawOptions);
-  const errorEl = box.createDiv({ cls: 'sdb-form-error' });
+  const errorEl = box.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
   const bar = box.createDiv({ cls: 'modal-button-container' });
   bar.createEl('button', { text: 'Cancel' }).addEventListener('click', onCancel);
   bar.createEl('button', { cls: 'mod-cta', text: 'Stage change' }).addEventListener('click', () => {
@@ -11925,7 +11949,7 @@ function sdbRenderTableEditor(parent, db, onStage, onCancel) {
   keyType.value = 'autoindex';
   const keyName = field('Key field name').createEl('input', { cls: 'sdb-input', attr: { type: 'text', 'data-key': 'key_name' } });
   keyName.value = 'id';
-  const errorEl = box.createDiv({ cls: 'sdb-form-error' });
+  const errorEl = box.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
   const bar = box.createDiv({ cls: 'modal-button-container' });
   bar.createEl('button', { text: 'Cancel' }).addEventListener('click', onCancel);
   bar.createEl('button', { cls: 'mod-cta', text: 'Stage change' }).addEventListener('click', () => {
@@ -12035,7 +12059,7 @@ class SdbSchemaModal extends Modal {
     const el = this.contentEl;
     el.empty();
     const root = el.createDiv({ cls: 'sdb-schema' });
-    this.errorEl = root.createDiv({ cls: 'sdb-form-error' });
+    this.errorEl = root.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     const tabs = root.createDiv({ cls: 'sdb-schema-tabs' });
     for (const name of this.draft.tables.keys()) {
       const tab = tabs.createEl('button', { cls: 'sdb-schema-tab', text: name });
@@ -12401,7 +12425,7 @@ class SdbCsvImportModal extends Modal {
   fail(text) {
     const el = this.contentEl;
     el.empty();
-    el.createDiv({ cls: 'sdb-form-error', text });
+    el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text });
     this.buttons(null);
   }
 
@@ -12470,11 +12494,11 @@ class SdbCsvImportModal extends Modal {
     if (String(res.message).includes(SDB_CSV_CHANGED)) {
       await this.draw();
       const el = this.contentEl;
-      el.insertBefore(el.createDiv({ cls: 'sdb-form-error', text: SDB_CSV_CHANGED }), el.childNodes[0]);
+      el.insertBefore(el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text: SDB_CSV_CHANGED }), el.childNodes[0]);
       return;
     }
     go.disabled = false;
-    this.contentEl.createDiv({ cls: 'sdb-form-error', text: res.message });
+    this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' }, text: res.message });
   }
 }
 
@@ -13232,7 +13256,7 @@ class SdbNameModal extends Modal {
     const field = this.contentEl.createDiv({ cls: 'sdb-field' });
     field.createEl('label', { text: this.label });
     const input = field.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
-    const error = this.contentEl.createDiv({ cls: 'sdb-form-error' });
+    const error = this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
     bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });

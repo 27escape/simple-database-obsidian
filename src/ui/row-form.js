@@ -37,7 +37,7 @@ class SdbRowFormModal extends Modal {
   // A message with only a Close button.
   showOnly(message) {
     this.contentEl.empty();
-    this.contentEl.createEl('p', { cls: 'sdb-form-error', text: message });
+    this.contentEl.createEl('p', { cls: 'sdb-form-error', text: message, attr: { role: 'alert' } });
     const buttons = this.contentEl.createDiv({ cls: 'modal-button-container' });
     buttons.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
   }
@@ -69,14 +69,16 @@ class SdbRowFormModal extends Modal {
     this.snapshot = Object.assign({}, values);
     const el = this.contentEl;
     el.empty();
-    this.errorEl = el.createDiv({ cls: 'sdb-form-error' });
+    this.errorEl = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
     this.controls = new Map();
     this.errorEls = new Map();
+    this.inputs = new Map();
     const keyName = this.table.primaryKey;
     for (const f of this.table.fields) {
       const box = el.createDiv({ cls: 'sdb-field', attr: { 'data-field': f.name } });
       const name = typeof f.label === 'string' && f.label ? f.label : f.name;
-      const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name });
+      const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name, attr: { id: sdbNextId('sdb-label') } });
+      const errorId = sdbNextId('sdb-field-error');
       if (f.required === true || (f.name === keyName && f.type !== 'autoindex')) label.addClass('sdb-required');
       const locked = this.pk !== null && f.name === keyName && f.type !== 'autoindex' && sdbKeyIsReferenced(this.db, this.tableName, this.pk);
       if (locked) {
@@ -90,8 +92,9 @@ class SdbRowFormModal extends Modal {
         control.onSubmit(() => this.submit(false));
         control.onCancel(() => this.close());
         this.controls.set(f.name, control);
+        this.labelControl(f.name, label, control.el, errorId);
       }
-      this.errorEls.set(f.name, box.createDiv({ cls: 'sdb-field-error' }));
+      this.errorEls.set(f.name, box.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
     }
     const buttons = el.createDiv({ cls: 'modal-button-container' });
     buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
@@ -123,6 +126,23 @@ class SdbRowFormModal extends Modal {
     return values;
   }
 
+  // Screen readers: the label names the control's first input (or, for a multichoice, its group of boxes), and the
+  // input is described by the field's error line.
+  labelControl(name, label, controlEl, errorId) {
+    const group = controlEl.querySelector('.sdb-multi');
+    if (group) {
+      group.setAttr('role', 'group');
+      group.setAttr('aria-labelledby', label.getAttr('id'));
+      return;
+    }
+    const input = controlEl.querySelector('input') || controlEl.querySelector('select') || controlEl.querySelector('textarea');
+    if (!input) return;
+    if (!input.getAttr('id')) input.setAttr('id', sdbNextId('sdb-input'));
+    label.setAttr('for', input.getAttr('id'));
+    input.setAttr('aria-describedby', errorId);
+    this.inputs.set(name, input);
+  }
+
   // Every field's problem shows; only the changed fields' problems (all, for a new row) block Save, so a bad value
   // kept from the file doesn't stop an unrelated edit.
   // A control's own problem (a half-typed date) always blocks, changed or not.
@@ -136,7 +156,11 @@ class SdbRowFormModal extends Modal {
         own.push(name);
       }
     }
-    for (const [name, errEl] of this.errorEls) errEl.setText(r.errors[name] || '');
+    for (const [name, errEl] of this.errorEls) {
+      errEl.setText(r.errors[name] || '');
+      const input = this.inputs.get(name);
+      if (input) input.setAttr('aria-invalid', r.errors[name] ? 'true' : null);
+    }
     const blocking = this.pk === null ? Object.keys(r.errors) : this.changedFields().filter((f) => r.errors[f]).concat(own);
     this.valid = blocking.length === 0;
     for (const b of this.saveButtons) b.disabled = !this.valid || this.busy;
