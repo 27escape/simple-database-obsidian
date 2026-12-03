@@ -367,7 +367,8 @@ FROM invoices AS i WHERE i.customer_id = :customer
   `date` and `datetime`. Any other type is an error naming the field and its type,
   for example "SUM needs a number or float field; title is text, at column 12".
 - Empty values are skipped. With no values at all, `SUM` is 0 and `AVG`, `MIN` and
-  `MAX` are empty. `COUNT(*)` counts rows, empty or not.
+  `MAX` are empty. `SUM` and `AVG` keep 12 significant digits, so floating-point
+  noise such as 2328.600000000004 shows as 2328.6. `COUNT(*)` counts rows, empty or not.
 - Result types: `SUM` of a `number` field is a number, otherwise a float; `AVG` is
   a float; `MIN` and `MAX` keep the field's type, so dates show in the date format.
 - Aggregate results can't be edited in place.

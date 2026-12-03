@@ -1,6 +1,6 @@
 # Contacts
 
-The `contacts` database (`Databases/contacts.yaml`) is one table of people. It shows text fields checked against
+The `contacts` database (`Databases/contacts.sdb`) is one table of people. It shows text fields checked against
 patterns, a date that fills itself in, and a yes/no field.
 
 ## Everyone

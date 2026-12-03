@@ -10,10 +10,10 @@ database: one tab per table, and the table's fields with their types.
   A change that would break the file is refused, with the reason.
 - Renaming a field or a table also updates `primary_key`, `display`, `table` and `default_table`, and (with the box
   ticked) the saved queries and views. Code blocks in notes are never rewritten: the report lists them instead.
-- **Apply** saves every staged change at once. The old file is kept as `library.yaml.bak`.
+- **Apply** saves every staged change at once. The old file is kept as `library.sdb.bak`.
 - A table's key can't be removed or change type, and `authors` can't be removed while books refer to it.
 
-To make a new database, run **New database** from the command palette: it creates `Databases/<name>.yaml` and
+To make a new database, run **New database** from the command palette: it creates `Databases/<name>.sdb` and
 opens the editor on it, ready for a first table.
 
 Try it on this block:

@@ -1,5 +1,7 @@
 version: 1
 
+default_query: books_with_authors
+
 tables:
   authors:
     next_id: 4

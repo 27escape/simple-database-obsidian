@@ -5,7 +5,7 @@ changes such a file: you fix it by hand, and every block updates as soon as you 
 
 ## A file that can't be read
 
-`Databases/broken.yaml` has a row whose line is missing its closing `}`. The block shows the error, with the line and
+`Databases/broken.sdb` has a row whose line is missing its closing `}`. The block shows the error, with the line and
 column to look at, instead of a table.
 
 ```sdb
@@ -13,11 +13,11 @@ db: broken
 sql: SELECT name FROM birds
 ```
 
-Open `broken.yaml`, add the missing `}` at the end of the last line, and this block shows two birds.
+Open `broken.sdb` in a text editor (Obsidian opens it in Simple DB, which can't read it), add the missing `}` at the end of the last line, and this block shows two birds.
 
 ## A file with problems
 
-`Databases/problems.yaml` reads, but has one **error** and three **warnings**:
+`Databases/problems.sdb` reads, but has one **error** and three **warnings**:
 
 - **Error:** the field `owners.phone` has the type `telephone`, which doesn't exist. Errors make the whole database
   read-only: blocks still show the data, under a banner, but nothing can be edited, added or deleted.

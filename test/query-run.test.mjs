@@ -46,6 +46,11 @@ test('SUM, AVG, MIN and MAX skip empty values', () => {
   assert.deepEqual(cells(Q('SELECT MIN(born), MAX(born) FROM authors')), [['1929-10-21', '1991-02-20']]);
   assert.deepEqual(cells(Q('SELECT MIN(year) AS lo, MAX(rating) AS hi FROM books')), [[1968, 5]]);
 });
+test('SUM and AVG drop floating-point noise', () => {
+  const t = sdbLoadDatabase('version: 1\ntables:\n  t:\n    next_id: 4\n    fields:\n      id: { type: autoindex }\n      x: { type: float }\n    rows:\n      - { id: 1, x: 0.1 }\n      - { id: 2, x: 0.2 }\n      - { id: 3, x: 0.4 }\n', 't', 't.sdb');
+  assert.deepEqual(cells(Q('SELECT SUM(x), AVG(x) FROM t WHERE id < 3', {}, t)), [[0.3, 0.15]]);
+  assert.deepEqual(cells(Q('SELECT AVG(x) FROM t', {}, t)), [[0.233333333333]]);
+});
 test('aggregates over no values', () => {
   assert.deepEqual(cells(Q("SELECT SUM(year), AVG(year), MIN(born), MAX(year), COUNT(*) FROM books AS b JOIN authors AS a ON b.author_id = a.id WHERE b.status = 'nope'")), [[0, null, null, null, 0]]);
   assert.deepEqual(cells(Q("SELECT SUM(rating), AVG(rating) FROM books WHERE status = 'unread'")), [[0, null]]);

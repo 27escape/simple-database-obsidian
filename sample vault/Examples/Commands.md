@@ -6,7 +6,7 @@ simpledb: library
 
 Everything Simple DB does can be reached from the command palette (Ctrl/Cmd+P). Type "Simple DB" to see the list:
 
-- **New database**: creates `Databases/<name>.yaml` and opens the schema editor on it.
+- **New database**: creates `Databases/<name>.sdb` and opens the schema editor on it.
 - **Edit schema**: choose a database; the schema editor opens on its default table.
 - **Browse table**: choose a database, then a table; every row opens in a tab of its own, with sorting, pages and
   editing as in a note.

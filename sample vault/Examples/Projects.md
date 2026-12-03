@@ -1,6 +1,6 @@
 # Projects
 
-The `projects` database (`Databases/projects.yaml`) has four tables that point at each other: projects, their tasks,
+The `projects` database (`Databases/projects.sdb`) has four tables that point at each other: projects, their tasks,
 tags, and `task_tags`, which links tasks to tags. It shows the joins a real to-do list needs.
 
 ## Projects

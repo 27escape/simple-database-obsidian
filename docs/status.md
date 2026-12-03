@@ -74,6 +74,12 @@ it when something here changes.
   `getAvailablePathForAttachment`, checked by `test/build.test.mjs`); the user README; `docs/release-notes/0.1.0.md`;
   the M11 section of `docs/manual-tests.md`. Plan: `docs/superpowers/plans/2026-12-03-m11-mobile-release.md`. The
   id `simple-db` and name "Simple DB" are free in the community list (checked 3 December 2026).
+- After the first Windows test (3 December 2026), on `m6-schema-editor`: databases are `.sdb` files (plain YAML;
+  Obsidian lists them and opens them in Simple DB); a `.sdb` file, the sidebar button and Open default database open
+  the database in a tab (`src/ui/database-view.js`) on its new `default_query`, else its first saved query, else a
+  table, not the entry form; `SUM`, `AVG`, `MIN` and `MAX` beside `COUNT(*)` (`src/query/aggregate.js`). Design:
+  `docs/superpowers/specs/2026-12-03-sdb-files-open-aggregates-design.md`; plan:
+  `docs/superpowers/plans/2026-12-03-sdb-files-open-aggregates.md`; checks at the end of `docs/manual-tests.md`.
 - Not released. The manifest says 0.0.1; `tools/release.sh 0.1.0` sets 0.1.0.
 
 ## Next

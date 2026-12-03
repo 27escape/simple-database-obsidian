@@ -9461,13 +9461,18 @@ function sdbAggregateStep(aggs, state, tuple) {
   });
 }
 
-/** The one result row's cells. With no values, SUM is 0 and AVG, MIN and MAX are empty. */
+/** A sum or average to 12 significant digits, so 0.1 + 0.2 is 0.3, not 0.30000000000000004. */
+function sdbRoundNoise(x) {
+  return Number(x.toPrecision(12));
+}
+
+/** The one result row's cells. With no values, SUM is 0 and AVG, MIN and MAX are empty. SUM and AVG keep 12 significant digits. */
 function sdbAggregateRow(aggs, state) {
   return aggs.map((a, i) => {
     const s = state[i];
     if (a.fn === 'COUNT') return s.n;
-    if (a.fn === 'SUM') return s.sum;
-    if (a.fn === 'AVG') return s.n ? s.sum / s.n : null;
+    if (a.fn === 'SUM') return sdbRoundNoise(s.sum);
+    if (a.fn === 'AVG') return s.n ? sdbRoundNoise(s.sum / s.n) : null;
     return s.best;
   });
 }

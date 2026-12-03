@@ -1,7 +1,7 @@
 # Editing
 
-Every block here can change the data in `Databases/library.yaml`. Each change is checked first, a copy of the old
-file is kept as `library.yaml.bak`, and the file is written in one go.
+Every block here can change the data in `Databases/library.sdb`. Each change is checked first, a copy of the old
+file is kept as `library.sdb.bak`, and the file is written in one go.
 
 ## Edit in place
 

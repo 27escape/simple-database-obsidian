@@ -1,6 +1,6 @@
 # Store
 
-`Databases/store.yaml` and `Databases/music.yaml` are a trimmed copy of **Chinook**, a sample database of a music
+`Databases/store.sdb` and `Databases/music.sdb` are a trimmed copy of **Chinook**, a sample database of a music
 shop: 8 employees, 59 customers, 412 invoices, and 498 tracks on 40 albums by 25 artists. They show Simple DB with
 more rows and more links than the hand-made databases. Chinook is MIT licensed: see `LICENSE-chinook.md` beside them.
 The files are made by `tools/chinook/convert.mjs` in the plugin's repository.
@@ -18,6 +18,20 @@ sql: >
   JOIN employees AS e ON c.support_rep_id = e.id
   ORDER BY i.invoice_date DESC
   LIMIT 20
+view: table
+```
+
+## Totals with aggregates
+
+`COUNT(*)`, `SUM`, `AVG`, `MIN` and `MAX` give one row over every invoice that passes `WHERE`. There is no `GROUP BY`,
+so an aggregate can't sit beside a plain field.
+
+```sdb
+db: store
+sql: >
+  SELECT COUNT(*) AS invoices, SUM(total) AS takings, AVG(total) AS average,
+    MIN(invoice_date) AS first, MAX(invoice_date) AS latest
+  FROM invoices
 view: table
 ```
 

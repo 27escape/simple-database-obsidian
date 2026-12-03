@@ -17,10 +17,10 @@ Open [[Views]] and [[Templates]] in reading view and in live preview.
 - [ ] A link cell (`note` in authors) opens the note when clicked.
 - [ ] The template examples render as headings, as one Markdown table with `*4 books*` under it, and as a list from
       [[Book row]]. Editing [[Book row]] updates the third block.
-- [ ] Edit `Databases/library.yaml` by hand (change a title) and save: the blocks update without reopening the note.
-- [ ] Change `on_delete: restrict` to `on_delete: cascade` in `library.yaml`: the blocks still show their data under a
+- [ ] Edit `Databases/library.sdb` by hand (change a title) and save: the blocks update without reopening the note.
+- [ ] Change `on_delete: restrict` to `on_delete: cascade` in `library.sdb`: the blocks still show their data under a
       banner naming the problem, and the switcher no longer writes `view:`. Change it back.
-- [ ] Break the YAML (delete a `}`): blocks show `library.yaml can't be read: line …`. Fix it again.
+- [ ] Break the YAML (delete a `}`): blocks show `library.sdb can't be read: line …`. Fix it again.
 - [ ] Write `db: nope` in a block: it shows `No database named nope`, and the rest of the note is fine.
 - [ ] Light and dark themes both look right.
 
@@ -51,11 +51,11 @@ Open [[Editing]].
 - [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book asks, then deletes it.
 - [ ] Delete an author who has books: refused, with the books listed, and nothing written.
 - [ ] Tap an author in the list: the form opens. The pencil in the template opens that book's form.
-- [ ] Open a form, edit `library.yaml` by hand and save it, then Save the form: the prompt offers Reload and
+- [ ] Open a form, edit `library.sdb` by hand and save it, then Save the form: the prompt offers Reload and
       Overwrite. Reload keeps the form open saying the change wasn't saved; Overwrite saves.
 - [ ] Set `on_delete: cascade` by hand: blocks show the banner with "Validate database", which lists the problem with
       its line; nothing can be edited, added or deleted. Change it back.
-- [ ] `library.yaml.bak` holds the file as it was before the last save.
+- [ ] `library.sdb.bak` holds the file as it was before the last save.
 
 On a phone:
 
@@ -75,7 +75,7 @@ Open [[Schema]] and use the block's Edit schema button.
 - [ ] The tabs show authors and books; the meter says "8 of 15 fields"; the key (`id`) has no Remove.
 - [ ] Add field `shelf` (text, default `A1`), Apply: every book row gets `shelf: A1`; the block shows the column.
 - [ ] Rename `authors.name` to `full_name` with "Also update saved queries and views" ticked: Apply, then check that
-      `display:` and the saved queries in `library.yaml` say `full_name`. Rename it back with the box unticked: the
+      `display:` and the saved queries in `library.sdb` say `full_name`. Rename it back with the box unticked: the
       report says which saved queries will break.
 - [ ] Change `books.status` to boolean: the report lists the rows that can't convert; Undo (×) the change.
 - [ ] Remove `authors.name`: the report says `books.author_id` will show keys. Undo it.
@@ -83,9 +83,9 @@ Open [[Schema]] and use the block's Edit schema button.
 - [ ] New table `shops` with a text key `code`; Apply; it appears with `primary_key: code`. Remove it again.
 - [ ] Rename table `authors` to `writers`: the report lists [[Schema]] and other notes whose blocks will break
       (blocks are not rewritten). Undo.
-- [ ] Command palette → New database → `recipes`: `Databases/recipes.yaml` is created and the editor opens on New
+- [ ] Command palette → New database → `recipes`: `Databases/recipes.sdb` is created and the editor opens on New
       table. A taken name (`library`) or a bad one (`my db`) shows why.
-- [ ] Edit `library.yaml` by hand while the editor is open, then Apply: the Reload / Overwrite prompt appears.
+- [ ] Edit `library.sdb` by hand while the editor is open, then Apply: the Reload / Overwrite prompt appears.
 - [ ] With `on_delete: cascade` set by hand, the Edit schema button is gone and opening the editor says to fix the
       file first.
 
@@ -112,12 +112,12 @@ Open [[Commands]].
       row to" commands appear until Enter or leaving the box. `../x` shows "The folder must be inside the vault".
       Put it back to `Databases`.
 - [ ] Rows per page `0`: refused with the message. `10`: blocks re-render with 10 rows a page.
-- [ ] Set Default database to library, then rename `library.yaml` to `books.yaml`: the setting says books. Rename it
+- [ ] Set Default database to library, then rename `library.sdb` to `books.sdb`: the setting says books. Rename it
       back. Delete a copy set as default: the setting goes back to None.
 - [ ] Turn off library under Add row commands: "Add row to library" leaves the palette at once; turn it on again and
       it returns.
 - [ ] A database with no tables (New database `scratch`), then Add row to scratch: "scratch has no tables yet; add
-      one with Edit schema". Delete `scratch.yaml`; Add row to scratch says "No database named scratch".
+      one with Edit schema". Delete `scratch.sdb`; Add row to scratch says "No database named scratch".
 
 On a phone:
 
@@ -167,7 +167,7 @@ Open [[CSV]].
       changed while the preview was open; check the preview again` and the preview shows the new ids.
 - [ ] Save a CSV with semicolons as separators (a European spreadsheet setting) and import it: the message says the
       file may use semicolons.
-- [ ] Undo the guided import with File recovery or by restoring `library.yaml.bak`, so the sample stays as shipped.
+- [ ] Undo the guided import with File recovery or by restoring `library.sdb.bak`, so the sample stays as shipped.
 
 On a phone:
 
@@ -228,3 +228,17 @@ Before running `tools/release.sh 0.1.0`:
 
 - [ ] `tools/release.sh 0.1.0 --dry-run` ends with `Done: Simple DB 0.1.0`.
 - [ ] [[README]] (in `Guide/`) and `docs/release-notes/0.1.0.md` read right.
+
+## Database files, the database tab and aggregates (3 Dec 2026)
+
+- [ ] The file explorer lists `Databases/*.sdb`. Clicking `library.sdb` opens a tab titled
+      "books_with_authors (library)" showing that query; sorting, inline edits and Add row work.
+- [ ] Click `contacts.sdb`: it opens on its first saved query. Click it again: no second tab.
+- [ ] Set Default database to library and click the sidebar database button twice: one tab, brought forward.
+- [ ] In a note with `simpledb: contacts` in its properties, the sidebar button opens contacts instead.
+- [ ] Copy `contacts.sdb` to the vault root and click it: "contacts.sdb is outside the database folder
+      (Databases/), so Simple DB doesn't read it". Delete the copy.
+- [ ] Click `broken.sdb`: the tab shows the "can't be read" error, not "no tables".
+- [ ] Rename `recipes.sdb` to `dishes.sdb` while its tab is open: the tab title follows. Rename it back.
+- [ ] [[Store]]: the "Totals with aggregates" block shows one row: 412 invoices, 2328.6 takings, the first and latest
+      invoice dates in the date format.

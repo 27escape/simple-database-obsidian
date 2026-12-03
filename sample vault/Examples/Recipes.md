@@ -1,6 +1,6 @@
 # Recipes
 
-The `recipes` database (`Databases/recipes.yaml`) is one table whose key is text, not a number: each recipe is known
+The `recipes` database (`Databases/recipes.sdb`) is one table whose key is text, not a number: each recipe is known
 by its `slug`, such as `apple-crumble`. It also shows numbers with limits and cards with pictures.
 
 ## The menu, as cards

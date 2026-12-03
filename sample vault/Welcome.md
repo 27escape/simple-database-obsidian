@@ -10,16 +10,23 @@ All of them live in `Databases/`.
 
 | File | What it holds | What it shows |
 |---|---|---|
-| `library.yaml` | authors and books | links between tables, tags, choices, ratings, book covers, links to notes |
-| `contacts.yaml` | people | text checked against patterns (phone, postcode, email), today's date filled in, tick boxes |
-| `projects.yaml` | projects, tasks, tags | dates with times, multichoice, a many-to-many join, subtasks |
-| `recipes.yaml` | recipes | a text key, numbers with limits, cards with pictures (one from the web) |
-| `store.yaml` | employees, customers, invoices | Chinook, a sample shop: more rows and a chain of links |
-| `music.yaml` | genres, artists, albums, tracks | Chinook's music: 498 tracks, a page at a time |
-| `broken.yaml` | birds | broken on purpose: a file that can't be read |
-| `problems.yaml` | owners, pets | broken on purpose: a read-only file, with warnings |
+| `library.sdb` | authors and books | links between tables, tags, choices, ratings, book covers, links to notes |
+| `contacts.sdb` | people | text checked against patterns (phone, postcode, email), today's date filled in, tick boxes |
+| `projects.sdb` | projects, tasks, tags | dates with times, multichoice, a many-to-many join, subtasks |
+| `recipes.sdb` | recipes | a text key, numbers with limits, cards with pictures (one from the web) |
+| `store.sdb` | employees, customers, invoices | Chinook, a sample shop: more rows and a chain of links |
+| `music.sdb` | genres, artists, albums, tracks | Chinook's music: 498 tracks, a page at a time |
+| `broken.sdb` | birds | broken on purpose: a file that can't be read |
+| `problems.sdb` | owners, pets | broken on purpose: a read-only file, with warnings |
 
 `import-me.csv` is a CSV file to try *Import CSV into table* on.
+
+### They are just YAML files
+
+A `.sdb` file is plain YAML text, the same as a `.yaml` file. The `.sdb` ending is only there so Obsidian lists the
+files in its file explorer and opens them in Simple DB: click one to see its data. The sidebar button (the database
+icon) opens your default database the same way. To read or edit a file as text, open it in any text editor; to get
+YAML colours in VS Code, add `"files.associations": { "*.sdb": "yaml" }` to its settings.
 
 ## Start here
 

@@ -94,3 +94,24 @@ test('Chinook samples have the counts in SPEC §12', () => {
   }
   assert.deepEqual(counts, { ...CHINOOK_COUNTS });
 });
+
+// The Store note totals the invoices with aggregates, and the library opens on its default query.
+test('the Store note has an aggregate block giving one row', () => {
+  const store = fs.readFileSync('sample vault/Examples/Store.md', 'utf8');
+  const body = [...store.matchAll(/^```sdb\n([\s\S]*?)^```/gm)].map((m) => m[1]).find((b) => /SUM\(/.test(b));
+  assert.ok(body, 'no SUM block in Store.md');
+  const parsed = B.sdbParseBlock(body);
+  const db = sdbLoadDatabase(fs.readFileSync(`${dir}/store.sdb`, 'utf8'), 'store', 'Databases/store.sdb');
+  const r = B.sdbResolveBlock(parsed.block, db);
+  const run = B.sdbRunQuery(db, r.sql, r.params);
+  assert.equal(run.ok, true, run.message);
+  assert.equal(run.result.rows.length, 1);
+  assert.equal(run.result.rows[0].cells[0], 412);
+});
+test('the sample library opens on its default query', () => {
+  const O = load(['sdbOpeningChoice']);
+  const db = sdbLoadDatabase(fs.readFileSync(`${dir}/library.sdb`, 'utf8'), 'library', 'Databases/library.sdb');
+  assert.equal(typeof db.defaultQuery, 'string');
+  assert.deepEqual(plain(O.sdbOpeningChoice(db)), { query: db.defaultQuery });
+  assert.deepEqual(plain(db.problems.filter((p) => p.kind === 'query')), []);
+});

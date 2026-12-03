@@ -25,7 +25,7 @@ music store.
 
 ## A database
 
-A database is one `.yaml` file in the database folder (`Databases/` unless you change it). The quickest way to make
+A database is one `.sdb` file in the database folder (`Databases/` unless you change it). The quickest way to make
 one is the **New database** command, which opens the schema editor so you can add tables and fields without writing
 YAML. The file it writes reads like this:
 
@@ -56,6 +56,11 @@ queries:
 
 The full file format is in [SPEC.md](SPEC.md).
 
+A `.sdb` file is plain YAML text. The `.sdb` ending is only there so Obsidian lists database files in its file
+explorer and opens them in Simple DB: click one and it opens on its `default_query`, else its first saved query, else
+a table. To edit a file as text, use any text editor; for YAML colours in VS Code, add
+`"files.associations": { "*.sdb": "yaml" }` to its settings.
+
 - **Field types:** `text` (with optional patterns, such as an email address or a UK postcode), `number`, `float`,
   `boolean`, `choice`, `multichoice`, `tags` (a list that grows as you type new values), `date`, `datetime`,
   `link` (a `[[note]]`), `image` (a vault image or a web address), `ref` (a row in another table of the same file)
@@ -80,7 +85,8 @@ view: table
 ````
 
 - **Queries:** `SELECT` with `JOIN` and `LEFT JOIN`, `WHERE` (with `AND`, `OR`, `NOT`, `LIKE`, `CONTAINS`, `IN`,
-  `BETWEEN`, `IS NULL`, and `today` and `now` for dates), `ORDER BY`, `LIMIT`, `OFFSET` and `COUNT(*)`. Name a saved
+  `BETWEEN`, `IS NULL`, and `today` and `now` for dates), `ORDER BY`, `LIMIT`, `OFFSET`, and the aggregates `COUNT(*)`, `SUM`, `AVG`, `MIN` and `MAX` (one result row, no
+  `GROUP BY`). Name a saved
   query with `query:` instead of `sql:`, and give `:name` parameters values under `params:`.
 - **Views:** `table`, `list`, `cards` and `template`, chosen with `view:` or the switcher above the block, which
   writes your choice back into the block. A template is Markdown with `{{field}}`, `{{#if field}}…{{/if}}` and an
@@ -109,7 +115,7 @@ pinned to the toolbar.
 |---|---|
 | Open database list | Pick a database: Enter adds a row, Shift+Enter browses a table, Ctrl/Cmd+Enter edits the schema |
 | Add row to *name* | One per database: opens its form at once (its `default_table`, or asks which table) |
-| Open default database | The default database's form, or the database a note names in a `simpledb` property. Also a sidebar button |
+| Open default database | The default database in a tab, or the database a note names in a `simpledb` property. Also a sidebar button |
 | New database, Edit schema | Make a database, or change one |
 | Browse table | A whole table in a tab of its own |
 | Validate database | Every problem in a file, with its line |
@@ -127,7 +133,7 @@ databases get an *Add row to* command.
 ## Keeping your data safe
 
 - Every save checks the change, re-reads the file to make sure nothing else changed it (sync from another device,
-  say), keeps the previous file as `<name>.yaml.bak`, and writes once through Obsidian. If the file changed, you
+  say), keeps the previous file as `<name>.sdb.bak`, and writes once through Obsidian. If the file changed, you
   choose *Reload* or *Overwrite*.
 - A file with broken YAML or a broken schema is never written to: its blocks say what's wrong and where, and
   *Validate database* lists every problem. A bad value in one row is only a warning; the rest stays editable.
@@ -147,7 +153,7 @@ labelled for screen readers, and errors are read with their field. On phones and
   image shows a placeholder until you choose it again in the form.
 - Only the row form downloads web images when *Download and store* is on. After an inline edit or a CSV import, run
   *Download web images*.
-- No references between database files, and no `GROUP BY` or sums yet.
+- No references between database files, and no `GROUP BY` or arithmetic such as `price * qty`.
 
 ## Privacy
 

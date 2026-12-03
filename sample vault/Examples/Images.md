@@ -1,6 +1,6 @@
 # Images
 
-`books.cover` in `library.yaml` is an `image` field. Each value is a link to a file in the vault, such as
+`books.cover` in `library.sdb` is an `image` field. Each value is a link to a file in the vault, such as
 `[[Attachments/covers/earthsea.svg]]`. *Normal People* points at a cover that doesn't exist, to show the placeholder:
 hover over it to see why.
 
