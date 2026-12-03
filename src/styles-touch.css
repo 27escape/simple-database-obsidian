@@ -1,0 +1,61 @@
+/* Phones and tablets, and keyboard focus (SPEC §9 "Keyboard, screen readers and touch", DESIGN §12). */
+
+/* Forms and dialogs fill the screen on mobile. */
+.is-mobile .modal.sdb-modal {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh; /* the visible height, without the browser bars or the keyboard */
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+
+/* Touch targets of at least 44px. Icon-only and one-character buttons are 44px wide too. */
+.is-mobile .sdb-switch,
+.is-mobile .sdb-pager button,
+.is-mobile .sdb-edit-schema,
+.is-mobile .sdb-export,
+.is-mobile .sdb-chip-remove,
+.is-mobile .sdb-row-menu button,
+.is-mobile .sdb-card-menu,
+.is-mobile .sdb-add,
+.is-mobile .sdb-edit {
+  min-width: 44px;
+  min-height: 44px;
+}
+.is-mobile .sdb-validate,
+.is-mobile .sdb-sortable,
+.is-mobile .sdb-ref-option,
+.is-mobile .sdb-link-option,
+.is-mobile .sdb-multi-option,
+.is-mobile .sdb-modal button,
+.is-mobile .sdb-schema button {
+  min-height: 44px;
+}
+.is-mobile .sdb-link-option,
+.is-mobile .sdb-ref-option {
+  display: flex;
+  align-items: center;
+}
+
+/* The database list: rows and their Browse and Schema buttons, on phones. */
+.is-phone .sdb-pick-row,
+.is-phone .sdb-pick-row button {
+  min-height: 44px;
+}
+.is-phone .sdb-pick-row button {
+  min-width: 44px;
+}
+.is-phone .sdb-image-choose {
+  min-height: 44px;
+}
+
+/* A focus ring on what Tab reaches that isn't a button or input already. */
+.sdb-sortable:focus-visible,
+.sdb-editable:focus-visible,
+.sdb-open-row:focus-visible,
+.sdb-card:focus-visible,
+.sdb-list-item:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}

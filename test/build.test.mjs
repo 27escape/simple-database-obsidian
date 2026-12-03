@@ -51,3 +51,20 @@ test('minAppVersion covers the APIs used', () => {
     if (code.includes(api)) assert.ok(sdbAtLeast(manifest.minAppVersion, since), `${api} needs Obsidian ${since}, the manifest says ${manifest.minAppVersion}`);
   }
 });
+
+// Touch targets and focus rings (SPEC §9 "Keyboard, screen readers and touch", DESIGN §12).
+test('touch targets and focus rings', () => {
+  const css = o.css.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = css.split('}').map((chunk) => {
+    const [sel, body = ''] = chunk.split('{');
+    return { selectors: sel.split(',').map((x) => x.trim()), body };
+  });
+  const sized = (selector) => rules.some((r) => r.selectors.includes(selector) && /min-height:\s*44px/.test(r.body));
+  for (const s of ['.sdb-edit-schema', '.sdb-export', '.sdb-validate', '.sdb-link-option', '.sdb-modal button', '.sdb-sortable', '.sdb-switch', '.sdb-ref-option']) {
+    assert.ok(sized(`.is-mobile ${s}`), `.is-mobile ${s} has no 44px minimum`);
+  }
+  const ring = rules.find((r) => r.selectors.some((x) => x.includes(':focus-visible')) && /outline:/.test(r.body));
+  assert.ok(ring, 'no focus ring');
+  for (const s of ['.sdb-open-row', '.sdb-editable', '.sdb-sortable']) assert.ok(ring.selectors.includes(`${s}:focus-visible`), s);
+  for (const f of o.css) assert.ok(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').length <= 500, `${f} is over 500 lines`);
+});
