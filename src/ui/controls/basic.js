@@ -16,6 +16,8 @@ function sdbCreateControl(parent, field, value, ctx) {
     problem: () => null,
     setValue: () => {},
     focus: () => {},
+    // Called when the control goes away (its form closes, its inline editor ends): lets go of anything it holds.
+    dispose: () => {},
     onChange: (cb) => listeners.change.push(cb),
     onSubmit: (cb) => listeners.submit.push(cb),
     onCancel: (cb) => listeners.cancel.push(cb),
@@ -157,6 +159,10 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   // The highlighted suggestion, moved with Up and Down; -1 is none.
   let active = -1;
   let items = [];
+  // While suggestions show, a keymap scope takes Escape, so Obsidian's modal Escape closes the list, not the form.
+  // The same key then reaching the box (marked sdbHandled) is left alone.
+  const keymap = ctx.app && ctx.app.keymap && typeof ctx.app.keymap.pushScope === 'function' ? ctx.app.keymap : null;
+  let scope = null;
   const shown = (v) => {
     const link = sdbParseLink(v);
     return link && link.alias === null ? link.target : sdbAsText(v);
@@ -171,6 +177,8 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     input.setAttr('aria-activedescendant', active >= 0 ? items[active].el.getAttr('id') : null);
   };
   const close = () => {
+    if (scope) keymap.popScope(scope);
+    scope = null;
     list.empty();
     items = [];
     active = -1;
@@ -192,9 +200,19 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
       items.push({ el, name });
     }
     input.setAttr('aria-expanded', items.length > 0 ? 'true' : 'false');
+    if (items.length > 0 && keymap) {
+      scope = new Scope();
+      scope.register([], 'Escape', (evt) => {
+        evt.sdbHandled = true;
+        close();
+        return false;
+      });
+      keymap.pushScope(scope);
+    }
   };
   input.addEventListener('input', draw);
   sdbWireInput(input, api, true, (e) => {
+    if (e.sdbHandled) return true;
     if (items.length === 0) return false;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -210,11 +228,13 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation(); // not on to Obsidian's modal Escape, which would close the form
       close();
       return true;
     }
     return false;
   });
+  api.dispose = close;
   api.getValue = () => {
     const t = input.value.trim();
     if (t === '') return '';

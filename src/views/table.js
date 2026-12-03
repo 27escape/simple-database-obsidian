@@ -17,7 +17,7 @@ function sdbRenderTable(parent, rs, info, shaped, env, onSort) {
     if (sorted) th.setAttr('aria-sort', shaped.sort.desc ? 'descending' : 'ascending');
     const sort = () => onSort && onSort(key);
     th.addEventListener('click', sort);
-    sdbActivatable(th, sort);
+    sdbActivatable(th, sort, undefined, `th:${key}`);
   }
   const withMenu = edit && shaped.rows.some((r) => r.pk !== null && r.pk !== undefined);
   if (withMenu) head.createEl('th', { cls: 'sdb-row-menu-head' });
@@ -43,15 +43,15 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
   const inPlace = edit && column.editable && row.pk !== null && row.pk !== undefined;
   if (info.kind === 'bool' && (inPlace || value !== null)) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
-    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true);
+    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true).setAttr('data-sdb-focus', `check:${row.pk}:${c}`);
     else sdbRenderCell(td, info, value, env);
-    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
+    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit, c);
     return;
   }
   sdbRenderCell(td, info, value, env);
   if (!edit) return;
   // A joined cell opens its own row; a ref cell's text opens the row it points at.
-  if (sdbOpenJoinedRow(td, row, source, edit)) return;
+  if (sdbOpenJoinedRow(td, row, source, edit, c)) return;
   if (info.field && info.field.type === 'ref' && value !== null && info.refDisplay && info.refDisplay.has(value)) {
     const span = td.querySelector('span');
     if (span) {
@@ -60,7 +60,7 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
         e.stopPropagation();
         edit.openRow(info.field.options.table, value);
       });
-      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button');
+      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button', `ref:${row.pk}:${c}`);
     }
   }
   // An image isn't edited in place: the row form has the image chooser and preview.
@@ -68,26 +68,26 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     td.addClass('sdb-open-row');
     const open = () => edit.openRow(edit.table, row.pk);
     td.addEventListener('click', open);
-    sdbActivatable(td, open);
+    sdbActivatable(td, open, undefined, `cell:${row.pk}:${c}`);
     return;
   }
   if (inPlace) {
     td.addClass('sdb-editable');
     const start = () => sdbEditCell(td, info, value, row, column, env);
     td.addEventListener('click', start);
-    sdbActivatable(td, start);
+    sdbActivatable(td, start, undefined, `cell:${row.pk}:${c}`);
   }
 }
 
 /** A joined column's cell opens the joined row when tapped. True when source is a joined table. */
-function sdbOpenJoinedRow(td, row, source, edit) {
+function sdbOpenJoinedRow(td, row, source, edit, c) {
   if (!source || !(source.index > 0)) return false;
   const key = row.keys[source.alias];
   if (key !== null && key !== undefined) {
     td.addClass('sdb-open-row');
     const open = () => edit.openRow(source.table, key);
     td.addEventListener('click', open);
-    sdbActivatable(td, open);
+    sdbActivatable(td, open, undefined, `cell:${row.pk}:${c}`);
   }
   return true;
 }

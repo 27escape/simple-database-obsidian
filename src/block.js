@@ -76,8 +76,10 @@ class SdbBlock extends MarkdownRenderChild {
     this.shown = comp;
     const oldWrap = this.containerEl.querySelector('.sdb-table-wrap');
     const scroll = oldWrap ? oldWrap.scrollLeft : 0;
+    const focusKey = sdbFocusKey(this.containerEl); // a keyboard user stays where they were
     this.containerEl.empty();
     this.containerEl.appendChild(out);
+    sdbRestoreFocus(out, focusKey);
     const wrap = out.querySelector('.sdb-table-wrap');
     if (wrap) wrap.scrollLeft = scroll;
   }

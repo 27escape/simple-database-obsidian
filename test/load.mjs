@@ -224,13 +224,23 @@ async function requestUrl(req) {
   return { status: r.status, arrayBuffer: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) };
 }
 
+/** Obsidian's Scope: key handlers; press(key, evt) runs the one registered for key, as the keymap would. */
+class Scope {
+  constructor(parent) {
+    this.parent = parent;
+    this.keys = new Map();
+  }
+  register(mods, key, fn) { this.keys.set(key, fn); return { key }; }
+  press(key, evt) { const fn = this.keys.get(key); return fn ? fn(evt, {}) : undefined; }
+}
+
 /** Tests may change these. */
 export const Platform = { isPhone: false, isMobile: false };
 const setIcon = (el, name) => el.setAttr('data-icon', name);
 
 const modules = {
   obsidian: stubModule({
-    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting, requestUrl,
+    normalizePath: (p) => p.replace(/[\\/]+/g, '/').replace(/^\/+|\/+$/g, ''), TFile, Plugin, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting, requestUrl, Scope,
   }),
 };
 
@@ -324,6 +334,11 @@ export function fakeApp(files = {}, options = {}) {
     trigger: (name, ...args) => Promise.all((handlers[name] || []).map((cb) => cb(...args))),
   };
   const app = {
+    keymap: {
+      scopes: [],
+      pushScope(scope) { this.scopes.push(scope); },
+      popScope(scope) { this.scopes = this.scopes.filter((x) => x !== scope); },
+    },
     vault,
     opened: [],
     activeFile: null,

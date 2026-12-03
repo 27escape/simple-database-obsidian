@@ -721,6 +721,13 @@ An `ItemView` tab per database, with a sub-tab per table (mockup A).
   their text box (`aria-activedescendant`), so focus stays in the box. The row
   form ties labels to inputs and errors to fields (`for`, `aria-describedby`,
   `aria-invalid`); error lines are `role="alert"`.
+- Focus survives a redraw: focusable parts carry `data-sdb-focus` (`th:<key>`,
+  `cell:<pk>:<col>`, `row:<pk>`, `page:next`…); the block notes the focused key
+  before swapping in a new render and focuses the same key after
+  (`sdbFocusKey`, `sdbRestoreFocus`). An inline editor hands focus back to its cell.
+- Open link suggestions push a keymap `Scope` that takes Escape, so Obsidian's
+  modal Escape closes the list, not the form; controls have `dispose()`, which
+  the row form and inline editor call to pop it.
 - Touch sizes and focus rings live in `src/styles-touch.css`.
 - `minAppVersion` is 1.5.7, for `fileManager.getAvailablePathForAttachment`;
   `test/build.test.mjs` lists the newer APIs used and their versions.

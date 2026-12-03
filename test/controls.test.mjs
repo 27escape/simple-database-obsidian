@@ -246,3 +246,38 @@ test('link box: arrows and Enter pick a note; Escape closes the list first', () 
   key('Escape');
   assert.deepEqual(fired, ['cancel']);
 });
+
+// Escape in Obsidian (final review, Important 2): while suggestions show, a pushed keymap scope takes Escape, so the
+// modal's own Escape doesn't close the form; the input's handler then leaves that same key alone.
+test('link box: open suggestions push a scope that takes Escape', () => {
+  const { app } = fakeApp({ 'People/Le Guin.md': '', 'People/Leckie.md': '' });
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, field('authors', 'note'), '', { db, app, settings: {} });
+  const fired = [];
+  c.onCancel(() => fired.push('cancel'));
+  const input = find(el, 'input.sdb-link-input');
+  input.value = 'le';
+  dispatch(input, 'input');
+  assert.equal(app.keymap.scopes.length, 1);
+  const evt = { key: 'Escape', preventDefault() {}, stopPropagation() {} };
+  assert.equal(app.keymap.scopes[0].press('Escape', evt), false);
+  assert.deepEqual([findAll(el, '.sdb-link-option').length, app.keymap.scopes.length], [0, 0]);
+  dispatch(input, 'keydown', evt);
+  assert.deepEqual(fired, [], "the same Escape reaching the input doesn't cancel");
+  dispatch(input, 'keydown', { key: 'Escape' });
+  assert.deepEqual(fired, ['cancel']);
+});
+test('link box: picking a note or closing the form pops the scope', () => {
+  const { app } = fakeApp({ 'People/Le Guin.md': '' });
+  const el = fakeDocument.createElement('div');
+  const c = sdbCreateControl(el, field('authors', 'note'), '', { db, app, settings: {} });
+  const input = find(el, 'input.sdb-link-input');
+  input.value = 'le';
+  dispatch(input, 'input');
+  click(find(el, '.sdb-link-option'));
+  assert.equal(app.keymap.scopes.length, 0);
+  input.value = 'le';
+  dispatch(input, 'input');
+  c.dispose();
+  assert.equal(app.keymap.scopes.length, 0);
+});

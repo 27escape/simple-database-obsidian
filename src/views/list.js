@@ -11,7 +11,7 @@ function sdbRenderList(parent, rs, info, shaped, env) {
       li.addClass('sdb-open-row');
       const open = () => env.edit.openRow(rs.mainTable, row.pk);
       li.addEventListener('click', open);
-      sdbActivatable(li, open);
+      sdbActivatable(li, open, undefined, `row:${row.pk}`);
     }
     if (first !== undefined) sdbRenderViewCell(li.createSpan({ cls: 'sdb-list-title' }), rs, info, row, first, env);
     const shown = secondary.filter((c) => sdbHasValue(row.cells[c]) || row.cells[c] === false);

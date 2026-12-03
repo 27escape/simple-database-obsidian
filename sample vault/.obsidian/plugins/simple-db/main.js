@@ -6649,7 +6649,7 @@ ${end.comment}` : end.comment;
 })();
 /* @src src/imports.js */
 // Everything the plugin takes from Obsidian (provided by Obsidian at run time, nothing bundled).
-const { Plugin, TFile, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting } = require('obsidian');
+const { Plugin, TFile, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, PluginSettingTab, Setting, Scope } = require('obsidian');
 /* @src src/core/model.js */
 // Core model constants and small helpers. Pure: no Obsidian API, no DOM.
 
@@ -9939,12 +9939,14 @@ function sdbNextId(prefix) {
 
 /**
  * Make el reachable with Tab and let Enter or Space act as a tap. Only keys aimed at el itself count, so keys typed
- * in an input inside it (an inline editor) don't act again. role is set only when given: a cell, header, list item
- * or card keeps its own meaning.
+ * in an input inside it (an inline editor) don't act again.
+ * role is set only when given: a cell, header, list item or card keeps its own meaning. focusKey names what el is
+ * (see sdbFocusKey), so focus can come back to its new copy after the block redraws.
  */
-function sdbActivatable(el, fn, role) {
+function sdbActivatable(el, fn, role, focusKey) {
   el.setAttr('tabindex', '0');
   if (role) el.setAttr('role', role);
+  if (focusKey !== undefined) el.setAttr('data-sdb-focus', focusKey);
   el.addEventListener('keydown', (e) => {
     if (e.target !== el || sdbComposing(e)) return;
     if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -9952,6 +9954,31 @@ function sdbActivatable(el, fn, role) {
     fn(e);
   });
   return el;
+}
+
+/** The data-sdb-focus key of the element in root that has focus, or of the nearest one around it; null if none. */
+function sdbFocusKey(root) {
+  for (let n = root.ownerDocument.activeElement; n && n !== root; n = n.parentNode) {
+    if (n.getAttr && n.getAttr('data-sdb-focus') !== null) {
+      return sdbInside(root, n) ? n.getAttr('data-sdb-focus') : null;
+    }
+  }
+  return null;
+}
+
+/** Focus the element in root whose data-sdb-focus is key, when there is one. */
+function sdbRestoreFocus(root, key) {
+  if (key === null || key === undefined) return;
+  const walk = (el) => {
+    for (const c of el.children) {
+      if (c.getAttr && c.getAttr('data-sdb-focus') === key) return c;
+      const hit = walk(c);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const hit = walk(root);
+  if (hit) hit.focus();
 }
 /* @src src/views/display.js */
 // Display values (SPEC §8 "How values display"): the text a value shows in a view or template. A ref shows its
@@ -10354,9 +10381,9 @@ function sdbBadTitle(info) {
 function sdbRenderPager(parent, shaped, onPage) {
   if (shaped.pageCount <= 1) return null;
   const bar = parent.createDiv({ cls: 'sdb-pager' });
-  const prev = bar.createEl('button', { cls: 'sdb-page-prev', text: '‹', attr: { 'aria-label': 'Previous page' } });
+  const prev = bar.createEl('button', { cls: 'sdb-page-prev', text: '‹', attr: { 'aria-label': 'Previous page', 'data-sdb-focus': 'page:prev' } });
   bar.createSpan({ cls: 'sdb-page-text', text: `Page ${shaped.page} of ${shaped.pageCount}` });
-  const next = bar.createEl('button', { cls: 'sdb-page-next', text: '›', attr: { 'aria-label': 'Next page' } });
+  const next = bar.createEl('button', { cls: 'sdb-page-next', text: '›', attr: { 'aria-label': 'Next page', 'data-sdb-focus': 'page:next' } });
   prev.disabled = shaped.page <= 1;
   next.disabled = shaped.page >= shaped.pageCount;
   prev.addEventListener('click', () => {
@@ -10387,7 +10414,7 @@ function sdbRenderTable(parent, rs, info, shaped, env, onSort) {
     if (sorted) th.setAttr('aria-sort', shaped.sort.desc ? 'descending' : 'ascending');
     const sort = () => onSort && onSort(key);
     th.addEventListener('click', sort);
-    sdbActivatable(th, sort);
+    sdbActivatable(th, sort, undefined, `th:${key}`);
   }
   const withMenu = edit && shaped.rows.some((r) => r.pk !== null && r.pk !== undefined);
   if (withMenu) head.createEl('th', { cls: 'sdb-row-menu-head' });
@@ -10413,15 +10440,15 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
   const inPlace = edit && column.editable && row.pk !== null && row.pk !== undefined;
   if (info.kind === 'bool' && (inPlace || value !== null)) {
     const toggle = inPlace ? (checked) => edit.saveCell(row.pk, source.field, checked) : null;
-    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true);
+    if (sdbValueFits('bool', value) || value === null) sdbRenderCheckbox(td, value, toggle, true).setAttr('data-sdb-focus', `check:${row.pk}:${c}`);
     else sdbRenderCell(td, info, value, env);
-    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit);
+    if (edit && !inPlace) sdbOpenJoinedRow(td, row, source, edit, c);
     return;
   }
   sdbRenderCell(td, info, value, env);
   if (!edit) return;
   // A joined cell opens its own row; a ref cell's text opens the row it points at.
-  if (sdbOpenJoinedRow(td, row, source, edit)) return;
+  if (sdbOpenJoinedRow(td, row, source, edit, c)) return;
   if (info.field && info.field.type === 'ref' && value !== null && info.refDisplay && info.refDisplay.has(value)) {
     const span = td.querySelector('span');
     if (span) {
@@ -10430,7 +10457,7 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
         e.stopPropagation();
         edit.openRow(info.field.options.table, value);
       });
-      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button');
+      sdbActivatable(span, () => edit.openRow(info.field.options.table, value), 'button', `ref:${row.pk}:${c}`);
     }
   }
   // An image isn't edited in place: the row form has the image chooser and preview.
@@ -10438,26 +10465,26 @@ function sdbRenderTableCell(td, info, row, column, c, env, edit) {
     td.addClass('sdb-open-row');
     const open = () => edit.openRow(edit.table, row.pk);
     td.addEventListener('click', open);
-    sdbActivatable(td, open);
+    sdbActivatable(td, open, undefined, `cell:${row.pk}:${c}`);
     return;
   }
   if (inPlace) {
     td.addClass('sdb-editable');
     const start = () => sdbEditCell(td, info, value, row, column, env);
     td.addEventListener('click', start);
-    sdbActivatable(td, start);
+    sdbActivatable(td, start, undefined, `cell:${row.pk}:${c}`);
   }
 }
 
 /** A joined column's cell opens the joined row when tapped. True when source is a joined table. */
-function sdbOpenJoinedRow(td, row, source, edit) {
+function sdbOpenJoinedRow(td, row, source, edit, c) {
   if (!source || !(source.index > 0)) return false;
   const key = row.keys[source.alias];
   if (key !== null && key !== undefined) {
     td.addClass('sdb-open-row');
     const open = () => edit.openRow(source.table, key);
     td.addEventListener('click', open);
-    sdbActivatable(td, open);
+    sdbActivatable(td, open, undefined, `cell:${row.pk}:${c}`);
   }
   return true;
 }
@@ -10475,7 +10502,7 @@ function sdbRenderList(parent, rs, info, shaped, env) {
       li.addClass('sdb-open-row');
       const open = () => env.edit.openRow(rs.mainTable, row.pk);
       li.addEventListener('click', open);
-      sdbActivatable(li, open);
+      sdbActivatable(li, open, undefined, `row:${row.pk}`);
     }
     if (first !== undefined) sdbRenderViewCell(li.createSpan({ cls: 'sdb-list-title' }), rs, info, row, first, env);
     const shown = secondary.filter((c) => sdbHasValue(row.cells[c]) || row.cells[c] === false);
@@ -10503,7 +10530,7 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
       card.addClass('sdb-open-row');
       const open = () => env.edit.openRow(rs.mainTable, row.pk);
       card.addEventListener('click', open);
-      sdbActivatable(card, open);
+      sdbActivatable(card, open, undefined, `row:${row.pk}`);
       const menu = card.createEl('button', { cls: 'sdb-card-menu', text: '⋯', attr: { 'aria-label': 'Row menu' } });
       menu.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -10654,6 +10681,8 @@ function sdbCreateControl(parent, field, value, ctx) {
     problem: () => null,
     setValue: () => {},
     focus: () => {},
+    // Called when the control goes away (its form closes, its inline editor ends): lets go of anything it holds.
+    dispose: () => {},
     onChange: (cb) => listeners.change.push(cb),
     onSubmit: (cb) => listeners.submit.push(cb),
     onCancel: (cb) => listeners.cancel.push(cb),
@@ -10795,6 +10824,10 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   // The highlighted suggestion, moved with Up and Down; -1 is none.
   let active = -1;
   let items = [];
+  // While suggestions show, a keymap scope takes Escape, so Obsidian's modal Escape closes the list, not the form.
+  // The same key then reaching the box (marked sdbHandled) is left alone.
+  const keymap = ctx.app && ctx.app.keymap && typeof ctx.app.keymap.pushScope === 'function' ? ctx.app.keymap : null;
+  let scope = null;
   const shown = (v) => {
     const link = sdbParseLink(v);
     return link && link.alias === null ? link.target : sdbAsText(v);
@@ -10809,6 +10842,8 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     input.setAttr('aria-activedescendant', active >= 0 ? items[active].el.getAttr('id') : null);
   };
   const close = () => {
+    if (scope) keymap.popScope(scope);
+    scope = null;
     list.empty();
     items = [];
     active = -1;
@@ -10830,9 +10865,19 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
       items.push({ el, name });
     }
     input.setAttr('aria-expanded', items.length > 0 ? 'true' : 'false');
+    if (items.length > 0 && keymap) {
+      scope = new Scope();
+      scope.register([], 'Escape', (evt) => {
+        evt.sdbHandled = true;
+        close();
+        return false;
+      });
+      keymap.pushScope(scope);
+    }
   };
   input.addEventListener('input', draw);
   sdbWireInput(input, api, true, (e) => {
+    if (e.sdbHandled) return true;
     if (items.length === 0) return false;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -10848,11 +10893,13 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation(); // not on to Obsidian's modal Escape, which would close the form
       close();
       return true;
     }
     return false;
   });
+  api.dispose = close;
   api.getValue = () => {
     const t = input.value.trim();
     if (t === '') return '';
@@ -11204,6 +11251,7 @@ class SdbRowFormModal extends Modal {
   }
 
   onClose() {
+    this.disposeControls();
     if (this.options.onClosed) this.options.onClosed();
     if (!this.saved) for (const t of this.keptNested) new Notice(`The new row in ${t} was kept`);
   }
@@ -11241,6 +11289,7 @@ class SdbRowFormModal extends Modal {
   // The form, filled from values. For an edit, values is also the snapshot a save compares the file with.
   build(values) {
     this.snapshot = Object.assign({}, values);
+    this.disposeControls();
     const el = this.contentEl;
     el.empty();
     this.errorEl = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
@@ -11298,6 +11347,10 @@ class SdbRowFormModal extends Modal {
     const keyName = this.table.primaryKey;
     if (this.pk !== null && keyName && !this.controls.has(keyName)) values[keyName] = this.pk;
     return values;
+  }
+
+  disposeControls() {
+    if (this.controls) for (const c of this.controls.values()) c.dispose();
   }
 
   // Screen readers: the label names the control's first input (or, for a multichoice, its group of boxes), and the
@@ -11610,10 +11663,14 @@ function sdbEditCell(td, info, value, row, column, env) {
   const errEl = td.createDiv({ cls: 'sdb-cell-error' });
   let saving = false;
   let done = false;
+  // Back to showing the value. Focus inside the editor goes back to the cell, so the keyboard doesn't lose its place.
   const show = (v) => {
+    const hadFocus = sdbInside(td, td.ownerDocument.activeElement);
+    control.dispose();
     td.editing = false;
     td.empty();
     sdbRenderCell(td, info, v, env);
+    if (hadFocus) td.focus();
   };
   const save = async () => {
     if (saving || done) return;
@@ -13657,8 +13714,10 @@ class SdbBlock extends MarkdownRenderChild {
     this.shown = comp;
     const oldWrap = this.containerEl.querySelector('.sdb-table-wrap');
     const scroll = oldWrap ? oldWrap.scrollLeft : 0;
+    const focusKey = sdbFocusKey(this.containerEl); // a keyboard user stays where they were
     this.containerEl.empty();
     this.containerEl.appendChild(out);
+    sdbRestoreFocus(out, focusKey);
     const wrap = out.querySelector('.sdb-table-wrap');
     if (wrap) wrap.scrollLeft = scroll;
   }

@@ -17,7 +17,7 @@ const show = async (body) => {
   let block;
   p.processors.sdb(body, el, { sourcePath: 'Notes/n.md', getSectionInfo: () => null, addChild: (c) => { block = c; c.load(); } });
   await block.rendering;
-  return { app, el };
+  return { app, el, block };
 };
 const lastTitle = (app) => textOf(app.modals[app.modals.length - 1].titleEl);
 const key = (el, k, extra = {}) => dispatch(el, 'keydown', { key: k, target: el, ...extra });
@@ -115,4 +115,42 @@ test('sdbNextId gives a new id each time', () => {
   const b = V.sdbNextId('sdb-field');
   assert.match(a, /^sdb-field-\d+$/);
   assert.notEqual(a, b);
+});
+
+// Focus after a redraw (final review, Important 1): the element with the same meaning gets focus back.
+test('focus stays on the header after sorting by keyboard', async () => {
+  const { el, block } = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\n');
+  const th = findAll(el, 'th')[1];
+  th.focus();
+  key(th, 'Enter');
+  await block.rendering;
+  const now = fakeDocument.activeElement;
+  assert.notEqual(now, th, 'a new header');
+  assert.equal(textOf(now), 'year ▲');
+  key(now, 'Enter');
+  await block.rendering;
+  assert.equal(textOf(fakeDocument.activeElement), 'year ▼');
+});
+test('focus comes back to the cell after an inline save', async () => {
+  const { el, block } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[1];
+  key(cell, 'Enter');
+  const input = find(cell, 'input');
+  input.focus();
+  input.value = 'Earthsea';
+  dispatch(input, 'keydown', { key: 'Enter', target: input });
+  await settle();
+  await block.rendering;
+  const now = fakeDocument.activeElement;
+  assert.ok(now && now.hasClass('sdb-editable'), 'an editable cell has focus');
+  assert.equal(textOf(now), 'Earthsea');
+});
+test('focus comes back to a cell after Escape', async () => {
+  const { el } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
+  const cell = findAll(el, 'td.sdb-editable')[1];
+  key(cell, 'Enter');
+  const input = find(cell, 'input');
+  input.focus();
+  dispatch(input, 'keydown', { key: 'Escape', target: input });
+  assert.equal(fakeDocument.activeElement, cell);
 });

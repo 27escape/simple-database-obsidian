@@ -5,9 +5,9 @@
 function sdbRenderPager(parent, shaped, onPage) {
   if (shaped.pageCount <= 1) return null;
   const bar = parent.createDiv({ cls: 'sdb-pager' });
-  const prev = bar.createEl('button', { cls: 'sdb-page-prev', text: '‹', attr: { 'aria-label': 'Previous page' } });
+  const prev = bar.createEl('button', { cls: 'sdb-page-prev', text: '‹', attr: { 'aria-label': 'Previous page', 'data-sdb-focus': 'page:prev' } });
   bar.createSpan({ cls: 'sdb-page-text', text: `Page ${shaped.page} of ${shaped.pageCount}` });
-  const next = bar.createEl('button', { cls: 'sdb-page-next', text: '›', attr: { 'aria-label': 'Next page' } });
+  const next = bar.createEl('button', { cls: 'sdb-page-next', text: '›', attr: { 'aria-label': 'Next page', 'data-sdb-focus': 'page:next' } });
   prev.disabled = shaped.page <= 1;
   next.disabled = shaped.page >= shaped.pageCount;
   prev.addEventListener('click', () => {

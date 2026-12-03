@@ -30,6 +30,7 @@ class SdbRowFormModal extends Modal {
   }
 
   onClose() {
+    this.disposeControls();
     if (this.options.onClosed) this.options.onClosed();
     if (!this.saved) for (const t of this.keptNested) new Notice(`The new row in ${t} was kept`);
   }
@@ -67,6 +68,7 @@ class SdbRowFormModal extends Modal {
   // The form, filled from values. For an edit, values is also the snapshot a save compares the file with.
   build(values) {
     this.snapshot = Object.assign({}, values);
+    this.disposeControls();
     const el = this.contentEl;
     el.empty();
     this.errorEl = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
@@ -124,6 +126,10 @@ class SdbRowFormModal extends Modal {
     const keyName = this.table.primaryKey;
     if (this.pk !== null && keyName && !this.controls.has(keyName)) values[keyName] = this.pk;
     return values;
+  }
+
+  disposeControls() {
+    if (this.controls) for (const c of this.controls.values()) c.dispose();
   }
 
   // Screen readers: the label names the control's first input (or, for a multichoice, its group of boxes), and the

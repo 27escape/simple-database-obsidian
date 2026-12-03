@@ -11,7 +11,7 @@ function sdbRenderCards(parent, rs, info, shaped, env) {
       card.addClass('sdb-open-row');
       const open = () => env.edit.openRow(rs.mainTable, row.pk);
       card.addEventListener('click', open);
-      sdbActivatable(card, open);
+      sdbActivatable(card, open, undefined, `row:${row.pk}`);
       const menu = card.createEl('button', { cls: 'sdb-card-menu', text: '⋯', attr: { 'aria-label': 'Row menu' } });
       menu.addEventListener('click', (e) => {
         e.stopPropagation();

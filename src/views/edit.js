@@ -64,10 +64,14 @@ function sdbEditCell(td, info, value, row, column, env) {
   const errEl = td.createDiv({ cls: 'sdb-cell-error' });
   let saving = false;
   let done = false;
+  // Back to showing the value. Focus inside the editor goes back to the cell, so the keyboard doesn't lose its place.
   const show = (v) => {
+    const hadFocus = sdbInside(td, td.ownerDocument.activeElement);
+    control.dispose();
     td.editing = false;
     td.empty();
     sdbRenderCell(td, info, v, env);
+    if (hadFocus) td.focus();
   };
   const save = async () => {
     if (saving || done) return;
