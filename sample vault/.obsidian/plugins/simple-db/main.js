@@ -7120,7 +7120,7 @@ sdbFieldTypes.image = {
 // query and view. It only builds the model and reports parse errors, aliases and wrong shapes; values, field
 // options, names and the version are checked by validation.
 
-const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table'];
+const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table', 'default_query'];
 const SDB_TABLE_KEYS = ['fields', 'rows', 'primary_key', 'next_id', 'label'];
 const SDB_FIELD_LIFTED = ['type', 'label', 'required', 'unique', 'default'];
 const SDB_QUERY_KEYS = ['description', 'sql', 'view'];
@@ -7133,7 +7133,7 @@ function sdbParse(text, name, path) {
   const source = String(text);
   const db = {
     name, path, version: undefined, tables: new Map(), queries: new Map(), views: new Map(),
-    defaultTable: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
+    defaultTable: undefined, defaultQuery: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
   };
   const lc = new YAML.LineCounter();
   const body = source.replace(/^\uFEFF/, '');
@@ -7162,6 +7162,7 @@ function sdbParse(text, name, path) {
     else if (sdbParseSkip(cx, v)) continue;
     else if (key === 'version') db.version = sdbParseJS(cx, v);
     else if (key === 'default_table') db.defaultTable = sdbParseJS(cx, v);
+    else if (key === 'default_query') db.defaultQuery = sdbParseJS(cx, v);
   }
   return db;
 }
@@ -7418,6 +7419,9 @@ function sdbValidateSchema(db) {
     add('error', 'default_table must be the name of a table', null, ['default_table']);
   } else if (typeof db.defaultTable === 'string' && !db.tables.has(db.defaultTable)) {
     add('warning', `default_table names a missing table '${db.defaultTable}'`, null, ['default_table']);
+  }
+  if (db.defaultQuery !== undefined && db.defaultQuery !== null && typeof db.defaultQuery !== 'string') {
+    add('error', 'default_query must be the name of a saved query', null, ['default_query']);
   }
 }
 
@@ -7729,6 +7733,7 @@ function sdbSerialize(db) {
   };
   put(root, 'version', new YAML.Scalar(SDB_FORMAT_VERSION));
   if (db.defaultTable !== undefined && db.defaultTable !== null) put(root, 'default_table', sdbSerString(db.defaultTable), true);
+  if (db.defaultQuery !== undefined && db.defaultQuery !== null) put(root, 'default_query', sdbSerString(db.defaultQuery), true);
   const tables = new YAML.YAMLMap();
   if (db.tables.size === 0) tables.flow = true;
   for (const t of db.tables.values()) put(tables, t.name, sdbSerTable(t), true);
@@ -8713,6 +8718,15 @@ class SdbQueryError extends Error {
 }
 
 /** The tokens of a query, ending with an eof token. Throws SdbQueryError. */
+/** The :name parameters a query uses, in order; none when the text doesn't lex. */
+function sdbQueryParams(sql) {
+  try {
+    return sdbLex(sql).filter((t) => t.type === 'param').map((t) => t.value);
+  } catch (e) {
+    return [];
+  }
+}
+
 function sdbLex(sql) {
   const s = String(sql);
   const out = [];
@@ -9858,6 +9872,13 @@ function sdbValidateQueries(db) {
     if (typeof q.sql !== 'string' || q.sql === '') continue;
     const err = sdbCheckQuery(db, q.sql);
     if (err) db.problems.push(sdbProblem('warning', 'query', `Saved query '${q.name}': ${err.message}`, q.pos, ['queries', q.name]));
+  }
+  const d = db.defaultQuery;
+  if (typeof d !== 'string') return;
+  const q = db.queries.get(d);
+  if (!q) db.problems.push(sdbProblem('warning', 'query', `default_query names a missing query '${d}'`, null, ['default_query']));
+  else if (typeof q.sql === 'string' && sdbQueryParams(q.sql).length) {
+    db.problems.push(sdbProblem('warning', 'query', `default_query '${d}' needs parameters, so it can't open the database`, null, ['default_query']));
   }
 }
 /* @src src/query/refs.js */
@@ -12546,6 +12567,25 @@ class SdbBrowseView extends ItemView {
     const ctx = { sourcePath: '', getSectionInfo: () => null };
     this.block = this.addChild(new SdbBlock(this.plugin, sdbBrowseSource(this.db, this.table), el, ctx));
   }
+}
+/* @src src/ui/database-view.js */
+// Opening a database (SPEC §10): what its tab shows. The default query, else the first saved query that needs no
+// parameters, else default_table, else the first table, each in an ordinary sdb block.
+
+/** { query: name } | { table: name } | { empty: true } for a loaded database. */
+function sdbOpeningChoice(db) {
+  const usable = (q) => q && typeof q.sql === 'string' && q.sql.trim() !== '' && sdbQueryParams(q.sql).length === 0;
+  if (typeof db.defaultQuery === 'string' && usable(db.queries.get(db.defaultQuery))) return { query: db.defaultQuery };
+  for (const q of db.queries.values()) if (usable(q)) return { query: q.name };
+  if (typeof db.defaultTable === 'string' && db.tables.has(db.defaultTable)) return { table: db.defaultTable };
+  const first = db.tables.keys().next();
+  return first.done ? { empty: true } : { table: first.value };
+}
+
+/** The block text for a choice: the saved query by name, or every row of the table, as Browse table shows it. */
+function sdbOpeningSource(dbName, choice) {
+  if (choice.query) return `db: ${sdbYamlName(dbName)}\nquery: ${sdbYamlName(choice.query)}\n`;
+  return sdbBrowseSource(dbName, choice.table);
 }
 /* @src src/ui/csv-import.js */
 // Import CSV into table (SPEC §9, the M9 design): choose a .csv, a database and a table, then a preview showing the

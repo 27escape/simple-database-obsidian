@@ -17,6 +17,15 @@ class SdbQueryError extends Error {
 }
 
 /** The tokens of a query, ending with an eof token. Throws SdbQueryError. */
+/** The :name parameters a query uses, in order; none when the text doesn't lex. */
+function sdbQueryParams(sql) {
+  try {
+    return sdbLex(sql).filter((t) => t.type === 'param').map((t) => t.value);
+  } catch (e) {
+    return [];
+  }
+}
+
 function sdbLex(sql) {
   const s = String(sql);
   const out = [];

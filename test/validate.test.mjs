@@ -284,3 +284,6 @@ test('a broken saved query is a warning, not read-only', () => {
     [['warning', 'query', "Saved query 'unread_books': Unknown field 'titel' (did you mean 'title'?), at column 8"]]);
   assert.equal(db.status, 'ok');
 });
+test('default_query must be a name', () => {
+  one(T() + 'default_query: [a]\n', 'default_query must be the name of a saved query');
+});

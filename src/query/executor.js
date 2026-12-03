@@ -174,4 +174,11 @@ function sdbValidateQueries(db) {
     const err = sdbCheckQuery(db, q.sql);
     if (err) db.problems.push(sdbProblem('warning', 'query', `Saved query '${q.name}': ${err.message}`, q.pos, ['queries', q.name]));
   }
+  const d = db.defaultQuery;
+  if (typeof d !== 'string') return;
+  const q = db.queries.get(d);
+  if (!q) db.problems.push(sdbProblem('warning', 'query', `default_query names a missing query '${d}'`, null, ['default_query']));
+  else if (typeof q.sql === 'string' && sdbQueryParams(q.sql).length) {
+    db.problems.push(sdbProblem('warning', 'query', `default_query '${d}' needs parameters, so it can't open the database`, null, ['default_query']));
+  }
 }

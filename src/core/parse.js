@@ -2,7 +2,7 @@
 // query and view. It only builds the model and reports parse errors, aliases and wrong shapes; values, field
 // options, names and the version are checked by validation.
 
-const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table'];
+const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table', 'default_query'];
 const SDB_TABLE_KEYS = ['fields', 'rows', 'primary_key', 'next_id', 'label'];
 const SDB_FIELD_LIFTED = ['type', 'label', 'required', 'unique', 'default'];
 const SDB_QUERY_KEYS = ['description', 'sql', 'view'];
@@ -15,7 +15,7 @@ function sdbParse(text, name, path) {
   const source = String(text);
   const db = {
     name, path, version: undefined, tables: new Map(), queries: new Map(), views: new Map(),
-    defaultTable: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
+    defaultTable: undefined, defaultQuery: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
   };
   const lc = new YAML.LineCounter();
   const body = source.replace(/^\uFEFF/, '');
@@ -44,6 +44,7 @@ function sdbParse(text, name, path) {
     else if (sdbParseSkip(cx, v)) continue;
     else if (key === 'version') db.version = sdbParseJS(cx, v);
     else if (key === 'default_table') db.defaultTable = sdbParseJS(cx, v);
+    else if (key === 'default_query') db.defaultQuery = sdbParseJS(cx, v);
   }
   return db;
 }
