@@ -1,0 +1,119 @@
+version: 1
+
+tables:
+  projects:
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 80
+        required: true
+      status:
+        type: choice
+        options: [planned, active, done]
+        default: planned
+      started:
+        type: datetime
+        default: now
+      areas:
+        type: multichoice
+        options: [home, garden, work, health]
+    rows:
+      - { id: 1, name: Redo the garden, status: active, started: "2026-10-04 09:30", areas: [home, garden] }
+      - { id: 2, name: Move to a new laptop, status: active, started: "2026-11-18 14:05", areas: [work] }
+      - { id: 3, name: Train for a 10K, status: planned, areas: [health] }
+
+  tasks:
+    next_id: 12
+    fields:
+      id:
+        type: autoindex
+      project_id:
+        type: ref
+        table: projects
+        display: name
+        on_delete: restrict
+        required: true
+      parent_id:
+        type: ref
+        table: tasks
+        display: title
+        on_delete: restrict
+      title:
+        type: text
+        max_length: 100
+        required: true
+      done:
+        type: boolean
+        default: false
+      due:
+        type: date
+    rows:
+      - { id: 1, project_id: 1, title: Clear the beds, done: true, due: "2026-10-12" }
+      - { id: 2, project_id: 1, title: Plant bulbs, due: "2026-11-30" }
+      - { id: 3, project_id: 1, parent_id: 2, title: Buy tulip bulbs, done: true }
+      - { id: 4, project_id: 1, parent_id: 2, title: Buy daffodil bulbs }
+      - { id: 5, project_id: 1, title: Fix the fence, due: "2027-01-15" }
+      - { id: 6, project_id: 2, title: Back up the old laptop, done: true, due: "2026-11-20" }
+      - { id: 7, project_id: 2, title: Install apps }
+      - { id: 8, project_id: 2, parent_id: 7, title: Install Obsidian, done: true }
+      - { id: 9, project_id: 2, parent_id: 7, title: Install a password manager }
+      - { id: 10, project_id: 2, title: Wipe the old laptop, due: "2026-12-20" }
+      - { id: 11, project_id: 2, parent_id: 10, title: Sign out of everything }
+
+  tags:
+    next_id: 5
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 30
+        required: true
+        unique: true
+    rows:
+      - { id: 1, name: outdoors }
+      - { id: 2, name: shopping }
+      - { id: 3, name: computer }
+      - { id: 4, name: quick }
+
+  task_tags:
+    next_id: 11
+    fields:
+      id:
+        type: autoindex
+      task_id:
+        type: ref
+        table: tasks
+        display: title
+        on_delete: restrict
+        required: true
+      tag_id:
+        type: ref
+        table: tags
+        display: name
+        on_delete: restrict
+        required: true
+    rows:
+      - { id: 1, task_id: 1, tag_id: 1 }
+      - { id: 2, task_id: 2, tag_id: 1 }
+      - { id: 3, task_id: 3, tag_id: 2 }
+      - { id: 4, task_id: 3, tag_id: 4 }
+      - { id: 5, task_id: 4, tag_id: 2 }
+      - { id: 6, task_id: 5, tag_id: 1 }
+      - { id: 7, task_id: 6, tag_id: 3 }
+      - { id: 8, task_id: 8, tag_id: 3 }
+      - { id: 9, task_id: 8, tag_id: 4 }
+      - { id: 10, task_id: 11, tag_id: 3 }
+
+queries:
+  tasks_with_tags:
+    description: Each tag on each task, through the task_tags join table
+    sql: SELECT t.title, g.name AS tag FROM task_tags AS tt JOIN tasks AS t ON tt.task_id = t.id JOIN tags AS g ON tt.tag_id = g.id ORDER BY t.title, g.name
+
+  projects_without_tasks:
+    description: Projects with no tasks yet
+    sql: SELECT p.name, p.status FROM projects AS p LEFT JOIN tasks AS t ON t.project_id = p.id WHERE t.id IS NULL
+    view: list

@@ -1,0 +1,224 @@
+{
+ "Genre": [
+  {
+   "GenreId": 1,
+   "Name": "Rock"
+  },
+  {
+   "GenreId": 2,
+   "Name": "Jazz"
+  },
+  {
+   "GenreId": 3,
+   "Name": "Rock & Roll"
+  }
+ ],
+ "MediaType": [
+  {
+   "MediaTypeId": 1,
+   "Name": "MPEG audio file"
+  },
+  {
+   "MediaTypeId": 2,
+   "Name": "Protected AAC audio file"
+  }
+ ],
+ "Artist": [
+  {
+   "ArtistId": 1,
+   "Name": "AC/DC"
+  },
+  {
+   "ArtistId": 2,
+   "Name": "Accept"
+  },
+  {
+   "ArtistId": 3,
+   "Name": "Nobody Yet"
+  }
+ ],
+ "Album": [
+  {
+   "AlbumId": 1,
+   "Title": "For Those About To Rock We Salute You",
+   "ArtistId": 1
+  },
+  {
+   "AlbumId": 2,
+   "Title": "Live: In Concert",
+   "ArtistId": 1
+  },
+  {
+   "AlbumId": 3,
+   "Title": "Balls to the Wall",
+   "ArtistId": 2
+  }
+ ],
+ "Track": [
+  {
+   "TrackId": 1,
+   "Name": "For Those About To Rock (We Salute You)",
+   "AlbumId": 1,
+   "MediaTypeId": 1,
+   "GenreId": 1,
+   "Composer": "Angus Young, Malcolm Young, Brian Johnson",
+   "Milliseconds": 343719,
+   "Bytes": 11170334,
+   "UnitPrice": 0.99
+  },
+  {
+   "TrackId": 6,
+   "Name": "Put The Finger On You",
+   "AlbumId": 2,
+   "MediaTypeId": 1,
+   "GenreId": 3,
+   "Composer": "Angus Young, Malcolm Young, Brian Johnson",
+   "Milliseconds": 205662,
+   "Bytes": 6713451,
+   "UnitPrice": 0.99
+  },
+  {
+   "TrackId": 2,
+   "Name": "Balls to the Wall",
+   "AlbumId": 3,
+   "MediaTypeId": 2,
+   "GenreId": 1,
+   "Composer": "U. Dirkschneider, W. Hoffmann, H. Frank, P. Baltes, S. Kaufmann, G. Hoffmann",
+   "Milliseconds": 342562,
+   "Bytes": 5510424,
+   "UnitPrice": 0.99
+  },
+  {
+   "TrackId": 3,
+   "Name": "Fast As a Shark",
+   "AlbumId": 3,
+   "MediaTypeId": 2,
+   "GenreId": 2,
+   "Composer": "F. Baltes, S. Kaufman, U. Dirkscneider & W. Hoffman",
+   "Milliseconds": 230619,
+   "Bytes": 3990994,
+   "UnitPrice": 0.99
+  }
+ ],
+ "Employee": [
+  {
+   "EmployeeId": 1,
+   "LastName": "Adams",
+   "FirstName": "Andrew",
+   "Title": "General Manager",
+   "ReportsTo": null,
+   "BirthDate": "1962-02-18T00:00:00",
+   "HireDate": "2002-08-14T00:00:00",
+   "Address": "11120 Jasper Ave NW",
+   "City": "Edmonton",
+   "State": "AB",
+   "Country": "Canada",
+   "PostalCode": "T5K 2N1",
+   "Phone": "+1 (780) 428-9482",
+   "Fax": "+1 (780) 428-3457",
+   "Email": "andrew@chinookcorp.com"
+  },
+  {
+   "EmployeeId": 2,
+   "LastName": "Edwards",
+   "FirstName": "Nancy",
+   "Title": "Sales Manager",
+   "ReportsTo": 1,
+   "BirthDate": "1958-12-08T00:00:00",
+   "HireDate": "2002-05-01T00:00:00",
+   "Address": "825 8 Ave SW",
+   "City": "Calgary",
+   "State": "AB",
+   "Country": "Canada",
+   "PostalCode": "T2P 2T3",
+   "Phone": "+1 (403) 262-3443",
+   "Fax": "+1 (403) 262-3322",
+   "Email": "nancy@chinookcorp.com"
+  }
+ ],
+ "Customer": [
+  {
+   "CustomerId": 1,
+   "FirstName": "Luís",
+   "LastName": "Gonçalves",
+   "Company": "Embraer - Empresa Brasileira de Aeronáutica S.A.",
+   "Address": "Av. Brigadeiro Faria Lima, 2170",
+   "City": "São José dos Campos",
+   "State": "SP",
+   "Country": "Brazil",
+   "PostalCode": "12227-000",
+   "Phone": "+55 (12) 3923-5555",
+   "Fax": "+55 (12) 3923-5566",
+   "Email": "luisg@embraer.com.br",
+   "SupportRepId": 2
+  },
+  {
+   "CustomerId": 2,
+   "FirstName": "Leonie",
+   "LastName": "Köhler",
+   "Company": "",
+   "Address": "Theodor-Heuss-Straße 34",
+   "City": "Stuttgart",
+   "State": "",
+   "Country": "Germany",
+   "PostalCode": "70174",
+   "Phone": "+49 0711 2842222",
+   "Fax": "",
+   "Email": "leonekohler@surfeu.de",
+   "SupportRepId": 2
+  }
+ ],
+ "Invoice": [
+  {
+   "InvoiceId": 1,
+   "CustomerId": 2,
+   "InvoiceDate": "2021-01-01T00:00:00",
+   "BillingAddress": "Theodor-Heuss-Straße 34",
+   "BillingCity": "Stuttgart",
+   "BillingState": "",
+   "BillingCountry": "Germany",
+   "BillingPostalCode": "70174",
+   "Total": 1.98
+  },
+  {
+   "InvoiceId": 12,
+   "CustomerId": 2,
+   "InvoiceDate": "2021-02-11T00:00:00",
+   "BillingAddress": "Theodor-Heuss-Straße 34",
+   "BillingCity": "Stuttgart",
+   "BillingState": "",
+   "BillingCountry": "Germany",
+   "BillingPostalCode": "70174",
+   "Total": 13.86
+  }
+ ],
+ "InvoiceLine": [],
+ "Playlist": [
+  {
+   "PlaylistId": 1,
+   "Name": "Music"
+  },
+  {
+   "PlaylistId": 2,
+   "Name": "90’s Music"
+  },
+  {
+   "PlaylistId": 8,
+   "Name": "Music"
+  }
+ ],
+ "PlaylistTrack": [
+  {
+   "PlaylistId": 1,
+   "TrackId": 1
+  },
+  {
+   "PlaylistId": 8,
+   "TrackId": 1
+  },
+  {
+   "PlaylistId": 2,
+   "TrackId": 6
+  }
+ ]
+}

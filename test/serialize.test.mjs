@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbLoadDatabase, sdbSerialize } = load(['sdbLoadDatabase', 'sdbSerialize']);
-const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.yaml');
+const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.sdb');
 const golden = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const spec = fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8');
 const mini = (title) => `version: 1\ntables:\n  t:\n    next_id: 2\n    fields:\n      id:\n        type: autoindex\n      title:\n        type: text\n    rows:\n      - { id: 1, title: ${JSON.stringify(title)} }\n`;
@@ -34,4 +34,12 @@ test('missing version and empty tables', () => {
 });
 test('multi-line sql is a literal block', () => {
   assert.match(sdbSerialize(L('version: 1\ntables: {}\nqueries:\n  q:\n    sql: |\n      SELECT a\n      FROM b\n')), /    sql: \|-\n      SELECT a\n      FROM b\n/);
+});
+test('default_query round-trips after default_table', () => {
+  const text = golden.replace('version: 1\n', 'version: 1\n\ndefault_query: unread_books\n');
+  const db = L(text);
+  assert.equal(db.defaultQuery, 'unread_books');
+  const out = sdbSerialize(db);
+  assert.match(out, /^version: 1\n\ndefault_query: unread_books\n/);
+  assert.equal(sdbSerialize(L(out.replace('version: 1\n', 'version: 1\n\ndefault_table: books\n'))).split('\n').slice(0, 5).join('|'), 'version: 1||default_table: books||default_query: unread_books');
 });

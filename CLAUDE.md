@@ -13,7 +13,8 @@ in `tools/files.json`. Same conventions as Kevin's Threat Modelling, Neon Work a
 
 ## Build and test
 - `node tools/build.mjs` → `dist/simple-db/{main.js,styles.css,manifest.json}`, the manifest copied to the repo root,
-  and a copy in `sample vault/.obsidian/plugins/simple-db/` (git-ignored). It also copies `README.md` and `SPEC.md`
+  and a copy in `sample vault/.obsidian/plugins/simple-db/` (committed, so the sample vault works without a build:
+  commit it with every change to `src/`). It also copies `README.md` and `SPEC.md`
   into `sample vault/Guide/` as notes (`tools/vault-docs.mjs`); never edit those notes.
 - `node --test test/*.test.mjs` runs the tests (real source files, a small Obsidian stand-in in `test/load.mjs`).
 - `node tools/check.mjs`: no eval, shell, notifications or HTML strings in the build; network use and vault writes

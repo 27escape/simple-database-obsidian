@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect width="200" height="300" fill="#5b3a29"/>
+  <rect x="12" y="12" width="176" height="276" fill="none" stroke="#e8d8c3" stroke-width="2"/>
+  <text x="100" y="110" fill="#e8d8c3" font-family="Georgia, serif" font-size="24" text-anchor="middle"><tspan x="100" dy="0">The</tspan><tspan x="100" dy="30">Dispossessed</tspan></text>
+  <text x="100" y="260" fill="#e8d8c3" font-family="Georgia, serif" font-size="13" text-anchor="middle">Ursula K. Le Guin</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect width="200" height="300" fill="#cfe3f2"/>
+  <rect x="12" y="12" width="176" height="276" fill="none" stroke="#c98a3a" stroke-width="2"/>
+  <ellipse cx="100" cy="175" rx="70" ry="16" fill="#b97a2e"/><ellipse cx="100" cy="160" rx="66" ry="15" fill="#d8a04a"/><ellipse cx="100" cy="145" rx="62" ry="14" fill="#e6b45e"/><path d="M90 132 q10 25 20 0" fill="#7a3d12"/>
+  <text x="100" y="255" fill="#333333" font-family="Georgia, serif" font-size="18" text-anchor="middle">Pancakes</text>
+</svg>

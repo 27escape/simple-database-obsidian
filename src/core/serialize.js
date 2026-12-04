@@ -29,6 +29,7 @@ function sdbSerialize(db) {
   };
   put(root, 'version', new YAML.Scalar(SDB_FORMAT_VERSION));
   if (db.defaultTable !== undefined && db.defaultTable !== null) put(root, 'default_table', sdbSerString(db.defaultTable), true);
+  if (db.defaultQuery !== undefined && db.defaultQuery !== null) put(root, 'default_query', sdbSerString(db.defaultQuery), true);
   const tables = new YAML.YAMLMap();
   if (db.tables.size === 0) tables.flow = true;
   for (const t of db.tables.values()) put(tables, t.name, sdbSerTable(t), true);

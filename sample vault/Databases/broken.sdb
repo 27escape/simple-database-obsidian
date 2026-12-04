@@ -1,0 +1,12 @@
+# Broken on purpose: the second row's line is missing its closing brace, so the file can't be read.
+# Simple DB shows the line and column in every block that uses this database, and changes nothing.
+version: 1
+tables:
+  birds:
+    next_id: 3
+    fields:
+      id: { type: autoindex }
+      name: { type: text, required: true }
+    rows:
+      - { id: 1, name: Robin }
+      - { id: 2, name: Wren

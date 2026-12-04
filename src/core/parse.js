@@ -2,7 +2,7 @@
 // query and view. It only builds the model and reports parse errors, aliases and wrong shapes; values, field
 // options, names and the version are checked by validation.
 
-const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table'];
+const SDB_TOP_KEYS = ['version', 'tables', 'queries', 'views', 'default_table', 'default_query'];
 const SDB_TABLE_KEYS = ['fields', 'rows', 'primary_key', 'next_id', 'label'];
 const SDB_FIELD_LIFTED = ['type', 'label', 'required', 'unique', 'default'];
 const SDB_QUERY_KEYS = ['description', 'sql', 'view'];
@@ -15,15 +15,16 @@ function sdbParse(text, name, path) {
   const source = String(text);
   const db = {
     name, path, version: undefined, tables: new Map(), queries: new Map(), views: new Map(),
-    defaultTable: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
+    defaultTable: undefined, defaultQuery: undefined, problems: [], sourceHash: sdbHash(source), unknownKeys: [],
   };
   const lc = new YAML.LineCounter();
-  const doc = YAML.parseDocument(source.replace(/^\uFEFF/, ''), { lineCounter: lc, uniqueKeys: true, prettyErrors: false });
+  const body = source.replace(/^\uFEFF/, '');
+  const doc = YAML.parseDocument(body, { lineCounter: lc, uniqueKeys: true, prettyErrors: false });
   if (doc.errors.length) {
     for (const err of doc.errors) db.problems.push(sdbProblem('error', 'parse', sdbParseErrorMessage(err), sdbParseErrorPos(err, lc), []));
     return db;
   }
-  const cx = { db, doc, lc, tainted: new Set() };
+  const cx = { db, doc, lc, body, tainted: new Set() };
   if (doc.contents) sdbParseFindAliases(cx, doc.contents, []);
   const root = doc.contents;
   if (!YAML.isMap(root)) {
@@ -43,6 +44,7 @@ function sdbParse(text, name, path) {
     else if (sdbParseSkip(cx, v)) continue;
     else if (key === 'version') db.version = sdbParseJS(cx, v);
     else if (key === 'default_table') db.defaultTable = sdbParseJS(cx, v);
+    else if (key === 'default_query') db.defaultQuery = sdbParseJS(cx, v);
   }
   return db;
 }
@@ -241,11 +243,24 @@ function sdbParseQueries(cx, queriesPair) {
       const key = sdbParseKey(qp);
       if (key === null) continue;
       if (!SDB_QUERY_KEYS.includes(key)) q.unknownKeys.push({ key, pos: sdbParsePos(cx, qp.key) });
-      else q[key] = sdbParseJS(cx, qp.value);
+      else q[key] = key === 'sql' ? sdbParseSql(cx, qp.value) : sdbParseJS(cx, qp.value);
     }
     if (typeof q.sql === 'string') q.sql = q.sql.trim();
     cx.db.queries.set(name, q);
   }
+}
+
+// A > folded block turns line breaks into spaces, so a -- comment would swallow the rest of the query. When the
+// text has one, the block is read again as | literal, keeping its line breaks; otherwise it folds as usual.
+function sdbParseSql(cx, node) {
+  return sdbSqlFromNode(cx.body, node, sdbParseJS(cx, node));
+}
+
+/** value, or for a > folded scalar holding '--', the same block read as | literal from text (the YAML it came from). */
+function sdbSqlFromNode(text, node, value) {
+  if (typeof value !== 'string' || !value.includes('--') || !YAML.isScalar(node) || node.type !== 'BLOCK_FOLDED') return value;
+  const literal = YAML.parse(text.slice(node.range[0], node.range[2]).replace(/^>/, '|'));
+  return typeof literal === 'string' ? literal : value;
 }
 
 function sdbParseViews(cx, viewsPair) {

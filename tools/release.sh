@@ -14,8 +14,8 @@
 # (tools/setup-repo.sh sets that up).
 #   1. checks: a clean working tree, the release notes, the unit tests, the build and tools/check.mjs
 #   2. the version in the manifest and versions.json (only when VERSION differs)
-#   3. the sample vault's copy of the plugin, committed if it is tracked and changed (normally it is
-#      git-ignored, and the build keeps it up to date)
+#   3. the sample vault's copy of the plugin, committed if it changed (it is tracked, so the sample vault works
+#      without a build; if it were git-ignored, the build would keep it up to date)
 #   4. main fast-forwarded to this branch (main must not have commits this branch lacks)
 #   5. an annotated tag VERSION on this commit
 #   6. push main, this branch and the tag to origin

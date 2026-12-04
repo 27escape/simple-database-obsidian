@@ -26,6 +26,9 @@ function sdbValidateSchema(db) {
   } else if (typeof db.defaultTable === 'string' && !db.tables.has(db.defaultTable)) {
     add('warning', `default_table names a missing table '${db.defaultTable}'`, null, ['default_table']);
   }
+  if (db.defaultQuery !== undefined && db.defaultQuery !== null && typeof db.defaultQuery !== 'string') {
+    add('error', 'default_query must be the name of a saved query', null, ['default_query']);
+  }
 }
 
 // primaryKey: the autoindex field's name (the first, if there are several), else primary_key, else null.

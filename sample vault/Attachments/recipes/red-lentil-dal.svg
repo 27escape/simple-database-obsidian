@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300" width="200" height="300">
+  <rect width="200" height="300" fill="#f3e3c3"/>
+  <rect x="12" y="12" width="176" height="276" fill="none" stroke="#d9822b" stroke-width="2"/>
+  <ellipse cx="100" cy="150" rx="72" ry="40" fill="#8a5a3c"/><ellipse cx="100" cy="145" rx="62" ry="30" fill="#d9822b"/><circle cx="85" cy="140" r="4" fill="#3d7a35"/><circle cx="112" cy="150" r="4" fill="#3d7a35"/>
+  <text x="100" y="255" fill="#333333" font-family="Georgia, serif" font-size="18" text-anchor="middle">Red lentil dal</text>
+</svg>

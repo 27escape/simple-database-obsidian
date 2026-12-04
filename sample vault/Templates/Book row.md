@@ -1,0 +1,1 @@
+- **{{title}}** ({{year}}){{#if rating}}, rated {{rating}}/5{{/if}}

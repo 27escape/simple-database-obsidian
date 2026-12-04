@@ -1,0 +1,683 @@
+version: 1
+
+tables:
+  genres:
+    next_id: 26
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 120
+        required: true
+    rows:
+      - { id: 1, name: Rock }
+      - { id: 2, name: Jazz }
+      - { id: 3, name: Metal }
+      - { id: 4, name: Alternative & Punk }
+      - { id: 5, name: Rock And Roll }
+      - { id: 6, name: Blues }
+      - { id: 7, name: Latin }
+      - { id: 8, name: Reggae }
+      - { id: 9, name: Pop }
+      - { id: 10, name: Soundtrack }
+      - { id: 11, name: Bossa Nova }
+      - { id: 12, name: Easy Listening }
+      - { id: 13, name: Heavy Metal }
+      - { id: 14, name: R&B/Soul }
+      - { id: 15, name: Electronica/Dance }
+      - { id: 16, name: World }
+      - { id: 17, name: Hip Hop/Rap }
+      - { id: 18, name: Science Fiction }
+      - { id: 19, name: TV Shows }
+      - { id: 20, name: Sci Fi & Fantasy }
+      - { id: 21, name: Drama }
+      - { id: 22, name: Comedy }
+      - { id: 23, name: Alternative }
+      - { id: 24, name: Classical }
+      - { id: 25, name: Opera }
+
+  artists:
+    next_id: 37
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 120
+        required: true
+    rows:
+      - { id: 1, name: AC/DC }
+      - { id: 2, name: Accept }
+      - { id: 3, name: Aerosmith }
+      - { id: 4, name: Alanis Morissette }
+      - { id: 5, name: Alice In Chains }
+      - { id: 6, name: Antônio Carlos Jobim }
+      - { id: 7, name: Apocalyptica }
+      - { id: 8, name: Audioslave }
+      - { id: 9, name: BackBeat }
+      - { id: 10, name: Billy Cobham }
+      - { id: 11, name: Black Label Society }
+      - { id: 12, name: Black Sabbath }
+      - { id: 13, name: Body Count }
+      - { id: 14, name: Bruce Dickinson }
+      - { id: 15, name: Buddy Guy }
+      - { id: 16, name: Caetano Veloso }
+      - { id: 17, name: Chico Buarque }
+      - { id: 18, name: Chico Science & Nação Zumbi }
+      - { id: 19, name: Cidade Negra }
+      - { id: 20, name: Cláudio Zoli }
+      - { id: 21, name: Various Artists }
+      - { id: 23, name: Frank Zappa & Captain Beefheart }
+      - { id: 24, name: Marcos Valle }
+      - { id: 27, name: Gilberto Gil }
+      - { id: 36, name: O Rappa }
+
+  albums:
+    next_id: 272
+    fields:
+      id:
+        type: autoindex
+      title:
+        type: text
+        max_length: 160
+        required: true
+      artist_id:
+        type: ref
+        table: artists
+        display: name
+        on_delete: restrict
+        required: true
+    rows:
+      - { id: 1, title: For Those About To Rock We Salute You, artist_id: 1 }
+      - { id: 2, title: Balls to the Wall, artist_id: 2 }
+      - { id: 3, title: Restless and Wild, artist_id: 2 }
+      - { id: 4, title: Let There Be Rock, artist_id: 1 }
+      - { id: 5, title: Big Ones, artist_id: 3 }
+      - { id: 6, title: Jagged Little Pill, artist_id: 4 }
+      - { id: 7, title: Facelift, artist_id: 5 }
+      - { id: 8, title: Warner 25 Anos, artist_id: 6 }
+      - { id: 9, title: Plays Metallica By Four Cellos, artist_id: 7 }
+      - { id: 10, title: Audioslave, artist_id: 8 }
+      - { id: 11, title: Out Of Exile, artist_id: 8 }
+      - { id: 12, title: BackBeat Soundtrack, artist_id: 9 }
+      - { id: 13, title: The Best Of Billy Cobham, artist_id: 10 }
+      - { id: 14, title: "Alcohol Fueled Brewtality Live! [Disc 1]", artist_id: 11 }
+      - { id: 15, title: "Alcohol Fueled Brewtality Live! [Disc 2]", artist_id: 11 }
+      - { id: 16, title: Black Sabbath, artist_id: 12 }
+      - { id: 17, title: Black Sabbath Vol. 4 (Remaster), artist_id: 12 }
+      - { id: 18, title: Body Count, artist_id: 13 }
+      - { id: 19, title: Chemical Wedding, artist_id: 14 }
+      - { id: 20, title: The Best Of Buddy Guy - The Millenium Collection, artist_id: 15 }
+      - { id: 21, title: Prenda Minha, artist_id: 16 }
+      - { id: 22, title: Sozinho Remix Ao Vivo, artist_id: 16 }
+      - { id: 23, title: Minha Historia, artist_id: 17 }
+      - { id: 24, title: Afrociberdelia, artist_id: 18 }
+      - { id: 25, title: Da Lama Ao Caos, artist_id: 18 }
+      - { id: 26, title: "Acústico MTV [Live]", artist_id: 19 }
+      - { id: 27, title: Cidade Negra - Hits, artist_id: 19 }
+      - { id: 28, title: Na Pista, artist_id: 20 }
+      - { id: 29, title: Axé Bahia 2001, artist_id: 21 }
+      - { id: 31, title: Bongo Fury, artist_id: 23 }
+      - { id: 32, title: Carnaval 2001, artist_id: 21 }
+      - { id: 33, title: "Chill: Brazil (Disc 1)", artist_id: 24 }
+      - { id: 34, title: "Chill: Brazil (Disc 2)", artist_id: 6 }
+      - { id: 45, title: Sambas De Enredo 2001, artist_id: 21 }
+      - { id: 53, title: Vozes do MPB, artist_id: 21 }
+      - { id: 85, title: As Canções de Eu Tu Eles, artist_id: 27 }
+      - { id: 86, title: Quanta Gente Veio Ver (Live), artist_id: 27 }
+      - { id: 87, title: Quanta Gente Veio ver--Bônus De Carnaval, artist_id: 27 }
+      - { id: 259, title: Radio Brasil (O Som da Jovem Vanguarda) - Seleccao de Henrique Amaro, artist_id: 36 }
+      - { id: 271, title: Revelations, artist_id: 8 }
+
+  tracks:
+    next_id: 3403
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 200
+        required: true
+      album_id:
+        type: ref
+        table: albums
+        display: title
+        on_delete: restrict
+        required: true
+      media_type:
+        type: choice
+        options: [MPEG audio file, Protected AAC audio file, Protected MPEG-4 video file, Purchased AAC audio file, AAC audio file]
+      genre_id:
+        type: ref
+        table: genres
+        display: name
+        on_delete: restrict
+      composer:
+        type: text
+        max_length: 220
+      milliseconds:
+        type: number
+        min: 0
+        required: true
+      bytes:
+        type: number
+        min: 0
+      unit_price:
+        type: float
+        min: 0
+        decimals: 2
+        required: true
+      playlists:
+        type: tags
+        options: [Music, Heavy Metal Classic, "90’s Music", Grunge, Brazilian Music, Music Videos]
+    rows:
+      - { id: 1, name: For Those About To Rock (We Salute You), album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 343719, bytes: 11170334, unit_price: 0.99, playlists: [Music, Heavy Metal Classic] }
+      - { id: 2, name: Balls to the Wall, album_id: 2, media_type: Protected AAC audio file, genre_id: 1, composer: "U. Dirkschneider, W. Hoffmann, H. Frank, P. Baltes, S. Kaufmann, G. Hoffmann", milliseconds: 342562, bytes: 5510424, unit_price: 0.99, playlists: [Music, Heavy Metal Classic] }
+      - { id: 3, name: Fast As a Shark, album_id: 3, media_type: Protected AAC audio file, genre_id: 1, composer: "F. Baltes, S. Kaufman, U. Dirkscneider & W. Hoffman", milliseconds: 230619, bytes: 3990994, unit_price: 0.99, playlists: [Music, "90’s Music", Heavy Metal Classic] }
+      - { id: 4, name: Restless and Wild, album_id: 3, media_type: Protected AAC audio file, genre_id: 1, composer: "F. Baltes, R.A. Smith-Diesel, S. Kaufman, U. Dirkscneider & W. Hoffman", milliseconds: 252051, bytes: 4331779, unit_price: 0.99, playlists: [Music, "90’s Music", Heavy Metal Classic] }
+      - { id: 5, name: Princess of the Dawn, album_id: 3, media_type: Protected AAC audio file, genre_id: 1, composer: Deaffy & R.A. Smith-Diesel, milliseconds: 375418, bytes: 6290521, unit_price: 0.99, playlists: [Music, "90’s Music", Heavy Metal Classic] }
+      - { id: 6, name: Put The Finger On You, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 205662, bytes: 6713451, unit_price: 0.99, playlists: [Music] }
+      - { id: 7, name: Let's Get It Up, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 233926, bytes: 7636561, unit_price: 0.99, playlists: [Music] }
+      - { id: 8, name: Inject The Venom, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 210834, bytes: 6852860, unit_price: 0.99, playlists: [Music] }
+      - { id: 9, name: Snowballed, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 203102, bytes: 6599424, unit_price: 0.99, playlists: [Music] }
+      - { id: 10, name: Evil Walks, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 263497, bytes: 8611245, unit_price: 0.99, playlists: [Music] }
+      - { id: 11, name: C.O.D., album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 199836, bytes: 6566314, unit_price: 0.99, playlists: [Music] }
+      - { id: 12, name: Breaking The Rules, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 263288, bytes: 8596840, unit_price: 0.99, playlists: [Music] }
+      - { id: 13, name: Night Of The Long Knives, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 205688, bytes: 6706347, unit_price: 0.99, playlists: [Music] }
+      - { id: 14, name: Spellbound, album_id: 1, media_type: MPEG audio file, genre_id: 1, composer: "Angus Young, Malcolm Young, Brian Johnson", milliseconds: 270863, bytes: 8817038, unit_price: 0.99, playlists: [Music] }
+      - { id: 15, name: Go Down, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 331180, bytes: 10847611, unit_price: 0.99, playlists: [Music] }
+      - { id: 16, name: Dog Eat Dog, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 215196, bytes: 7032162, unit_price: 0.99, playlists: [Music] }
+      - { id: 17, name: Let There Be Rock, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 366654, bytes: 12021261, unit_price: 0.99, playlists: [Music] }
+      - { id: 18, name: Bad Boy Boogie, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 267728, bytes: 8776140, unit_price: 0.99, playlists: [Music] }
+      - { id: 19, name: Problem Child, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 325041, bytes: 10617116, unit_price: 0.99, playlists: [Music] }
+      - { id: 20, name: Overdose, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 369319, bytes: 12066294, unit_price: 0.99, playlists: [Music] }
+      - { id: 21, name: Hell Ain't A Bad Place To Be, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 254380, bytes: 8331286, unit_price: 0.99, playlists: [Music] }
+      - { id: 22, name: Whole Lotta Rosie, album_id: 4, media_type: MPEG audio file, genre_id: 1, composer: AC/DC, milliseconds: 323761, bytes: 10547154, unit_price: 0.99, playlists: [Music] }
+      - { id: 23, name: Walk On Water, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Jack Blades, Tommy Shaw", milliseconds: 295680, bytes: 9719579, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 24, name: Love In An Elevator, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry", milliseconds: 321828, bytes: 10552051, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 25, name: Rag Doll, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Jim Vallance, Holly Knight", milliseconds: 264698, bytes: 8675345, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 26, name: What It Takes, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Desmond Child", milliseconds: 310622, bytes: 10144730, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 27, name: Dude (Looks Like A Lady), album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Desmond Child", milliseconds: 264855, bytes: 8679940, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 28, name: Janie's Got A Gun, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Tom Hamilton", milliseconds: 330736, bytes: 10869391, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 29, name: Cryin', album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Taylor Rhodes", milliseconds: 309263, bytes: 10056995, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 30, name: Amazing, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Richie Supa", milliseconds: 356519, bytes: 11616195, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 31, name: Blind Man, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Taylor Rhodes", milliseconds: 240718, bytes: 7877453, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 32, name: Deuces Are Wild, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Jim Vallance", milliseconds: 215875, bytes: 7074167, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 33, name: The Other Side, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Jim Vallance", milliseconds: 244375, bytes: 7983270, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 34, name: Crazy, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Desmond Child", milliseconds: 316656, bytes: 10402398, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 35, name: Eat The Rich, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Jim Vallance", milliseconds: 251036, bytes: 8262039, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 36, name: Angel, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Desmond Child", milliseconds: 307617, bytes: 9989331, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 37, name: Livin' On The Edge, album_id: 5, media_type: MPEG audio file, genre_id: 1, composer: "Steven Tyler, Joe Perry, Mark Hudson", milliseconds: 381231, bytes: 12374569, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 38, name: All I Really Want, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 284891, bytes: 9375567, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 39, name: You Oughta Know, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 249234, bytes: 8196916, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 40, name: Perfect, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 188133, bytes: 6145404, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 41, name: Hand In My Pocket, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 221570, bytes: 7224246, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 42, name: Right Through You, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 176117, bytes: 5793082, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 43, name: Forgiven, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 300355, bytes: 9753256, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 44, name: You Learn, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 239699, bytes: 7824837, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 45, name: Head Over Feet, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 267493, bytes: 8758008, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 46, name: Mary Jane, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 280607, bytes: 9163588, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 47, name: Ironic, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 229825, bytes: 7598866, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 48, name: Not The Doctor, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 227631, bytes: 7604601, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 49, name: Wake Up, album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 293485, bytes: 9703359, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 50, name: You Oughta Know (Alternate), album_id: 6, media_type: MPEG audio file, genre_id: 1, composer: Alanis Morissette & Glenn Ballard, milliseconds: 491885, bytes: 16008629, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 51, name: We Die Young, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 152084, bytes: 4925362, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 52, name: Man In The Box, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Layne Staley", milliseconds: 286641, bytes: 9310272, unit_price: 0.99, playlists: [Music, "90’s Music", Grunge] }
+      - { id: 53, name: Sea Of Sorrow, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 349831, bytes: 11316328, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 54, name: Bleed The Freak, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 241946, bytes: 7847716, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 55, name: I Can't Remember, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Layne Staley", milliseconds: 222955, bytes: 7302550, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 56, name: "Love, Hate, Love", album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Layne Staley", milliseconds: 387134, bytes: 12575396, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 57, name: It Ain't Like That, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Michael Starr, Sean Kinney", milliseconds: 277577, bytes: 8993793, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 58, name: Sunshine, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 284969, bytes: 9216057, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 59, name: Put You Down, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 196231, bytes: 6420530, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 60, name: Confusion, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Michael Starr, Layne Staley", milliseconds: 344163, bytes: 11183647, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 61, name: I Know Somethin (Bout You), album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: Jerry Cantrell, milliseconds: 261955, bytes: 8497788, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 62, name: Real Thing, album_id: 7, media_type: MPEG audio file, genre_id: 1, composer: "Jerry Cantrell, Layne Staley", milliseconds: 243879, bytes: 7937731, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 63, name: Desafinado, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 185338, bytes: 5990473, unit_price: 0.99, playlists: [Music] }
+      - { id: 64, name: Garota De Ipanema, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 285048, bytes: 9348428, unit_price: 0.99, playlists: [Music] }
+      - { id: 65, name: Samba De Uma Nota Só (One Note Samba), album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 137273, bytes: 4535401, unit_price: 0.99, playlists: [Music] }
+      - { id: 66, name: Por Causa De Você, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 169900, bytes: 5536496, unit_price: 0.99, playlists: [Music] }
+      - { id: 67, name: Ligia, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 251977, bytes: 8226934, unit_price: 0.99, playlists: [Music] }
+      - { id: 68, name: Fotografia, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 129227, bytes: 4198774, unit_price: 0.99, playlists: [Music] }
+      - { id: 69, name: Dindi (Dindi), album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 253178, bytes: 8149148, unit_price: 0.99, playlists: [Music] }
+      - { id: 70, name: Se Todos Fossem Iguais A Você (Instrumental), album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 134948, bytes: 4393377, unit_price: 0.99, playlists: [Music] }
+      - { id: 71, name: Falando De Amor, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 219663, bytes: 7121735, unit_price: 0.99, playlists: [Music] }
+      - { id: 72, name: Angela, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 169508, bytes: 5574957, unit_price: 0.99, playlists: [Music] }
+      - { id: 73, name: Corcovado (Quiet Nights Of Quiet Stars), album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 205662, bytes: 6687994, unit_price: 0.99, playlists: [Music] }
+      - { id: 74, name: Outra Vez, album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 126511, bytes: 4110053, unit_price: 0.99, playlists: [Music] }
+      - { id: 75, name: O Boto (Bôto), album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 366837, bytes: 12089673, unit_price: 0.99, playlists: [Music] }
+      - { id: 76, name: "Canta, Canta Mais", album_id: 8, media_type: MPEG audio file, genre_id: 2, milliseconds: 271856, bytes: 8719426, unit_price: 0.99, playlists: [Music] }
+      - { id: 77, name: Enter Sandman, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 221701, bytes: 7286305, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 78, name: Master Of Puppets, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 436453, bytes: 14375310, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 79, name: Harvester Of Sorrow, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 374543, bytes: 12372536, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 80, name: The Unforgiven, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 322925, bytes: 10422447, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 81, name: Sad But True, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 288208, bytes: 9405526, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 82, name: Creeping Death, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 308035, bytes: 10110980, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 83, name: Wherever I May Roam, album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 369345, bytes: 12033110, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 84, name: Welcome Home (Sanitarium), album_id: 9, media_type: MPEG audio file, genre_id: 3, composer: Apocalyptica, milliseconds: 350197, bytes: 11406431, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 85, name: Cochise, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 222380, bytes: 5339931, unit_price: 0.99, playlists: [Music] }
+      - { id: 86, name: Show Me How to Live, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 277890, bytes: 6672176, unit_price: 0.99, playlists: [Music] }
+      - { id: 87, name: Gasoline, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 279457, bytes: 6709793, unit_price: 0.99, playlists: [Music] }
+      - { id: 88, name: What You Are, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 249391, bytes: 5988186, unit_price: 0.99, playlists: [Music] }
+      - { id: 89, name: Like a Stone, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 294034, bytes: 7059624, unit_price: 0.99, playlists: [Music] }
+      - { id: 90, name: Set It Off, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 263262, bytes: 6321091, unit_price: 0.99, playlists: [Music] }
+      - { id: 91, name: Shadow on the Sun, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 343457, bytes: 8245793, unit_price: 0.99, playlists: [Music] }
+      - { id: 92, name: I am the Highway, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 334942, bytes: 8041411, unit_price: 0.99, playlists: [Music] }
+      - { id: 93, name: Exploder, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 206053, bytes: 4948095, unit_price: 0.99, playlists: [Music] }
+      - { id: 94, name: Hypnotize, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 206628, bytes: 4961887, unit_price: 0.99, playlists: [Music] }
+      - { id: 95, name: Bring'em Back Alive, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 329534, bytes: 7911634, unit_price: 0.99, playlists: [Music] }
+      - { id: 96, name: Light My Way, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 303595, bytes: 7289084, unit_price: 0.99, playlists: [Music] }
+      - { id: 97, name: Getaway Car, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 299598, bytes: 7193162, unit_price: 0.99, playlists: [Music] }
+      - { id: 98, name: The Last Remaining Light, album_id: 10, media_type: MPEG audio file, genre_id: 1, composer: Audioslave/Chris Cornell, milliseconds: 317492, bytes: 7622615, unit_price: 0.99, playlists: [Music] }
+      - { id: 99, name: Your Time Has Come, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 255529, bytes: 8273592, unit_price: 0.99, playlists: [Music] }
+      - { id: 100, name: Out Of Exile, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 291291, bytes: 9506571, unit_price: 0.99, playlists: [Music] }
+      - { id: 101, name: Be Yourself, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 279484, bytes: 9106160, unit_price: 0.99, playlists: [Music] }
+      - { id: 102, name: Doesn't Remind Me, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 255869, bytes: 8357387, unit_price: 0.99, playlists: [Music] }
+      - { id: 103, name: Drown Me Slowly, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 233691, bytes: 7609178, unit_price: 0.99, playlists: [Music] }
+      - { id: 104, name: Heaven's Dead, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 276688, bytes: 9006158, unit_price: 0.99, playlists: [Music] }
+      - { id: 105, name: The Worm, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 237714, bytes: 7710800, unit_price: 0.99, playlists: [Music] }
+      - { id: 106, name: Man Or Animal, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 233195, bytes: 7542942, unit_price: 0.99, playlists: [Music] }
+      - { id: 107, name: Yesterday To Tomorrow, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 273763, bytes: 8944205, unit_price: 0.99, playlists: [Music] }
+      - { id: 108, name: Dandelion, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 278125, bytes: 9003592, unit_price: 0.99, playlists: [Music] }
+      - { id: 109, name: "#1 Zero", album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 299102, bytes: 9731988, unit_price: 0.99, playlists: [Music] }
+      - { id: 110, name: The Curse, album_id: 11, media_type: MPEG audio file, genre_id: 4, composer: "Cornell, Commerford, Morello, Wilk", milliseconds: 309786, bytes: 10029406, unit_price: 0.99, playlists: [Music] }
+      - { id: 111, name: Money, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: "Berry Gordy, Jr./Janie Bradford", milliseconds: 147591, bytes: 2365897, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 112, name: Long Tall Sally, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Enotris Johnson/Little Richard/Robert "Bumps" Blackwell, milliseconds: 106396, bytes: 1707084, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 113, name: Bad Boy, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Larry Williams, milliseconds: 116088, bytes: 1862126, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 114, name: Twist And Shout, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Bert Russell/Phil Medley, milliseconds: 161123, bytes: 2582553, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 115, name: Please Mr. Postman, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Brian Holland/Freddie Gorman/Georgia Dobbins/Robert Bateman/William Garrett, milliseconds: 137639, bytes: 2206986, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 116, name: C'Mon Everybody, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Eddie Cochran/Jerry Capehart, milliseconds: 140199, bytes: 2247846, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 117, name: Rock 'N' Roll Music, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Chuck Berry, milliseconds: 141923, bytes: 2276788, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 118, name: Slow Down, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Larry Williams, milliseconds: 163265, bytes: 2616981, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 119, name: Roadrunner, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Bo Diddley, milliseconds: 143595, bytes: 2301989, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 120, name: Carol, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Chuck Berry, milliseconds: 143830, bytes: 2306019, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 121, name: Good Golly Miss Molly, album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Little Richard, milliseconds: 106266, bytes: 1704918, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 122, name: "20 Flight Rock", album_id: 12, media_type: MPEG audio file, genre_id: 5, composer: Ned Fairchild, milliseconds: 107807, bytes: 1299960, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 123, name: Quadrant, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 261851, bytes: 8538199, unit_price: 0.99, playlists: [Music] }
+      - { id: 124, name: Snoopy's search-Red baron, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 456071, bytes: 15075616, unit_price: 0.99, playlists: [Music] }
+      - { id: 125, name: Spanish moss-"A sound portrait"-Spanish moss, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 248084, bytes: 8217867, unit_price: 0.99, playlists: [Music] }
+      - { id: 126, name: Moon germs, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 294060, bytes: 9714812, unit_price: 0.99, playlists: [Music] }
+      - { id: 127, name: Stratus, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 582086, bytes: 19115680, unit_price: 0.99, playlists: [Music] }
+      - { id: 128, name: The pleasant pheasant, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 318066, bytes: 10630578, unit_price: 0.99, playlists: [Music] }
+      - { id: 129, name: Solo-Panhandler, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: Billy Cobham, milliseconds: 246151, bytes: 8230661, unit_price: 0.99, playlists: [Music] }
+      - { id: 130, name: Do what cha wanna, album_id: 13, media_type: MPEG audio file, genre_id: 2, composer: George Duke, milliseconds: 274155, bytes: 9018565, unit_price: 0.99, playlists: [Music] }
+      - { id: 131, name: Intro/ Low Down, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 323683, bytes: 10642901, unit_price: 0.99, playlists: [Music] }
+      - { id: 132, name: "13 Years Of Grief", album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 246987, bytes: 8137421, unit_price: 0.99, playlists: [Music] }
+      - { id: 133, name: Stronger Than Death, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 300747, bytes: 9869647, unit_price: 0.99, playlists: [Music] }
+      - { id: 134, name: All For You, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 235833, bytes: 7726948, unit_price: 0.99, playlists: [Music] }
+      - { id: 135, name: Super Terrorizer, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 319373, bytes: 10513905, unit_price: 0.99, playlists: [Music] }
+      - { id: 136, name: Phoney Smile Fake Hellos, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 273606, bytes: 9011701, unit_price: 0.99, playlists: [Music] }
+      - { id: 137, name: Lost My Better Half, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 284081, bytes: 9355309, unit_price: 0.99, playlists: [Music] }
+      - { id: 138, name: Bored To Tears, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 247327, bytes: 8130090, unit_price: 0.99, playlists: [Music] }
+      - { id: 139, name: A.N.D.R.O.T.A.Z., album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 266266, bytes: 8574746, unit_price: 0.99, playlists: [Music] }
+      - { id: 140, name: Born To Booze, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 282122, bytes: 9257358, unit_price: 0.99, playlists: [Music] }
+      - { id: 141, name: World Of Trouble, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 359157, bytes: 11820932, unit_price: 0.99, playlists: [Music] }
+      - { id: 142, name: No More Tears, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 555075, bytes: 18041629, unit_price: 0.99, playlists: [Music] }
+      - { id: 143, name: The Begining... At Last, album_id: 14, media_type: MPEG audio file, genre_id: 3, milliseconds: 365662, bytes: 11965109, unit_price: 0.99, playlists: [Music] }
+      - { id: 144, name: Heart Of Gold, album_id: 15, media_type: MPEG audio file, genre_id: 3, milliseconds: 194873, bytes: 6417460, unit_price: 0.99, playlists: [Music] }
+      - { id: 145, name: Snowblind, album_id: 15, media_type: MPEG audio file, genre_id: 3, milliseconds: 420022, bytes: 13842549, unit_price: 0.99, playlists: [Music] }
+      - { id: 146, name: Like A Bird, album_id: 15, media_type: MPEG audio file, genre_id: 3, milliseconds: 276532, bytes: 9115657, unit_price: 0.99, playlists: [Music] }
+      - { id: 147, name: Blood In The Wall, album_id: 15, media_type: MPEG audio file, genre_id: 3, milliseconds: 284368, bytes: 9359475, unit_price: 0.99, playlists: [Music] }
+      - { id: 148, name: The Beginning...At Last, album_id: 15, media_type: MPEG audio file, genre_id: 3, milliseconds: 271960, bytes: 8975814, unit_price: 0.99, playlists: [Music] }
+      - { id: 149, name: Black Sabbath, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 382066, bytes: 12440200, unit_price: 0.99, playlists: [Music] }
+      - { id: 150, name: The Wizard, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 264829, bytes: 8646737, unit_price: 0.99, playlists: [Music] }
+      - { id: 151, name: Behind The Wall Of Sleep, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 217573, bytes: 7169049, unit_price: 0.99, playlists: [Music] }
+      - { id: 152, name: N.I.B., album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 368770, bytes: 12029390, unit_price: 0.99, playlists: [Music, Heavy Metal Classic] }
+      - { id: 153, name: Evil Woman, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 204930, bytes: 6655170, unit_price: 0.99, playlists: [Music] }
+      - { id: 154, name: Sleeping Village, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 644571, bytes: 21128525, unit_price: 0.99, playlists: [Music] }
+      - { id: 155, name: Warning, album_id: 16, media_type: MPEG audio file, genre_id: 3, milliseconds: 212062, bytes: 6893363, unit_price: 0.99, playlists: [Music] }
+      - { id: 156, name: Wheels Of Confusion / The Straightener, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 494524, bytes: 16065830, unit_price: 0.99, playlists: [Music] }
+      - { id: 157, name: Tomorrow's Dream, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 192496, bytes: 6252071, unit_price: 0.99, playlists: [Music] }
+      - { id: 158, name: Changes, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 286275, bytes: 9175517, unit_price: 0.99, playlists: [Music] }
+      - { id: 159, name: FX, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 103157, bytes: 3331776, unit_price: 0.99, playlists: [Music] }
+      - { id: 160, name: Supernaut, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 285779, bytes: 9245971, unit_price: 0.99, playlists: [Music, Heavy Metal Classic] }
+      - { id: 161, name: Snowblind, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 331676, bytes: 10813386, unit_price: 0.99, playlists: [Music] }
+      - { id: 162, name: Cornucopia, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 234814, bytes: 7653880, unit_price: 0.99, playlists: [Music] }
+      - { id: 163, name: Laguna Sunrise, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 173087, bytes: 5671374, unit_price: 0.99, playlists: [Music] }
+      - { id: 164, name: St. Vitus Dance, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 149655, bytes: 4884969, unit_price: 0.99, playlists: [Music] }
+      - { id: 165, name: Under The Sun/Every Day Comes and Goes, album_id: 17, media_type: MPEG audio file, genre_id: 3, composer: "Tony Iommi, Bill Ward, Geezer Butler, Ozzy Osbourne", milliseconds: 350458, bytes: 11360486, unit_price: 0.99, playlists: [Music] }
+      - { id: 166, name: Smoked Pork, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 47333, bytes: 1549074, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 167, name: Body Count's In The House, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 204251, bytes: 6715413, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 168, name: Now Sports, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 4884, bytes: 161266, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 169, name: Body Count, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 317936, bytes: 10489139, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 170, name: A Statistic, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 6373, bytes: 211997, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 171, name: Bowels Of The Devil, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 223216, bytes: 7324125, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 172, name: The Real Problem, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 11650, bytes: 387360, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 173, name: KKK Bitch, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 173008, bytes: 5709631, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 174, name: D Note, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 95738, bytes: 3067064, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 175, name: Voodoo, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 300721, bytes: 9875962, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 176, name: The Winner Loses, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 392254, bytes: 12843821, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 177, name: There Goes The Neighborhood, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 350171, bytes: 11443471, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 178, name: Oprah, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 6635, bytes: 224313, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 179, name: Evil Dick, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 239020, bytes: 7828873, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 180, name: Body Count Anthem, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 166426, bytes: 5463690, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 181, name: Momma's Gotta Die Tonight, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 371539, bytes: 12122946, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 182, name: Freedom Of Speech, album_id: 18, media_type: MPEG audio file, genre_id: 4, milliseconds: 281234, bytes: 9337917, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 183, name: King In Crimson, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 283167, bytes: 9218499, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 184, name: Chemical Wedding, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 246177, bytes: 8022764, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 185, name: The Tower, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 285257, bytes: 9435693, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 186, name: Killing Floor, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Adrian Smith, milliseconds: 269557, bytes: 8854240, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 187, name: Book Of Thel, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Eddie Casillas/Roy Z, milliseconds: 494393, bytes: 16034404, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 188, name: Gates Of Urizen, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 265351, bytes: 8627004, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 189, name: Jerusalem, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 402390, bytes: 13194463, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 190, name: Trupets Of Jericho, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 359131, bytes: 11820908, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 191, name: Machine Men, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Adrian Smith, milliseconds: 341655, bytes: 11138147, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 192, name: The Alchemist, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 509413, bytes: 16545657, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 193, name: Realword, album_id: 19, media_type: MPEG audio file, genre_id: 3, composer: Roy Z, milliseconds: 237531, bytes: 7802095, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 194, name: First Time I Met The Blues, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Eurreal Montgomery, milliseconds: 140434, bytes: 4604995, unit_price: 0.99, playlists: [Music] }
+      - { id: 195, name: Let Me Love You Baby, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Willie Dixon, milliseconds: 175386, bytes: 5716994, unit_price: 0.99, playlists: [Music] }
+      - { id: 196, name: Stone Crazy, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Buddy Guy, milliseconds: 433397, bytes: 14184984, unit_price: 0.99, playlists: [Music] }
+      - { id: 197, name: Pretty Baby, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Willie Dixon, milliseconds: 237662, bytes: 7848282, unit_price: 0.99, playlists: [Music] }
+      - { id: 198, name: When My Left Eye Jumps, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Al Perkins/Willie Dixon, milliseconds: 235311, bytes: 7685363, unit_price: 0.99, playlists: [Music] }
+      - { id: 199, name: Leave My Girl Alone, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Buddy Guy, milliseconds: 204721, bytes: 6859518, unit_price: 0.99, playlists: [Music] }
+      - { id: 200, name: She Suits Me To A Tee, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Buddy Guy, milliseconds: 136803, bytes: 4456321, unit_price: 0.99, playlists: [Music] }
+      - { id: 201, name: Keep It To Myself (Aka Keep It To Yourself), album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: "Sonny Boy Williamson [I]", milliseconds: 166060, bytes: 5487056, unit_price: 0.99, playlists: [Music] }
+      - { id: 202, name: My Time After Awhile, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Robert Geddins/Ron Badger/Sheldon Feinberg, milliseconds: 182491, bytes: 6022698, unit_price: 0.99, playlists: [Music] }
+      - { id: 203, name: Too Many Ways (Alternate), album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Willie Dixon, milliseconds: 135053, bytes: 4459946, unit_price: 0.99, playlists: [Music] }
+      - { id: 204, name: Talkin' 'Bout Women Obviously, album_id: 20, media_type: MPEG audio file, genre_id: 6, composer: Amos Blakemore/Buddy Guy, milliseconds: 589531, bytes: 19161377, unit_price: 0.99, playlists: [Music] }
+      - { id: 205, name: Jorge Da Capadócia, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Jorge Ben, milliseconds: 177397, bytes: 5842196, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 206, name: Prenda Minha, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Tradicional, milliseconds: 99369, bytes: 3225364, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 207, name: Meditação, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Tom Jobim - Newton Mendoça, milliseconds: 148793, bytes: 4865597, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 208, name: Terra, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 482429, bytes: 15889054, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 209, name: Eclipse Oculto, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 221936, bytes: 7382703, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 210, name: Texto "Verdade Tropical", album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 84088, bytes: 2752161, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 211, name: Bem Devagar, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Gilberto Gil, milliseconds: 133172, bytes: 4333651, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 212, name: Drão, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Gilberto Gil, milliseconds: 156264, bytes: 5065932, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 213, name: Saudosismo, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 144326, bytes: 4726981, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 214, name: Carolina, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Chico Buarque, milliseconds: 181812, bytes: 5924159, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 215, name: Sozinho, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Peninha, milliseconds: 190589, bytes: 6253200, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 216, name: Esse Cara, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 223111, bytes: 7217126, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 217, name: Mel, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso - Waly Salomão, milliseconds: 294765, bytes: 9854062, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 218, name: Linha Do Equador, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso - Djavan, milliseconds: 299337, bytes: 10003747, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 219, name: Odara, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 141270, bytes: 4704104, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 220, name: A Luz De Tieta, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 251742, bytes: 8507446, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 221, name: Atrás Da Verd-E-Rosa Só Não Vai Quem Já Morreu, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: David Corrêa - Paulinho Carvalho - Carlos Sena - Bira do Ponto, milliseconds: 307252, bytes: 10364247, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 222, name: Vida Boa, album_id: 21, media_type: MPEG audio file, genre_id: 7, composer: Fausto Nilo - Armandinho, milliseconds: 281730, bytes: 9411272, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 223, name: Sozinho (Hitmakers Classic Mix), album_id: 22, media_type: MPEG audio file, genre_id: 7, milliseconds: 436636, bytes: 14462072, unit_price: 0.99, playlists: [Music] }
+      - { id: 224, name: Sozinho (Hitmakers Classic Radio Edit), album_id: 22, media_type: MPEG audio file, genre_id: 7, milliseconds: 195004, bytes: 6455134, unit_price: 0.99, playlists: [Music] }
+      - { id: 225, name: Sozinho (Caêdrum 'n' Bass), album_id: 22, media_type: MPEG audio file, genre_id: 7, milliseconds: 328071, bytes: 10975007, unit_price: 0.99, playlists: [Music] }
+      - { id: 226, name: Carolina, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 163056, bytes: 5375395, unit_price: 0.99, playlists: [Music] }
+      - { id: 227, name: Essa Moça Ta Diferente, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 167235, bytes: 5568574, unit_price: 0.99, playlists: [Music] }
+      - { id: 228, name: Vai Passar, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 369763, bytes: 12359161, unit_price: 0.99, playlists: [Music, Brazilian Music] }
+      - { id: 229, name: Samba De Orly, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 162429, bytes: 5431854, unit_price: 0.99, playlists: [Music] }
+      - { id: 230, name: "Bye, Bye Brasil", album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 283402, bytes: 9499590, unit_price: 0.99, playlists: [Music, Brazilian Music] }
+      - { id: 231, name: Atras Da Porta, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 189675, bytes: 6132843, unit_price: 0.99, playlists: [Music] }
+      - { id: 232, name: Tatuagem, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 172120, bytes: 5645703, unit_price: 0.99, playlists: [Music] }
+      - { id: 233, name: O Que Será (À Flor Da Terra), album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 167288, bytes: 5574848, unit_price: 0.99, playlists: [Music] }
+      - { id: 234, name: Morena De Angola, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 186801, bytes: 6373932, unit_price: 0.99, playlists: [Music] }
+      - { id: 235, name: Apesar De Você, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 234501, bytes: 7886937, unit_price: 0.99, playlists: [Music] }
+      - { id: 236, name: A Banda, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 132493, bytes: 4349539, unit_price: 0.99, playlists: [Music, Brazilian Music] }
+      - { id: 237, name: Minha Historia, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 182256, bytes: 6029673, unit_price: 0.99, playlists: [Music] }
+      - { id: 238, name: Com Açúcar E Com Afeto, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 175386, bytes: 5846442, unit_price: 0.99, playlists: [Music] }
+      - { id: 239, name: Brejo Da Cruz, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 214099, bytes: 7270749, unit_price: 0.99, playlists: [Music] }
+      - { id: 240, name: Meu Caro Amigo, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 260257, bytes: 8778172, unit_price: 0.99, playlists: [Music] }
+      - { id: 241, name: Geni E O Zepelim, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 317570, bytes: 10342226, unit_price: 0.99, playlists: [Music] }
+      - { id: 242, name: Trocando Em Miúdos, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 169717, bytes: 5461468, unit_price: 0.99, playlists: [Music] }
+      - { id: 243, name: Vai Trabalhar Vagabundo, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 139154, bytes: 4693941, unit_price: 0.99, playlists: [Music] }
+      - { id: 244, name: Gota D'água, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 153208, bytes: 5074189, unit_price: 0.99, playlists: [Music] }
+      - { id: 245, name: Construção / Deus Lhe Pague, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 383059, bytes: 12675305, unit_price: 0.99, playlists: [Music] }
+      - { id: 246, name: Mateus Enter, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 33149, bytes: 1103013, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 247, name: O Cidadão Do Mundo, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 200933, bytes: 6724966, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 248, name: Etnia, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 152555, bytes: 5061413, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 249, name: "Quilombo Groove [Instrumental]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 151823, bytes: 5042447, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 250, name: Macô, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 249600, bytes: 8253934, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 251, name: Um Passeio No Mundo Livre, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 240091, bytes: 7984291, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 252, name: Samba Do Lado, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 227317, bytes: 7541688, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 253, name: Maracatu Atômico, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 284264, bytes: 9670057, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 254, name: O Encontro De Isaac Asimov Com Santos Dumont No Céu, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 99108, bytes: 3240816, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 255, name: Corpo De Lama, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 232672, bytes: 7714954, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 256, name: Sobremesa, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 240091, bytes: 7960868, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 257, name: Manguetown, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 194560, bytes: 6475159, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 258, name: Um Satélite Na Cabeça, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 126615, bytes: 4272821, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 259, name: "Baião Ambiental [Instrumental]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 152659, bytes: 5198539, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 260, name: Sangue De Bairro, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 132231, bytes: 4415557, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 261, name: Enquanto O Mundo Explode, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 88764, bytes: 2968650, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 262, name: Interlude Zumbi, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 71627, bytes: 2408550, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 263, name: Criança De Domingo, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 208222, bytes: 6984813, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 264, name: Amor De Muito, album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 175333, bytes: 5881293, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 265, name: "Samidarish [Instrumental]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 272431, bytes: 8911641, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 266, name: "Maracatu Atômico [Atomic Version]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 273084, bytes: 9019677, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 267, name: "Maracatu Atômico [Ragga Mix]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 210155, bytes: 6986421, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 268, name: "Maracatu Atômico [Trip Hop]", album_id: 24, media_type: MPEG audio file, genre_id: 7, composer: Chico Science, milliseconds: 221492, bytes: 7380787, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 269, name: Banditismo Por Uma Questa, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 307095, bytes: 10251097, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 270, name: Banditismo Por Uma Questa, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 243644, bytes: 8147224, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 271, name: Rios Pontes & Overdrives, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 286720, bytes: 9659152, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 272, name: Cidade, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 216346, bytes: 7241817, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 273, name: Praiera, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 183640, bytes: 6172781, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 274, name: Samba Makossa, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 271856, bytes: 9095410, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 275, name: Da Lama Ao Caos, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 251559, bytes: 8378065, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 276, name: Maracatu De Tiro Certeiro, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 88868, bytes: 2901397, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 277, name: Salustiano Song, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 215405, bytes: 7183969, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 278, name: Antene Se, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 248372, bytes: 8253618, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 279, name: Risoflora, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 105586, bytes: 3536938, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 280, name: Lixo Do Mangue, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 193253, bytes: 6534200, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 281, name: Computadores Fazem Arte, album_id: 25, media_type: MPEG audio file, genre_id: 7, milliseconds: 404323, bytes: 13702771, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 282, name: Girassol, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Pedro Luis/Toni Garrido, milliseconds: 249808, bytes: 8327676, unit_price: 0.99, playlists: [Music] }
+      - { id: 283, name: A Sombra Da Maldade, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Da Gama/Toni Garrido, milliseconds: 230922, bytes: 7697230, unit_price: 0.99, playlists: [Music] }
+      - { id: 284, name: Johnny B. Goode, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Chuck Berry, milliseconds: 254615, bytes: 8505985, unit_price: 0.99, playlists: [Music] }
+      - { id: 285, name: Soldado Da Paz, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Herbert Vianna, milliseconds: 194220, bytes: 6455080, unit_price: 0.99, playlists: [Music] }
+      - { id: 286, name: Firmamento, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Henry Lawes/Lazão/Toni Garrido/Winston Foser-Vers, milliseconds: 222145, bytes: 7402658, unit_price: 0.99, playlists: [Music] }
+      - { id: 287, name: Extra, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Gilberto Gil, milliseconds: 304352, bytes: 10078050, unit_price: 0.99, playlists: [Music] }
+      - { id: 288, name: O Erê, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bernardo Vilhena/Bino Farias/Da Gama/Lazão/Toni Garrido, milliseconds: 236382, bytes: 7866924, unit_price: 0.99, playlists: [Music] }
+      - { id: 289, name: Podes Crer, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Toni Garrido, milliseconds: 232280, bytes: 7747747, unit_price: 0.99, playlists: [Music] }
+      - { id: 290, name: A Estrada, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Toni Garrido, milliseconds: 248842, bytes: 8275673, unit_price: 0.99, playlists: [Music] }
+      - { id: 291, name: Berlim, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Da Gama/Toni Garrido, milliseconds: 207542, bytes: 6920424, unit_price: 0.99, playlists: [Music] }
+      - { id: 292, name: Já Foi, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Toni Garrido, milliseconds: 221544, bytes: 7388466, unit_price: 0.99, playlists: [Music] }
+      - { id: 293, name: Onde Você Mora?, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Marisa Monte/Nando Reis, milliseconds: 256026, bytes: 8502588, unit_price: 0.99, playlists: [Music] }
+      - { id: 294, name: Pensamento, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gamma/Lazão/Rás Bernard, milliseconds: 173008, bytes: 5748424, unit_price: 0.99, playlists: [Music] }
+      - { id: 295, name: Conciliação, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Da Gama/Lazão/Rás Bernardo, milliseconds: 257619, bytes: 8552474, unit_price: 0.99, playlists: [Music] }
+      - { id: 296, name: Realidade Virtual, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Toni Garrido, milliseconds: 195239, bytes: 6503533, unit_price: 0.99, playlists: [Music] }
+      - { id: 297, name: Mensagem, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bino Farias/Da Gama/Lazão/Rás Bernardo, milliseconds: 225332, bytes: 7488852, unit_price: 0.99, playlists: [Music] }
+      - { id: 298, name: A Cor Do Sol, album_id: 26, media_type: MPEG audio file, genre_id: 8, composer: Bernardo Vilhena/Da Gama/Lazão, milliseconds: 231392, bytes: 7663348, unit_price: 0.99, playlists: [Music] }
+      - { id: 299, name: Onde Você Mora?, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Marisa Monte/Nando Reis, milliseconds: 298396, bytes: 10056970, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 300, name: O Erê, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bernardo Vilhena/Bino/Da Gama/Lazao/Toni Garrido, milliseconds: 206942, bytes: 6950332, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 301, name: A Sombra Da Maldade, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Da Gama/Toni Garrido, milliseconds: 285231, bytes: 9544383, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 302, name: A Estrada, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Da Gama/Lazao/Toni Garrido, milliseconds: 282174, bytes: 9344477, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 303, name: Falar A Verdade, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bino/Da Gama/Ras Bernardo, milliseconds: 244950, bytes: 8189093, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 304, name: Firmamento, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Harry Lawes/Winston Foster-Vers, milliseconds: 225488, bytes: 7507866, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 305, name: Pensamento, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bino/Da Gama/Ras Bernardo, milliseconds: 192391, bytes: 6399761, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 306, name: Realidade Virtual, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bino/Da Gamma/Lazao/Toni Garrido, milliseconds: 240300, bytes: 8069934, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 307, name: Doutor, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bino/Da Gama/Toni Garrido, milliseconds: 178155, bytes: 5950952, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 308, name: Na Frente Da TV, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bino/Da Gama/Lazao/Ras Bernardo, milliseconds: 289750, bytes: 9633659, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 309, name: Downtown, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Cidade Negra, milliseconds: 239725, bytes: 8024386, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 310, name: Sábado A Noite, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Lulu Santos, milliseconds: 267363, bytes: 8895073, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 311, name: A Cor Do Sol, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Bernardo Vilhena/Da Gama/Lazao, milliseconds: 273031, bytes: 9142937, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 312, name: Eu Também Quero Beijar, album_id: 27, media_type: MPEG audio file, genre_id: 8, composer: Fausto Nilo/Moraes Moreira/Pepeu Gomes, milliseconds: 211147, bytes: 7029400, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 313, name: Noite Do Prazer, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 311353, bytes: 10309980, unit_price: 0.99, playlists: [Music] }
+      - { id: 314, name: À Francesa, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 244532, bytes: 8150846, unit_price: 0.99, playlists: [Music] }
+      - { id: 315, name: Cada Um Cada Um (A Namoradeira), album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 253492, bytes: 8441034, unit_price: 0.99, playlists: [Music] }
+      - { id: 316, name: Linha Do Equador, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 244715, bytes: 8123466, unit_price: 0.99, playlists: [Music] }
+      - { id: 317, name: Amor Demais, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 254040, bytes: 8420093, unit_price: 0.99, playlists: [Music] }
+      - { id: 318, name: Férias, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 264202, bytes: 8731945, unit_price: 0.99, playlists: [Music] }
+      - { id: 319, name: Gostava Tanto De Você, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 230452, bytes: 7685326, unit_price: 0.99, playlists: [Music] }
+      - { id: 320, name: Flor Do Futuro, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 275748, bytes: 9205941, unit_price: 0.99, playlists: [Music] }
+      - { id: 321, name: Felicidade Urgente, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 266605, bytes: 8873358, unit_price: 0.99, playlists: [Music] }
+      - { id: 322, name: Livre Pra Viver, album_id: 28, media_type: MPEG audio file, genre_id: 7, milliseconds: 214595, bytes: 7111596, unit_price: 0.99, playlists: [Music] }
+      - { id: 323, name: "Dig-Dig, Lambe-Lambe (Ao Vivo)", album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Cassiano Costa/Cintia Maviane/J.F./Lucas Costa, milliseconds: 205479, bytes: 6892516, unit_price: 0.99, playlists: [Music] }
+      - { id: 324, name: Pererê, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Augusto Conceição/Chiclete Com Banana, milliseconds: 198661, bytes: 6643207, unit_price: 0.99, playlists: [Music] }
+      - { id: 325, name: TriboTchan, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Cal Adan/Paulo Levi, milliseconds: 194194, bytes: 6507950, unit_price: 0.99, playlists: [Music] }
+      - { id: 326, name: "Tapa Aqui, Descobre Ali", album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Paulo Levi/W. Rangel, milliseconds: 188630, bytes: 6327391, unit_price: 0.99, playlists: [Music] }
+      - { id: 327, name: Daniela, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Jorge Cardoso/Pierre Onasis, milliseconds: 230791, bytes: 7748006, unit_price: 0.99, playlists: [Music] }
+      - { id: 328, name: Bate Lata, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Fábio Nolasco/Gal Sales/Ivan Brasil, milliseconds: 206733, bytes: 7034985, unit_price: 0.99, playlists: [Music] }
+      - { id: 329, name: Garotas do Brasil, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: "Garay, Ricardo Engels/Luca Predabom/Ludwig, Carlos Henrique/Maurício Vieira", milliseconds: 210155, bytes: 6973625, unit_price: 0.99, playlists: [Music] }
+      - { id: 330, name: Levada do Amor (Ailoviu), album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Luiz Wanderley/Paulo Levi, milliseconds: 190093, bytes: 6457752, unit_price: 0.99, playlists: [Music] }
+      - { id: 331, name: Lavadeira, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: "Do Vale, Valverde/Gal Oliveira/Luciano Pinto", milliseconds: 214256, bytes: 7254147, unit_price: 0.99, playlists: [Music] }
+      - { id: 332, name: Reboladeira, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Cal Adan/Ferrugem/Julinho Carioca/Tríona Ní Dhomhnaill, milliseconds: 210599, bytes: 7027525, unit_price: 0.99, playlists: [Music] }
+      - { id: 333, name: É que Nessa Encarnação Eu Nasci Manga, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Lucina/Luli, milliseconds: 196519, bytes: 6568081, unit_price: 0.99, playlists: [Music] }
+      - { id: 334, name: Reggae Tchan, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: "Cal Adan/Del Rey, Tension/Edu Casanova", milliseconds: 206654, bytes: 6931328, unit_price: 0.99, playlists: [Music] }
+      - { id: 335, name: My Love, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Jauperi/Zeu Góes, milliseconds: 203493, bytes: 6772813, unit_price: 0.99, playlists: [Music] }
+      - { id: 336, name: Latinha de Cerveja, album_id: 29, media_type: MPEG audio file, genre_id: 9, composer: Adriano Bernandes/Edmar Neves, milliseconds: 166687, bytes: 5532564, unit_price: 0.99, playlists: [Music] }
+      - { id: 351, name: Debra Kadabra, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 234553, bytes: 7649679, unit_price: 0.99, playlists: [Music] }
+      - { id: 352, name: Carolina Hard-Core Ecstasy, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 359680, bytes: 11731061, unit_price: 0.99, playlists: [Music] }
+      - { id: 353, name: Sam With The Showing Scalp Flat Top, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Don Van Vliet, milliseconds: 171284, bytes: 5572993, unit_price: 0.99, playlists: [Music] }
+      - { id: 354, name: Poofter's Froth Wyoming Plans Ahead, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 183902, bytes: 6007019, unit_price: 0.99, playlists: [Music] }
+      - { id: 355, name: "200 Years Old", album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 272561, bytes: 8912465, unit_price: 0.99, playlists: [Music] }
+      - { id: 356, name: Cucamonga, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 144483, bytes: 4728586, unit_price: 0.99, playlists: [Music] }
+      - { id: 357, name: Advance Romance, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 677694, bytes: 22080051, unit_price: 0.99, playlists: [Music] }
+      - { id: 358, name: Man With The Woman Head, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Don Van Vliet, milliseconds: 88894, bytes: 2922044, unit_price: 0.99, playlists: [Music] }
+      - { id: 359, name: Muffin Man, album_id: 31, media_type: MPEG audio file, genre_id: 1, composer: Frank Zappa, milliseconds: 332878, bytes: 10891682, unit_price: 0.99, playlists: [Music] }
+      - { id: 360, name: Vai-Vai 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 276349, bytes: 9402241, unit_price: 0.99, playlists: [Music] }
+      - { id: 361, name: X-9 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 273920, bytes: 9310370, unit_price: 0.99, playlists: [Music] }
+      - { id: 362, name: Gavioes 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 282723, bytes: 9616640, unit_price: 0.99, playlists: [Music] }
+      - { id: 363, name: Nene 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 284969, bytes: 9694508, unit_price: 0.99, playlists: [Music] }
+      - { id: 364, name: Rosas De Ouro 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 284342, bytes: 9721084, unit_price: 0.99, playlists: [Music] }
+      - { id: 365, name: Mocidade Alegre 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 282488, bytes: 9599937, unit_price: 0.99, playlists: [Music] }
+      - { id: 366, name: Camisa Verde 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 283454, bytes: 9633755, unit_price: 0.99, playlists: [Music] }
+      - { id: 367, name: Leandro De Itaquera 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 274808, bytes: 9451845, unit_price: 0.99, playlists: [Music] }
+      - { id: 368, name: Tucuruvi 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 287921, bytes: 9883335, unit_price: 0.99, playlists: [Music] }
+      - { id: 369, name: Aguia De Ouro 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 284160, bytes: 9698729, unit_price: 0.99, playlists: [Music] }
+      - { id: 370, name: Ipiranga 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 248293, bytes: 8522591, unit_price: 0.99, playlists: [Music] }
+      - { id: 371, name: Morro Da Casa Verde 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 284708, bytes: 9718778, unit_price: 0.99, playlists: [Music] }
+      - { id: 372, name: Perola Negra 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 281626, bytes: 9619196, unit_price: 0.99, playlists: [Music] }
+      - { id: 373, name: Sao Lucas 2001, album_id: 32, media_type: MPEG audio file, genre_id: 10, milliseconds: 296254, bytes: 10020122, unit_price: 0.99, playlists: [Music] }
+      - { id: 374, name: Guanabara, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Marcos Valle, milliseconds: 247614, bytes: 8499591, unit_price: 0.99, playlists: [Music] }
+      - { id: 375, name: Mas Que Nada, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Jorge Ben, milliseconds: 248398, bytes: 8255254, unit_price: 0.99, playlists: [Music] }
+      - { id: 376, name: Vôo Sobre o Horizonte, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: J.r.Bertami/Parana, milliseconds: 225097, bytes: 7528825, unit_price: 0.99, playlists: [Music] }
+      - { id: 377, name: A Paz, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Donato/Gilberto Gil, milliseconds: 263183, bytes: 8619173, unit_price: 0.99, playlists: [Music] }
+      - { id: 378, name: Wave (Vou te Contar), album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Antonio Carlos Jobim, milliseconds: 271647, bytes: 9057557, unit_price: 0.99, playlists: [Music] }
+      - { id: 379, name: Água de Beber, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Antonio Carlos Jobim/Vinicius de Moraes, milliseconds: 146677, bytes: 4866476, unit_price: 0.99, playlists: [Music] }
+      - { id: 380, name: Samba da Bençaco, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Baden Powell/Vinicius de Moraes, milliseconds: 282200, bytes: 9440676, unit_price: 0.99, playlists: [Music] }
+      - { id: 381, name: Pode Parar, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Jorge Vercilo/Jota Maranhao, milliseconds: 179408, bytes: 6046678, unit_price: 0.99, playlists: [Music] }
+      - { id: 382, name: Menino do Rio, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 262713, bytes: 8737489, unit_price: 0.99, playlists: [Music] }
+      - { id: 383, name: Ando Meio Desligado, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Caetano Veloso, milliseconds: 195813, bytes: 6547648, unit_price: 0.99, playlists: [Music] }
+      - { id: 384, name: Mistério da Raça, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Luiz Melodia/Ricardo Augusto, milliseconds: 184320, bytes: 6191752, unit_price: 0.99, playlists: [Music] }
+      - { id: 385, name: All Star, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Nando Reis, milliseconds: 176326, bytes: 5891697, unit_price: 0.99, playlists: [Music] }
+      - { id: 386, name: Menina Bonita, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Alexandre Brazil/Pedro Luis/Rodrigo Cabelo, milliseconds: 237087, bytes: 7938246, unit_price: 0.99, playlists: [Music] }
+      - { id: 387, name: Pescador de Ilusões, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Macelo Yuka/O Rappa, milliseconds: 245524, bytes: 8267067, unit_price: 0.99, playlists: [Music] }
+      - { id: 388, name: À Vontade (Live Mix), album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Bombom/Ed Motta, milliseconds: 180636, bytes: 5972430, unit_price: 0.99, playlists: [Music] }
+      - { id: 389, name: Maria Fumaça, album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Luiz Carlos/Oberdan, milliseconds: 141008, bytes: 4743149, unit_price: 0.99, playlists: [Music] }
+      - { id: 390, name: Sambassim (dj patife remix), album_id: 33, media_type: MPEG audio file, genre_id: 7, composer: Alba Carvalho/Fernando Porto, milliseconds: 213655, bytes: 7243166, unit_price: 0.99, playlists: [Music] }
+      - { id: 391, name: Garota De Ipanema, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 279536, bytes: 9141343, unit_price: 0.99, playlists: [Music, Brazilian Music] }
+      - { id: 392, name: Tim Tim Por Tim Tim, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 213237, bytes: 7143328, unit_price: 0.99, playlists: [Music] }
+      - { id: 393, name: Tarde Em Itapoã, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 313704, bytes: 10344491, unit_price: 0.99, playlists: [Music, Brazilian Music] }
+      - { id: 394, name: Tanto Tempo, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 170292, bytes: 5572240, unit_price: 0.99, playlists: [Music] }
+      - { id: 395, name: Eu Vim Da Bahia - Live, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 157988, bytes: 5115428, unit_price: 0.99, playlists: [Music] }
+      - { id: 396, name: Alô Alô Marciano, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 238106, bytes: 8013065, unit_price: 0.99, playlists: [Music] }
+      - { id: 397, name: Linha Do Horizonte, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 279484, bytes: 9275929, unit_price: 0.99, playlists: [Music] }
+      - { id: 398, name: Only A Dream In Rio, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 371356, bytes: 12192989, unit_price: 0.99, playlists: [Music] }
+      - { id: 399, name: Abrir A Porta, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 271960, bytes: 8991141, unit_price: 0.99, playlists: [Music] }
+      - { id: 400, name: Alice, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 165982, bytes: 5594341, unit_price: 0.99, playlists: [Music] }
+      - { id: 401, name: Momentos Que Marcam, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 280137, bytes: 9313740, unit_price: 0.99, playlists: [Music] }
+      - { id: 402, name: Um Jantar Pra Dois, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 237714, bytes: 7819755, unit_price: 0.99, playlists: [Music] }
+      - { id: 403, name: Bumbo Da Mangueira, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 270158, bytes: 9073350, unit_price: 0.99, playlists: [Music] }
+      - { id: 404, name: Mr Funk Samba, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 213890, bytes: 7102545, unit_price: 0.99, playlists: [Music] }
+      - { id: 405, name: Santo Antonio, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 162716, bytes: 5492069, unit_price: 0.99, playlists: [Music] }
+      - { id: 406, name: Por Você, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 205557, bytes: 6792493, unit_price: 0.99, playlists: [Music] }
+      - { id: 407, name: Só Tinha De Ser Com Você, album_id: 34, media_type: MPEG audio file, genre_id: 7, composer: Vários, milliseconds: 389642, bytes: 13085596, unit_price: 0.99, playlists: [Music] }
+      - { id: 515, name: Meia-Lua Inteira, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 222093, bytes: 7466288, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 516, name: Voce e Linda, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 242938, bytes: 8050268, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 517, name: Um Indio, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 195944, bytes: 6453213, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 518, name: Podres Poderes, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 259761, bytes: 8622495, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 519, name: Voce Nao Entende Nada - Cotidiano, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 421982, bytes: 13885612, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 520, name: O Estrangeiro, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 374700, bytes: 12472890, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 521, name: Menino Do Rio, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 147670, bytes: 4862277, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 522, name: Qualquer Coisa, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 193410, bytes: 6372433, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 523, name: Sampa, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 185051, bytes: 6151831, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 524, name: Queixa, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 299676, bytes: 9953962, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 525, name: O Leaozinho, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 184398, bytes: 6098150, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 526, name: Fora Da Ordem, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 354011, bytes: 11746781, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 527, name: Terra, album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 401319, bytes: 13224055, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 528, name: "Alegria, Alegria", album_id: 23, media_type: MPEG audio file, genre_id: 7, milliseconds: 169221, bytes: 5497025, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 556, name: Imperatriz, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Guga/Marquinho Lessa/Tuninho Professor, milliseconds: 339173, bytes: 11348710, unit_price: 0.99, playlists: [Music] }
+      - { id: 557, name: Beija-Flor, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Caruso/Cleber/Deo/Osmar, milliseconds: 327000, bytes: 10991159, unit_price: 0.99, playlists: [Music] }
+      - { id: 558, name: Viradouro, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Dadinho/Gilbreto Gomes/Gustavo/P.C. Portugal/R. Mocoto, milliseconds: 344320, bytes: 11484362, unit_price: 0.99, playlists: [Music] }
+      - { id: 559, name: Mocidade, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: "Domenil/J. Brito/Joaozinho/Rap, Marcelo Do", milliseconds: 261720, bytes: 8817757, unit_price: 0.99, playlists: [Music] }
+      - { id: 560, name: Unidos Da Tijuca, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: "Douglas/Neves, Vicente Das/Silva, Gilmar L./Toninho Gentil/Wantuir", milliseconds: 338834, bytes: 11440689, unit_price: 0.99, playlists: [Music] }
+      - { id: 561, name: Salgueiro, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: "Augusto/Craig Negoescu/Rocco Filho/Saara, Ze Carlos Da", milliseconds: 305920, bytes: 10294741, unit_price: 0.99, playlists: [Music] }
+      - { id: 562, name: Mangueira, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Bizuca/Clóvis Pê/Gilson Bernini/Marelo D'Aguia, milliseconds: 298318, bytes: 9999506, unit_price: 0.99, playlists: [Music] }
+      - { id: 563, name: União Da Ilha, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: "Dito/Djalma Falcao/Ilha, Almir Da/Márcio André", milliseconds: 330945, bytes: 11100945, unit_price: 0.99, playlists: [Music] }
+      - { id: 564, name: Grande Rio, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Carlos Santos/Ciro/Claudio Russo/Zé Luiz, milliseconds: 307252, bytes: 10251428, unit_price: 0.99, playlists: [Music] }
+      - { id: 565, name: Portela, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Flavio Bororo/Paulo Apparicio/Wagner Alves/Zeca Sereno, milliseconds: 319608, bytes: 10712216, unit_price: 0.99, playlists: [Music] }
+      - { id: 566, name: Caprichosos, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Gule/Jorge 101/Lequinho/Luiz Piao, milliseconds: 351320, bytes: 11870956, unit_price: 0.99, playlists: [Music] }
+      - { id: 567, name: Tradição, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Adalto Magalha/Lourenco, milliseconds: 269165, bytes: 9114880, unit_price: 0.99, playlists: [Music] }
+      - { id: 568, name: Império Serrano, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: Arlindo Cruz/Carlos Sena/Elmo Caetano/Mauricao, milliseconds: 334942, bytes: 11161196, unit_price: 0.99, playlists: [Music] }
+      - { id: 569, name: Tuiuti, album_id: 45, media_type: MPEG audio file, genre_id: 7, composer: "Claudio Martins/David Lima/Kleber Rodrigues/Livre, Cesare Som", milliseconds: 259657, bytes: 8749492, unit_price: 0.99, playlists: [Music] }
+      - { id: 661, name: Linha de Passe (João Bosco), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 230948, bytes: 7902328, unit_price: 0.99, playlists: [Music] }
+      - { id: 662, name: Pela Luz dos Olhos Teus (Miúcha e Tom Jobim), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 163970, bytes: 5399626, unit_price: 0.99, playlists: [Music] }
+      - { id: 663, name: Chão de Giz (Elba Ramalho), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 274834, bytes: 9016916, unit_price: 0.99, playlists: [Music] }
+      - { id: 664, name: Marina (Dorival Caymmi), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 172643, bytes: 5523628, unit_price: 0.99, playlists: [Music] }
+      - { id: 665, name: Aquarela (Toquinho), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 259944, bytes: 8480140, unit_price: 0.99, playlists: [Music] }
+      - { id: 666, name: Coração do Agreste (Fafá de Belém), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 258194, bytes: 8380320, unit_price: 0.99, playlists: [Music] }
+      - { id: 667, name: Dona (Roupa Nova), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 243356, bytes: 7991295, unit_price: 0.99, playlists: [Music] }
+      - { id: 668, name: Começaria Tudo Outra Vez (Maria Creuza), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 206994, bytes: 6851151, unit_price: 0.99, playlists: [Music] }
+      - { id: 669, name: Caçador de Mim (Sá & Guarabyra), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 238341, bytes: 7751360, unit_price: 0.99, playlists: [Music] }
+      - { id: 670, name: Romaria (Renato Teixeira), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 244793, bytes: 8033885, unit_price: 0.99, playlists: [Music] }
+      - { id: 671, name: As Rosas Não Falam (Beth Carvalho), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 116767, bytes: 3836641, unit_price: 0.99, playlists: [Music] }
+      - { id: 672, name: Wave (Os Cariocas), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 130063, bytes: 4298006, unit_price: 0.99, playlists: [Music] }
+      - { id: 673, name: Garota de Ipanema (Dick Farney), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 174367, bytes: 5767474, unit_price: 0.99, playlists: [Music] }
+      - { id: 674, name: Preciso Apender a Viver Só (Maysa), album_id: 53, media_type: MPEG audio file, genre_id: 7, milliseconds: 143464, bytes: 4642359, unit_price: 0.99, playlists: [Music] }
+      - { id: 1073, name: Óia Eu Aqui De Novo, album_id: 85, media_type: MPEG audio file, genre_id: 10, milliseconds: 219454, bytes: 7469735, unit_price: 0.99, playlists: [Music] }
+      - { id: 1074, name: Baião Da Penha, album_id: 85, media_type: MPEG audio file, genre_id: 10, milliseconds: 247928, bytes: 8393047, unit_price: 0.99, playlists: [Music] }
+      - { id: 1075, name: Esperando Na Janela, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Manuca/Raimundinho DoAcordion/Targino Godim, milliseconds: 261041, bytes: 8660617, unit_price: 0.99, playlists: [Music] }
+      - { id: 1076, name: Juazeiro, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Humberto Teixeira/Luiz Gonzaga, milliseconds: 222275, bytes: 7349779, unit_price: 0.99, playlists: [Music] }
+      - { id: 1077, name: Último Pau-De-Arara, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Corumbá/José Gumarães/Venancio, milliseconds: 200437, bytes: 6638563, unit_price: 0.99, playlists: [Music] }
+      - { id: 1078, name: Asa Branca, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Humberto Teixeira/Luiz Gonzaga, milliseconds: 217051, bytes: 7387183, unit_price: 0.99, playlists: [Music] }
+      - { id: 1079, name: Qui Nem Jiló, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Humberto Teixeira/Luiz Gonzaga, milliseconds: 204695, bytes: 6937472, unit_price: 0.99, playlists: [Music] }
+      - { id: 1080, name: Assum Preto, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Humberto Teixeira/Luiz Gonzaga, milliseconds: 199653, bytes: 6625000, unit_price: 0.99, playlists: [Music] }
+      - { id: 1081, name: Pau-De-Arara, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Guio De Morais E Seus "Parentes"/Luiz Gonzaga, milliseconds: 191660, bytes: 6340649, unit_price: 0.99, playlists: [Music] }
+      - { id: 1082, name: A Volta Da Asa Branca, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Luiz Gonzaga/Zé Dantas, milliseconds: 271020, bytes: 9098093, unit_price: 0.99, playlists: [Music] }
+      - { id: 1083, name: O Amor Daqui De Casa, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Gilberto Gil, milliseconds: 148636, bytes: 4888292, unit_price: 0.99, playlists: [Music] }
+      - { id: 1084, name: As Pegadas Do Amor, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Gilberto Gil, milliseconds: 209136, bytes: 6899062, unit_price: 0.99, playlists: [Music] }
+      - { id: 1085, name: Lamento Sertanejo, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Dominguinhos/Gilberto Gil, milliseconds: 260963, bytes: 8518290, unit_price: 0.99, playlists: [Music] }
+      - { id: 1086, name: Casinha Feliz, album_id: 85, media_type: MPEG audio file, genre_id: 10, composer: Gilberto Gil, milliseconds: 32287, bytes: 1039615, unit_price: 0.99, playlists: [Music] }
+      - { id: 1087, name: Introdução (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 154096, bytes: 5227579, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1088, name: Palco (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 238315, bytes: 8026622, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 1089, name: Is This Love (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 295262, bytes: 9819759, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1090, name: Stir It Up (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 282409, bytes: 9594738, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1091, name: Refavela (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 236695, bytes: 7985305, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1092, name: Vendedor De Caranguejo (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 248842, bytes: 8358128, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1093, name: Quanta (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 357485, bytes: 11774865, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 1094, name: Estrela (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 285309, bytes: 9436411, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1095, name: Pela Internet (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 263471, bytes: 8804401, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1096, name: Cérebro Eletrônico (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 231627, bytes: 7805352, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1097, name: Opachorô (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 259526, bytes: 8596384, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1098, name: Copacabana (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 289671, bytes: 9673672, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1099, name: A Novidade (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 316969, bytes: 10508000, unit_price: 0.99, playlists: [Music, "90’s Music", Brazilian Music] }
+      - { id: 1100, name: Ghandi (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 222458, bytes: 7481950, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1101, name: De Ouro E Marfim (Live), album_id: 86, media_type: MPEG audio file, genre_id: 7, milliseconds: 234971, bytes: 7838453, unit_price: 0.99, playlists: [Music, "90’s Music"] }
+      - { id: 1102, name: Doce De Carnaval (Candy All), album_id: 87, media_type: MPEG audio file, genre_id: 2, milliseconds: 356101, bytes: 11998470, unit_price: 0.99, playlists: [Music] }
+      - { id: 1103, name: Lamento De Carnaval, album_id: 87, media_type: MPEG audio file, genre_id: 2, milliseconds: 294530, bytes: 9819276, unit_price: 0.99, playlists: [Music] }
+      - { id: 1104, name: Pretinha, album_id: 87, media_type: MPEG audio file, genre_id: 2, milliseconds: 265273, bytes: 8914579, unit_price: 0.99, playlists: [Music] }
+      - { id: 3319, name: Instinto Colectivo, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 300564, bytes: 12024875, unit_price: 0.99, playlists: [Music] }
+      - { id: 3320, name: Chapa o Coco, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 143830, bytes: 5755478, unit_price: 0.99, playlists: [Music] }
+      - { id: 3321, name: Prostituta, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 359000, bytes: 14362307, unit_price: 0.99, playlists: [Music] }
+      - { id: 3322, name: Eu So Queria Sumir, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 269740, bytes: 10791921, unit_price: 0.99, playlists: [Music] }
+      - { id: 3323, name: Tres Reis, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 304143, bytes: 12168015, unit_price: 0.99, playlists: [Music] }
+      - { id: 3324, name: Um Lugar ao Sol, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 212323, bytes: 8495217, unit_price: 0.99, playlists: [Music] }
+      - { id: 3325, name: Batalha Naval, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 285727, bytes: 11431382, unit_price: 0.99, playlists: [Music] }
+      - { id: 3326, name: Todo o Carnaval tem seu Fim, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 237426, bytes: 9499371, unit_price: 0.99, playlists: [Music] }
+      - { id: 3327, name: O Misterio do Samba, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 226142, bytes: 9047970, unit_price: 0.99, playlists: [Music] }
+      - { id: 3328, name: Armadura, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 232881, bytes: 9317533, unit_price: 0.99, playlists: [Music] }
+      - { id: 3329, name: Na Ladeira, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 221570, bytes: 8865099, unit_price: 0.99, playlists: [Music] }
+      - { id: 3330, name: Carimbo, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 328751, bytes: 13152314, unit_price: 0.99, playlists: [Music] }
+      - { id: 3331, name: Catimbo, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 254484, bytes: 10181692, unit_price: 0.99, playlists: [Music] }
+      - { id: 3332, name: Funk de Bamba, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 237322, bytes: 9495184, unit_price: 0.99, playlists: [Music] }
+      - { id: 3333, name: Chega no Suingue, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 221805, bytes: 8874509, unit_price: 0.99, playlists: [Music] }
+      - { id: 3334, name: Mun-Ra, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 274651, bytes: 10988338, unit_price: 0.99, playlists: [Music] }
+      - { id: 3335, name: Freestyle Love, album_id: 259, media_type: MPEG audio file, genre_id: 15, milliseconds: 318484, bytes: 12741680, unit_price: 0.99, playlists: [Music] }
+      - { id: 3389, name: Revelations, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 252376, bytes: 4111051, unit_price: 0.99, playlists: [Music] }
+      - { id: 3390, name: One and the Same, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 217732, bytes: 3559040, unit_price: 0.99, playlists: [Music] }
+      - { id: 3391, name: Sound of a Gun, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 260154, bytes: 4234990, unit_price: 0.99, playlists: [Music] }
+      - { id: 3392, name: Until We Fall, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 230758, bytes: 3766605, unit_price: 0.99, playlists: [Music] }
+      - { id: 3393, name: Original Fire, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 218916, bytes: 3577821, unit_price: 0.99, playlists: [Music] }
+      - { id: 3394, name: Broken City, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 228366, bytes: 3728955, unit_price: 0.99, playlists: [Music] }
+      - { id: 3395, name: Somedays, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 213831, bytes: 3497176, unit_price: 0.99, playlists: [Music] }
+      - { id: 3396, name: Shape of Things to Come, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 274597, bytes: 4465399, unit_price: 0.99, playlists: [Music] }
+      - { id: 3397, name: Jewel of the Summertime, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 233242, bytes: 3806103, unit_price: 0.99, playlists: [Music] }
+      - { id: 3398, name: Wide Awake, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 266308, bytes: 4333050, unit_price: 0.99, playlists: [Music] }
+      - { id: 3399, name: Nothing Left to Say But Goodbye, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 213041, bytes: 3484335, unit_price: 0.99, playlists: [Music] }
+      - { id: 3400, name: Moth, album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 298049, bytes: 4838884, unit_price: 0.99, playlists: [Music] }
+      - { id: 3401, name: Show Me How to Live (Live at the Quart Festival), album_id: 271, media_type: Protected AAC audio file, genre_id: 23, milliseconds: 301974, bytes: 4901540, unit_price: 0.99, playlists: [Music] }
+      - { id: 3402, name: Band Members Discuss Tracks from "Revelations", album_id: 271, media_type: Protected MPEG-4 video file, genre_id: 23, milliseconds: 294294, bytes: 61118891, unit_price: 0.99, playlists: [Music, Music Videos] }
+
+queries:
+  tracks_by_artist:
+    description: Tracks by one artist, passed in as a parameter
+    sql: SELECT t.name, al.title AS album, t.milliseconds FROM tracks AS t JOIN albums AS al ON t.album_id = al.id JOIN artists AS ar ON al.artist_id = ar.id WHERE ar.name = :artist ORDER BY al.title, t.id
+    view: table
+
+  albums_with_artists:
+    description: Every album with its artist
+    sql: SELECT al.title, ar.name AS artist FROM albums AS al JOIN artists AS ar ON al.artist_id = ar.id ORDER BY ar.name, al.title
+    view: list

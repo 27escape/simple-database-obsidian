@@ -1,0 +1,59 @@
+version: 1
+
+tables:
+  recipes:
+    primary_key: slug
+    fields:
+      slug:
+        type: text
+        max_length: 40
+        patterns:
+          - regex: "[a-z0-9]+(-[a-z0-9]+)*"
+            message: Lower-case letters, digits and hyphens, such as apple-crumble
+        required: true
+        unique: true
+      title:
+        type: text
+        max_length: 80
+        required: true
+      course:
+        type: choice
+        options: [starter, main, pudding, breakfast, baking]
+        required: true
+      serves:
+        type: number
+        min: 1
+        max: 12
+        default: 4
+      minutes:
+        type: number
+        min: 1
+        max: 600
+      vegetarian:
+        type: boolean
+        default: false
+      picture:
+        type: image
+    rows:
+      - { slug: apple-crumble, title: Apple crumble, course: pudding, serves: 6, minutes: 55, vegetarian: true, picture: "[[Attachments/recipes/apple-crumble.svg]]" }
+      - { slug: pancakes, title: Pancakes, course: breakfast, serves: 4, minutes: 25, vegetarian: true, picture: "[[Attachments/recipes/pancakes.svg]]" }
+      - { slug: red-lentil-dal, title: Red lentil dal, course: main, serves: 4, minutes: 40, vegetarian: true, picture: "[[Attachments/recipes/red-lentil-dal.svg]]" }
+      - { slug: shepherds-pie, title: Shepherd's pie, course: main, serves: 6, minutes: 90, vegetarian: false, picture: "[[Attachments/recipes/shepherds-pie.svg]]" }
+      - { slug: tomato-soup, title: Tomato soup, course: starter, serves: 4, minutes: 35, vegetarian: true, picture: "[[Attachments/recipes/tomato-soup.svg]]" }
+      - { slug: victoria-sponge, title: Victoria sponge, course: baking, serves: 8, minutes: 50, vegetarian: true, picture: https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Victoria_sponge_cake.jpg/500px-Victoria_sponge_cake.jpg }
+
+queries:
+  vegetarian_by_course:
+    description: Vegetarian recipes for one course, passed in as a parameter
+    sql: SELECT title, serves, minutes, picture FROM recipes WHERE vegetarian = true AND course = :course ORDER BY title
+    view: cards
+
+  quick:
+    description: Anything ready in under 45 minutes
+    sql: SELECT title, course, minutes FROM recipes WHERE minutes < 45 ORDER BY minutes
+
+views:
+  menu:
+    type: cards
+    fields: [picture, title, course, serves, minutes]
+    image_size: medium

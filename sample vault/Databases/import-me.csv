@@ -1,0 +1,9 @@
+id,title,author_id,year,genre,status,owned,notes
+6,The Left Hand of Darkness,1,1969,sci-fi,read,true,keeps its id
+2,Mort,Terry Pratchett,1987,fantasy;comedy,,true,"id 2 is taken, so it gets a new one; author by name"
+15,Conversations with Friends,Sally Rooney,2017,literary,unread,yes,author by name
+,Intermezzo,3,2024,literary;new-fiction,,,"no id; a new tag; status takes its default"
+9,The Unknown Book,Nobody,2001,fantasy,unread,true,fails: no such author
+10,An Ancient Scroll,1,850,fantasy,unread,true,fails: year below 1000
+11,Small Gods,2,1992,fantasy;comedy,read,false,
+12,"Tehanu, Book Four",1,1990,fantasy,unread,true,a title with a comma

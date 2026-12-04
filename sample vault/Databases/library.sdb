@@ -1,5 +1,7 @@
 version: 1
 
+default_query: books_with_authors
+
 tables:
   authors:
     next_id: 4
@@ -56,11 +58,14 @@ tables:
         min: 0
         max: 5
         decimals: 1
+      cover:
+        type: image
+        label: Cover
     rows:
-      - { id: 1, title: A Wizard of Earthsea, author_id: 1, year: 1968, genre: [fantasy], status: read, owned: true, rating: 4.5 }
-      - { id: 2, title: The Dispossessed, author_id: 1, year: 1974, genre: [sci-fi, fantasy], status: reading, owned: true }
-      - { id: 3, title: Guards! Guards!, author_id: 2, year: 1989, genre: [fantasy, comedy], status: read, owned: false, rating: 5.0 }
-      - { id: 5, title: Normal People, author_id: 3, year: 2018, genre: [literary], status: unread, owned: true }
+      - { id: 1, title: A Wizard of Earthsea, author_id: 1, year: 1968, genre: [fantasy], status: read, owned: true, rating: 4.5, cover: "[[Attachments/covers/earthsea.svg]]" }
+      - { id: 2, title: The Dispossessed, author_id: 1, year: 1974, genre: [sci-fi, fantasy], status: reading, owned: true, cover: "[[Attachments/covers/dispossessed.svg]]" }
+      - { id: 3, title: Guards! Guards!, author_id: 2, year: 1989, genre: [fantasy, comedy], status: read, owned: false, rating: 5.0, cover: "[[Attachments/covers/guards-guards.svg]]" }
+      - { id: 5, title: Normal People, author_id: 3, year: 2018, genre: [literary], status: unread, owned: true, cover: "[[Attachments/covers/normal-people.svg]]" }
 
 queries:
   unread_books:

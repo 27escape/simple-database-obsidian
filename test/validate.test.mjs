@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
 const { sdbParse, sdbValidateSchema } = load(['sdbParse', 'sdbValidateSchema']);
-const S = (yaml) => { const db = sdbParse(yaml, 't', 't.yaml'); sdbValidateSchema(db); return db; };
+const S = (yaml) => { const db = sdbParse(yaml, 't', 't.sdb'); sdbValidateSchema(db); return db; };
 const messages = (db) => plain(db.problems.map((p) => p.message));
 // A table `books` with an autoindex id, plus the given extra field lines (indented 6 spaces) and table lines.
 const T = (fields = '', extra = '') => `version: 1\ntables:\n  books:\n${extra}    fields:\n      id: { type: autoindex }\n${fields}`;
@@ -116,7 +116,7 @@ test('a text-key table has no problems', () => {
 
 // ---- Task 10: rows, primary keys, repair, limits and status ----
 const { sdbLoadDatabase } = load(['sdbLoadDatabase']);
-const LD = (yaml) => sdbLoadDatabase(yaml, 't', 't.yaml');
+const LD = (yaml) => sdbLoadDatabase(yaml, 't', 't.sdb');
 // books: autoindex id, required title, year with min, unique isbn, ref to authors. Rows start on line 19.
 const B = (rows, nextId = 'next_id: 10\n    ') => 'version: 1\ntables:\n  authors:\n    next_id: 3\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1 }\n      - { id: 2 }\n  books:\n    '
   + nextId + 'fields:\n      id: { type: autoindex }\n      title: { type: text, required: true }\n      year: { type: number, min: 1000 }\n      isbn: { type: text, unique: true }\n      author_id: { type: ref, table: authors }\n    rows:\n'
@@ -240,21 +240,21 @@ test('a field with a broken definition is not checked', () => {
 
 const specText = fs.readFileSync('test/fixtures/spec-example.yaml', 'utf8');
 test('the spec example loads clean and editable', () => {
-  const db = sdbLoadDatabase(specText, 'library', 'Databases/library.yaml');
+  const db = sdbLoadDatabase(specText, 'library', 'Databases/library.sdb');
   assert.deepEqual(plain(db.problems), []);
   assert.equal(db.status, 'ok');
   assert.equal(db.tables.get('books').rows.find((r) => r.values.id === 3).values.rating, 5);
 });
 test('schema errors make it read-only; warnings do not', () => {
-  assert.equal(sdbLoadDatabase(specText.replace('on_delete: restrict', 'on_delete: cascade'), 'l', 'l.yaml').status, 'readonly');
-  assert.equal(sdbLoadDatabase(specText.replace('year: 1968', 'year: 99'), 'l', 'l.yaml').status, 'ok');
+  assert.equal(sdbLoadDatabase(specText.replace('on_delete: restrict', 'on_delete: cascade'), 'l', 'l.sdb').status, 'readonly');
+  assert.equal(sdbLoadDatabase(specText.replace('year: 1968', 'year: 99'), 'l', 'l.sdb').status, 'ok');
 });
 test('a bad value is kept raw', () => {
-  const db = sdbLoadDatabase(specText.replace('year: 1968', 'year: soon'), 'l', 'l.yaml');
+  const db = sdbLoadDatabase(specText.replace('year: 1968', 'year: soon'), 'l', 'l.sdb');
   assert.equal(db.tables.get('books').rows[0].values.year, 'soon');
 });
 test('hand-added row without id is repaired in memory', () => {
-  const db = sdbLoadDatabase(specText.replace('- { id: 5, title: Normal People', '- { title: Normal People'), 'l', 'l.yaml');
+  const db = sdbLoadDatabase(specText.replace('- { id: 5, title: Normal People', '- { title: Normal People'), 'l', 'l.sdb');
   const t = db.tables.get('books');
   assert.equal(t.rows.find((r) => r.values.title === 'Normal People').values.id, 6);
   assert.equal(t.nextId, 7);
@@ -275,4 +275,15 @@ test('table label must be text', () => {
 });
 test('saved query description must be text', () => {
   one(T() + 'queries:\n  q:\n    sql: SELECT 1\n    description: [a, b]\n', "Saved query 'q': description must be text");
+});
+
+// M3: saved queries are checked on load.
+test('a broken saved query is a warning, not read-only', () => {
+  const db = sdbLoadDatabase(specText.replace('SELECT title, year, status FROM books', 'SELECT titel, year, status FROM books'), 'l', 'l.sdb');
+  assert.deepEqual(plain(db.problems.map((p) => [p.severity, p.kind, p.message])),
+    [['warning', 'query', "Saved query 'unread_books': Unknown field 'titel' (did you mean 'title'?), at column 8"]]);
+  assert.equal(db.status, 'ok');
+});
+test('default_query must be a name', () => {
+  one(T() + 'default_query: [a]\n', 'default_query must be the name of a saved query');
 });

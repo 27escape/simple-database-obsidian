@@ -1,0 +1,58 @@
+version: 1
+
+tables:
+  people:
+    next_id: 9
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        max_length: 80
+        required: true
+      email:
+        type: text
+        max_length: 80
+        patterns:
+          - email
+      phone:
+        type: text
+        max_length: 20
+        patterns:
+          - uk_phone
+          - phone_international
+        message: Enter a UK number, or an international one starting with +
+      postcode:
+        type: text
+        patterns:
+          - uk_postcode
+          - us_zip
+        ignore_case: true
+        message: Enter a UK postcode or a US ZIP code
+      birthday:
+        type: date
+      added:
+        type: date
+        default: today
+      favourite:
+        type: boolean
+        default: false
+    rows:
+      - { id: 1, name: Priya Shah, email: priya.shah@example.com, phone: "07700 900123", postcode: SW1A 1AA, birthday: "1988-03-14", added: "2026-11-02", favourite: true }
+      - { id: 2, name: Tom Fletcher, email: tom@example.co.uk, phone: "020 7946 0018", postcode: M1 1AE, added: "2026-11-02" }
+      - { id: 3, name: Aoife Byrne, email: aoife.byrne@example.ie, phone: "+35315550142", birthday: "1992-07-01", added: "2026-11-05", favourite: true }
+      - { id: 4, name: Marcus Reid, phone: "0131 496 0644", postcode: EH1 1YZ, added: "2026-11-09" }
+      - { id: 5, name: Dana Kowalski, email: dana.k@example.com, phone: "+14155550199", postcode: "94103", birthday: "1979-12-24", added: "2026-11-12" }
+      - { id: 6, name: Gwen Morgan, email: gwen@example.cymru, phone: "029 2018 0321", postcode: CF10 1EP, added: "2026-11-20", favourite: true }
+      - { id: 7, name: Sam Okafor, email: sam.okafor@example.com, birthday: "2001-05-30", added: "2026-11-28" }
+      - { id: 8, name: Hannah Lee, phone: "07700 900456", postcode: BS1 4DJ, birthday: "1995-09-09", added: "2026-12-01" }
+
+queries:
+  favourites:
+    description: People marked as favourites
+    sql: SELECT name, phone, email FROM people WHERE favourite = true ORDER BY name
+    view: list
+
+  birthdays:
+    description: Everyone with a birthday on file, in date order
+    sql: SELECT name, birthday FROM people WHERE birthday IS NOT NULL ORDER BY birthday
