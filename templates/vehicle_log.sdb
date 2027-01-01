@@ -1,0 +1,57 @@
+version: 1
+
+default_table: entries
+
+tables:
+  entries:
+    label: Entries
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      date:
+        type: date
+        label: Date
+        required: true
+        default: today
+      vehicle:
+        type: text
+        label: Vehicle
+        max_length: 60
+        required: true
+      work:
+        type: choice
+        label: Type
+        options: [Service, Repair, Inspection, Tyres, Fuel, Insurance, Other]
+        required: true
+      mileage:
+        type: number
+        label: Mileage
+        min: 0
+        max: 2000000
+      cost:
+        type: float
+        label: Cost
+        min: 0
+        decimals: 2
+      next_due:
+        type: date
+        label: Next due
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, date: "2026-06-10", vehicle: Family car, work: Service, mileage: 48210, cost: 185.00, next_due: "2027-06-10" }
+      - { id: 2, date: "2026-09-02", vehicle: Family car, work: Inspection, mileage: 50120, cost: 45.00, next_due: "2027-09-02" }
+
+queries:
+  due_next:
+    description: What is due next, soonest first
+    sql: SELECT vehicle, work, next_due FROM entries WHERE next_due >= today ORDER BY next_due
+    view: table
+
+  total_cost:
+    description: Everything spent on your vehicles
+    sql: SELECT SUM(cost) AS total FROM entries
+    view: table

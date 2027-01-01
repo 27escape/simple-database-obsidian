@@ -880,7 +880,13 @@ Each milestone ends with tests passing and something usable in the sample vault.
 | M8 | Images | Resolve, lazy load, placeholders, sizes, download and store, Download web images, Block web images |
 | M9 | CSV | Export table and block result, import with preview |
 | M10 | Sample content | All hand-made databases and example notes, `Welcome.md`, Chinook conversion script and output, sample tests |
-| M11 | Mobile and release | iOS and Android pass, accessibility pass, README, release notes, first release with `tools/release.sh` |
+| M11 | Mobile and release | Accessibility pass, README, release notes (code done; the release itself moved to M14) |
+| M12 | Simple path: groundwork | Show advanced features, ids hidden, the new form, Undo, templates and New database (SPEC §14.1, 14.2, 14.6, 14.7) |
+| M13 | Simple path: grid and notes | The grid, the database tab, the column menu, Insert into note, the ⋯ menu on blocks (SPEC §14.3 to 14.5, 14.8) |
+| M14 | Simple path: samples and release | Sample vault and guide, the twelve checks on desktop and phone, first release 0.1.0 |
+
+M12 to M14 follow `docs/superpowers/plans/2027-01-01-simple-path.md`. Where they change something described in
+sections 8 to 14 of this file, the plan wins until the code lands, and the task that lands it updates the section.
 
 M10's hand-made databases grow alongside M1 to M9 (each milestone adds the
 sample that shows its feature); M10 is where they are finished and Chinook is
@@ -897,7 +903,7 @@ Kevin settled these on 1 December 2026. They are already reflected above.
 | 3 | Built plugin in the sample vault | The build copies it in, and it is committed so the vault works without a build (§14.1; changed 1 Dec 2026 from git-ignored) |
 | 4 | Per-database commands that can't be removed until reload | Accepted (§11) |
 | 5 | Name and id | Simple DB, `simple-db` (check for a clash in the community list before release) |
-| 6 | Second key in the database list | Shift+Enter browses the table (§11) |
+| 6 | Second key in the database list | Shift+Enter opens the tab (changed 1 Jan 2027, SPEC §10) |
 | 7 | Quick entry commands | One per database, using `default_table` (§11) |
 | 8 | "New author…" in the ref picker | Yes, one level deep (§9.1) |
 | 9 | View switcher | Writes `view:` back into the code block (§8.3) |
@@ -905,3 +911,4 @@ Kevin settled these on 1 December 2026. They are already reflected above.
 | 11 | Default database | A setting, a command and a ribbon button; the note's `simpledb` property overrides it (§11) |
 | 12 | Setup and release tools | Adapted from Threat Modelling's `tools/` (§14.3) |
 | 13 | Code stack | Plain JavaScript, no bundler, with the `yaml` library vendored as `src/vendor/yaml.js` (§2) |
+| 14 | Simple path (1 Jan 2027) | Grid, phone form, templates and hidden advanced features, before 0.1.0 (SPEC §14) |

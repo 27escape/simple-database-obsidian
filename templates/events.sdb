@@ -1,0 +1,48 @@
+version: 1
+
+default_table: events
+
+tables:
+  events:
+    label: Events
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      event:
+        type: text
+        label: Event
+        max_length: 120
+        required: true
+      kind:
+        type: choice
+        label: Type
+        options: [Appointment, Trip, Party, Meeting, Other]
+      starts:
+        type: datetime
+        label: Starts
+        required: true
+      ends:
+        type: datetime
+        label: Ends
+      place:
+        type: text
+        label: Place
+        max_length: 150
+      booked:
+        type: boolean
+        label: Booked
+        default: false
+      notes:
+        type: text
+        label: Notes
+        max_length: 1000
+    rows:
+      - { id: 1, event: Dentist, kind: Appointment, starts: "2027-01-20 09:30", place: High Street, booked: true }
+      - { id: 2, event: Weekend in York, kind: Trip, starts: "2027-04-09 10:00", ends: "2027-04-11 18:00", place: York, booked: false }
+
+queries:
+  coming_up:
+    description: Events still to come, soonest first
+    sql: SELECT event, kind, starts, place, booked FROM events WHERE starts >= now ORDER BY starts
+    view: table

@@ -1,0 +1,60 @@
+version: 1
+
+default_table: items
+
+tables:
+  items:
+    label: Collection
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        label: Name
+        max_length: 120
+        required: true
+      maker:
+        type: text
+        label: Artist or maker
+        max_length: 100
+      year:
+        type: number
+        label: Year
+        min: 1
+        max: 2100
+      condition:
+        type: choice
+        label: Condition
+        options: [Mint, Good, Fair, Poor]
+      price_paid:
+        type: float
+        label: Price paid
+        min: 0
+        decimals: 2
+      value_now:
+        type: float
+        label: Value now
+        min: 0
+        decimals: 2
+      photo:
+        type: image
+        label: Photo
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, name: Penny Red stamp, year: 1854, condition: Fair, price_paid: 4.00, value_now: 6.00 }
+      - { id: 2, name: The Planets (LP), maker: Gustav Holst, year: 1971, condition: Good, price_paid: 8.50 }
+
+queries:
+  by_maker:
+    description: The whole collection, by artist or maker
+    sql: SELECT name, maker, year, condition FROM items ORDER BY maker, name
+    view: cards
+
+  collection_value:
+    description: What was paid and what it is worth now
+    sql: SELECT SUM(price_paid) AS paid, SUM(value_now) AS worth_now FROM items
+    view: table

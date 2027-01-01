@@ -80,12 +80,16 @@ it when something here changes.
   table, not the entry form; `SUM`, `AVG`, `MIN` and `MAX` beside `COUNT(*)` (`src/query/aggregate.js`). Design:
   `docs/superpowers/specs/2026-12-03-sdb-files-open-aggregates-design.md`; plan:
   `docs/superpowers/plans/2026-12-03-sdb-files-open-aggregates.md`; checks at the end of `docs/manual-tests.md`.
+- Simple path agreed (1 January 2027): a grid, a phone form, templates, a column menu and Insert into note, with the
+  rest hidden behind Show advanced features. Specified in SPEC.md §14; not built yet.
 - Not released. The manifest says 0.0.1; `tools/release.sh 0.1.0` sets 0.1.0.
 
 ## Next
 
-- Kevin's manual pass: the whole of `docs/manual-tests.md` on desktop, then the "On a phone" items and the M11
-  section on iOS and Android (touch fixes, comma and IME handling in tags, screen readers).
+- Build the simple path (M12 to M14), before 0.1.0: `docs/superpowers/plans/2027-01-01-simple-path.md`.
+- Kevin confirms or changes the details marked Proposed in SPEC.md §14.
+- Kevin's manual pass: the twelve checks in SPEC.md §14.9 on desktop and one phone. The longer `docs/manual-tests.md`
+  is for the advanced features, which 0.1.0 labels experimental.
 - Then the first release: `tools/release.sh 0.1.0` (fast-forwards `main`, tags, pushes, publishes the draft).
 - Later: submit to the community list (a pull request to `obsidianmd/obsidian-releases`).
 - Known gaps, in the README's Known limits: renaming or moving an image file doesn't update links in database files

@@ -1,0 +1,141 @@
+[
+  {
+    "file": "contacts.sdb",
+    "title": "Contacts",
+    "description": "People you know, with phone, email, address and birthday.",
+    "fields": [
+      "Name",
+      "Group",
+      "Phone",
+      "Email",
+      "Address",
+      "Birthday",
+      "Notes"
+    ]
+  },
+  {
+    "file": "tasks.sdb",
+    "title": "Tasks",
+    "description": "Things to do, with a project, due date, priority and status.",
+    "fields": [
+      "Task",
+      "Project",
+      "Due",
+      "Priority",
+      "Status",
+      "Notes"
+    ]
+  },
+  {
+    "file": "books.sdb",
+    "title": "Books",
+    "description": "Books you own, are reading or want to read, with ratings.",
+    "fields": [
+      "Title",
+      "Author",
+      "Genre",
+      "Status",
+      "Finished",
+      "Rating (1-5)",
+      "Notes"
+    ]
+  },
+  {
+    "file": "films_and_tv.sdb",
+    "title": "Films and TV",
+    "description": "Films and series to watch or already seen, and where to watch them.",
+    "fields": [
+      "Title",
+      "Type",
+      "Year",
+      "Where to watch",
+      "Status",
+      "Rating (1-5)",
+      "Notes"
+    ]
+  },
+  {
+    "file": "recipes.sdb",
+    "title": "Recipes",
+    "description": "Recipes with cooking time, main ingredients, a photo and a link to the full recipe note.",
+    "fields": [
+      "Recipe",
+      "Meal",
+      "Time (minutes)",
+      "Serves",
+      "Main ingredients",
+      "Recipe note",
+      "Photo"
+    ]
+  },
+  {
+    "file": "home_inventory.sdb",
+    "title": "Home inventory",
+    "description": "What you own, where it is and what it cost. Handy for insurance and warranties.",
+    "fields": [
+      "Item",
+      "Room",
+      "Bought",
+      "Price",
+      "Serial number",
+      "Warranty until",
+      "Photo",
+      "Notes"
+    ]
+  },
+  {
+    "file": "expenses.sdb",
+    "title": "Expenses",
+    "description": "What you spent, when and on what.",
+    "fields": [
+      "Date",
+      "Description",
+      "Amount",
+      "Category",
+      "Paid by"
+    ]
+  },
+  {
+    "file": "collection.sdb",
+    "title": "Collection",
+    "description": "Any collection: records, coins, stamps, wine, cards or models.",
+    "fields": [
+      "Name",
+      "Artist or maker",
+      "Year",
+      "Condition",
+      "Price paid",
+      "Value now",
+      "Photo",
+      "Notes"
+    ]
+  },
+  {
+    "file": "events.sdb",
+    "title": "Events and trips",
+    "description": "Appointments, outings, parties and travel plans.",
+    "fields": [
+      "Event",
+      "Type",
+      "Starts",
+      "Ends",
+      "Place",
+      "Booked",
+      "Notes"
+    ]
+  },
+  {
+    "file": "vehicle_log.sdb",
+    "title": "Vehicle log",
+    "description": "Services, repairs, tests and fuel for your car, van or bike.",
+    "fields": [
+      "Date",
+      "Vehicle",
+      "Type",
+      "Mileage",
+      "Cost",
+      "Next due",
+      "Notes"
+    ]
+  }
+]

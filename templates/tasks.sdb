@@ -1,0 +1,47 @@
+version: 1
+
+default_table: tasks
+
+tables:
+  tasks:
+    label: Tasks
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      task:
+        type: text
+        label: Task
+        max_length: 150
+        required: true
+      project:
+        type: text
+        label: Project
+        max_length: 80
+      due:
+        type: date
+        label: Due
+      priority:
+        type: choice
+        label: Priority
+        options: [High, Medium, Low]
+        default: Medium
+      status:
+        type: choice
+        label: Status
+        options: [To do, Doing, Done]
+        default: To do
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, task: Book the boiler service, project: House, due: "2027-01-15", priority: High, status: To do }
+      - { id: 2, task: Sort holiday photos, project: Family, priority: Low, status: Doing }
+      - { id: 3, task: Renew library card, due: "2026-12-20", priority: Medium, status: Done }
+
+queries:
+  open_tasks:
+    description: Tasks not done yet, by due date
+    sql: SELECT task, project, due, priority, status FROM tasks WHERE status != 'Done' ORDER BY due
+    view: table

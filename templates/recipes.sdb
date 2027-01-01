@@ -1,0 +1,49 @@
+version: 1
+
+default_table: recipes
+
+tables:
+  recipes:
+    label: Recipes
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        label: Recipe
+        max_length: 120
+        required: true
+      meal:
+        type: choice
+        label: Meal
+        options: [Breakfast, Lunch, Dinner, Dessert, Snack]
+      minutes:
+        type: number
+        label: Time (minutes)
+        min: 1
+        max: 2880
+      serves:
+        type: number
+        label: Serves
+        min: 1
+        max: 100
+      ingredients:
+        type: text
+        label: Main ingredients
+        max_length: 500
+      recipe_note:
+        type: link
+        label: Recipe note
+      photo:
+        type: image
+        label: Photo
+    rows:
+      - { id: 1, name: Tomato soup, meal: Lunch, minutes: 35, serves: 4, ingredients: "1 kg tomatoes, 1 onion, 2 garlic cloves, 500 ml stock" }
+      - { id: 2, name: Pancakes, meal: Breakfast, minutes: 20, serves: 2, ingredients: "100 g plain flour, 2 eggs, 300 ml milk" }
+
+queries:
+  quick_meals:
+    description: Recipes that take 30 minutes or less
+    sql: SELECT name, meal, minutes, serves FROM recipes WHERE minutes <= 30 ORDER BY minutes
+    view: cards

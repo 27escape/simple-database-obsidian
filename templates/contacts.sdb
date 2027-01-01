@@ -1,0 +1,50 @@
+version: 1
+
+default_table: people
+
+tables:
+  people:
+    label: People
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      name:
+        type: text
+        label: Name
+        max_length: 100
+        required: true
+      category:
+        type: choice
+        label: Group
+        options: [Family, Friend, Work, Other]
+      phone:
+        type: text
+        label: Phone
+        max_length: 30
+      email:
+        type: text
+        label: Email
+        max_length: 120
+        patterns:
+          - email
+      address:
+        type: text
+        label: Address
+        max_length: 200
+      birthday:
+        type: date
+        label: Birthday
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, name: Alex Example, category: Friend, phone: "01632 960123", email: alex@example.com, birthday: "1985-04-12" }
+      - { id: 2, name: Sam Sample, category: Work, phone: "01632 960456", email: sam@example.com, notes: Met at the spring conference }
+
+queries:
+  phone_list:
+    description: Everyone with a phone number, by name
+    sql: SELECT name, phone, email FROM people WHERE phone IS NOT NULL ORDER BY name
+    view: table

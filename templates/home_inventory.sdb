@@ -1,0 +1,56 @@
+version: 1
+
+default_table: items
+
+tables:
+  items:
+    label: Items
+    next_id: 3
+    fields:
+      id:
+        type: autoindex
+      item:
+        type: text
+        label: Item
+        max_length: 120
+        required: true
+      room:
+        type: text
+        label: Room
+        max_length: 60
+      bought:
+        type: date
+        label: Bought
+      price:
+        type: float
+        label: Price
+        min: 0
+        decimals: 2
+      serial_number:
+        type: text
+        label: Serial number
+        max_length: 80
+      warranty_until:
+        type: date
+        label: Warranty until
+      photo:
+        type: image
+        label: Photo
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, item: Washing machine, room: Kitchen, bought: "2025-03-02", price: 429.00, serial_number: EXAMPLE-001, warranty_until: "2027-03-02" }
+      - { id: 2, item: Desk lamp, room: Study, bought: "2024-11-18", price: 24.99 }
+
+queries:
+  under_warranty:
+    description: Items still under warranty, soonest to run out first
+    sql: SELECT item, room, warranty_until FROM items WHERE warranty_until >= today ORDER BY warranty_until
+    view: table
+
+  total_value:
+    description: What everything cost, for insurance
+    sql: SELECT SUM(price) AS total, COUNT(*) AS items FROM items
+    view: table
