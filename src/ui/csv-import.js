@@ -12,14 +12,19 @@ class SdbCsvImportModal extends Modal {
     this.plugin = plugin;
     this.opts = opts;
     this.preview = null;
+    this.label = opts.tableName; // the table's name on screen, once the database is read
     this.saving = Promise.resolve();
     this.ready = Promise.resolve();
   }
 
   onOpen() {
     this.modalEl.addClass('sdb-modal', 'sdb-csv');
-    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.opts.tableName}`);
+    this.drawTitle();
     this.ready = this.draw().catch((e) => this.fail(`Simple DB couldn't preview this import: ${e && e.message ? e.message : e}`));
+  }
+
+  drawTitle() {
+    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.label}`);
   }
 
   onClose() {
@@ -38,6 +43,10 @@ class SdbCsvImportModal extends Modal {
     const { dbName, tableName, rows } = this.opts;
     const got = await this.plugin.registry.get(dbName);
     if (!got.ok) return this.fail(got.message);
+    const t = got.db.tables.get(tableName);
+    if (t) this.label = sdbTableLabel(t);
+    this.drawTitle();
+    const nameOf = (field) => sdbColumnLabel(t.fields.find((f) => f.name === field));
     this.now = new Date();
     const pv = sdbCsvPreview(got.db, tableName, rows, this.now);
     this.preview = pv;
@@ -47,7 +56,7 @@ class SdbCsvImportModal extends Modal {
     const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     el.createDiv({ cls: 'sdb-csv-summary', text: `${word(pv.valid, 'row', 'rows')} ready, ${pv.failed} ${pv.failed === 1 ? 'fails' : 'fail'}` });
     const map = el.createDiv({ cls: 'sdb-csv-mapping' });
-    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${m.field} ← ${m.column}` });
+    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${nameOf(m.field)} ← ${m.column}` });
     const ignored = pv.mapping.filter((m) => !m.field).map((m) => m.column || '(no name)');
     if (ignored.length) map.createDiv({ cls: 'sdb-muted', text: `Ignored: ${ignored.join(', ')}` });
     for (const w of pv.warnings) el.createDiv({ cls: 'sdb-csv-warning', text: w });
@@ -62,8 +71,7 @@ class SdbCsvImportModal extends Modal {
     const ok = pv.rows.filter((r) => r.ok);
     section('sdb-csv-failed', 'Rows that fail', bad.map((r) => `Row ${r.line}: ${r.errors.join('; ')}`));
     section('sdb-csv-notes', 'Renumbered', ok.filter((r) => r.note).map((r) => r.note));
-    const t = got.db.tables.get(tableName);
-    const keyName = t && t.primaryKey ? t.primaryKey : 'key';
+    const keyName = t.primaryKey ? nameOf(t.primaryKey) : 'key';
     section('sdb-csv-ready', 'Rows to import', ok.map((r) => `Row ${r.line}, ${keyName} ${r.key}${r.resolved.length ? `: ${r.resolved.join('; ')}` : ''}`));
     this.buttons(pv);
     return undefined;
@@ -91,7 +99,7 @@ class SdbCsvImportModal extends Modal {
       if (!sdbCsvSameOutcome(r, preview)) throw new Error(SDB_CSV_CHANGED);
     });
     if (res.ok) {
-      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${tableName}`);
+      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${this.label}`);
       this.close();
       return;
     }

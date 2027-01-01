@@ -64,12 +64,15 @@ export class FakeElement extends FakeNode {
 
   select() { this.selected = true; }
   focus() {
+    const old = fakeDocument.activeElement;
+    if (old && old !== this) old.blur();
     fakeDocument.activeElement = this;
   }
 
   blur() {
     if (fakeDocument.activeElement === this) fakeDocument.activeElement = null;
     for (const fn of this.listeners.blur || []) fn({ preventDefault() {}, target: this });
+    dispatch(this, 'focusout');
   }
 
   get children() {

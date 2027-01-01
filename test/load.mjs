@@ -451,7 +451,23 @@ export class MarkdownView {
     this.file = new TFile(path);
     this.mode = mode;
     this.inserted = [];
-    this.editor = { getCursor: () => ({ line: 0, ch: 0 }), getLine: () => '', replaceSelection: (t) => this.inserted.push(t) };
+    this.lines = [''];
+    this.at = { line: 0, ch: 0 };
+    this.editor = {
+      getCursor: () => this.at,
+      getLine: (n) => this.lines[n],
+      lineCount: () => this.lines.length,
+      setCursor: (p) => { this.at = p; },
+      replaceSelection: (t) => {
+        if (this.selected) throw new Error('would replace what is selected');
+        this.inserted.push(t);
+      },
+      replaceRange: (t, p) => {
+        this.inserted.push(t);
+        const l = this.lines[p.line];
+        this.lines.splice(p.line, 1, ...(l.slice(0, p.ch) + t + l.slice(p.ch)).split('\n'));
+      },
+    };
   }
   getViewType() { return 'markdown'; }
   getMode() { return this.mode; }

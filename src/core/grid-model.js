@@ -114,7 +114,11 @@ class SdbGridModel {
       }
       if (cells.size === 0) this.typed.delete(pk);
     }
-    for (const field of [...this.draft.keys()]) if (!this.info.has(field)) this.draft.delete(field);
+    for (const field of [...this.draft.keys()]) {
+      if (this.info.has(field)) continue;
+      this.draft.delete(field);
+      lost.push({ pk: SDB_DRAFT, field });
+    }
     return lost;
   }
 
@@ -285,6 +289,12 @@ class SdbGridModel {
   failed(pk, field, value, message) {
     const e = this.entry(pk, field);
     if (e && !e.message && e.value === value && this.byKey.has(pk)) this.put(pk, field, { raw: value, message });
+  }
+
+  /** Everything typed in the empty last row, refused values included. */
+  draftTyped() {
+    const refused = [...(this.typed.get(SDB_DRAFT) || [])].filter(([, e]) => e.message).map(([field, e]) => [field, e.raw]);
+    return { ...this.draftValues(), ...Object.fromEntries(refused) };
   }
 
   /** The values accepted in the empty last row so far. */

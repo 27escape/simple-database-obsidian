@@ -85,12 +85,12 @@ it when something here changes.
   (`templates/`), blank or a CSV file; columns change from their headings (`src/ui/column-menu.js`); Insert into note
   (`src/ui/insert-note.js`); Undo after a delete; one ⋯ menu on each block; the rest behind Show advanced features.
   Browse table is gone. The sample vault, guide and release notes put the simple path first. Specified in SPEC.md §14.
+  Reviewed by a fresh reviewer and its findings fixed (1 January 2027).
   Tried in Chromium with a stand-in for Obsidian, not yet in Obsidian itself.
 - Not released. The manifest says 0.0.1; `tools/release.sh 0.1.0` sets 0.1.0.
 
 ## Next
 
-- Kevin confirms or changes the details marked Proposed in SPEC.md §14.
 - Kevin's manual pass: the twelve checks at the top of `docs/manual-tests.md`, on desktop and one phone. The longer list
   under them is for the advanced features, which 0.1.0 labels experimental.
 - Then the first release: `tools/release.sh 0.1.0` (fast-forwards `main`, tags, pushes, publishes the draft).

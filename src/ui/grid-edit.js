@@ -38,24 +38,34 @@ Object.assign(SdbGrid.prototype, {
     });
     control.onCancel(() => {
       if (this.editor !== ed) return;
-      m.discard(pk, field);
+      if (m.pendingAt(pk, field)) m.discard(pk, field); // a value on its way to the file goes on
       this.finishEditing();
       this.focusCell();
     });
     for (const input of ['input', 'select', 'textarea'].flatMap((t) => [...control.el.querySelectorAll(t)])) {
       if (!input.getAttr('aria-label')) input.setAttr('aria-label', info.label);
-      // Checked a moment later, so a tap inside the editor (a tag's remove button, a date picker) doesn't count.
-      input.addEventListener('blur', () => setTimeout(() => {
-        if (this.editor !== ed || sdbInside(td, td.ownerDocument.activeElement)) return;
-        this.commit(false);
-        if (!this.hasFocus()) this.leaveDraft();
-      }, 150));
     }
     control.focus();
     if (typed !== undefined && control.typeOver) {
       e.preventDefault();
       control.typeOver(typed);
     }
+  },
+
+  // Focus has left a cell. Checked a moment later, so moving inside the editor (a date picker) or to the next cell
+  // doesn't count as leaving.
+  onFocusOut() {
+    setTimeout(() => {
+      const ed = this.editor;
+      if (ed && !sdbInside(ed.td, ed.td.ownerDocument.activeElement)) this.commit(false);
+      if (this.loaded && !this.editor && !this.hasFocus()) this.leaveDraft();
+    }, 150);
+  },
+
+  // A press on a suggestion, a tag's × or the cell around the editor leaves the typing box focused; a click still counts.
+  onPress(e) {
+    const ed = this.editor;
+    if (ed && sdbInside(ed.td, e.target) && !['INPUT', 'SELECT', 'OPTION', 'TEXTAREA'].includes(String(e.target.tagName).toUpperCase())) e.preventDefault();
   },
 
   // Enter saves and moves down; in the new row it finishes that row and starts another.
@@ -74,13 +84,19 @@ Object.assign(SdbGrid.prototype, {
       this.plugin.openRowForm(this.dbName, this.tableName, pk);
       return;
     }
-    const values = this.model.draftValues();
+    // Until the form closes, the row is the form's: leaving the grid for it doesn't save the row too.
+    this.inForm = true;
+    const values = this.model.draftTyped();
     this.plugin.openRowForm(this.dbName, this.tableName, null, {
       values,
       onSaved: () => {
         this.draftNote = null;
         this.model.clearDraft();
+        this.nextFailed();
         this.render();
+      },
+      onClosed: () => {
+        this.inForm = false;
       },
     });
   },
@@ -130,6 +146,7 @@ Object.assign(SdbGrid.prototype, {
     const { pk } = this.editor;
     const had = this.hasFocus();
     this.closeEditor();
+    if (pk === SDB_DRAFT) this.nextFailed();
     if (this.stale) this.draw(this.stale);
     else this.renderRow(pk);
     if (had) this.focusCell();
@@ -137,6 +154,7 @@ Object.assign(SdbGrid.prototype, {
 
   /** Save the new row if it is ready. If a cell is missing or wrong, the row stays and that cell says so. */
   leaveDraft() {
+    if (this.inForm) return 'form';
     const ready = this.model.draftReady();
     this.draftNote = null;
     if (ready.state === 'blocked') this.draftNote = { field: ready.field, message: ready.message };
@@ -145,18 +163,25 @@ Object.assign(SdbGrid.prototype, {
       this.model.clearDraft();
       this.saver.row(ready.values, (message) => this.rowFailed(typed, message));
     }
+    this.nextFailed();
     if (this.drawn.has(SDB_DRAFT)) this.renderRow(SDB_DRAFT);
     return ready.state;
   },
 
-  // A new row that couldn't be saved goes back into the empty row, unless another has been started there.
+  // A new row that couldn't be saved goes back into the empty row. When another has been started there, or is being
+  // typed, it waits for that one to finish, so the two never mix.
   rowFailed(typed, message) {
-    if (!this.model.canAdd || this.model.draftReady().state !== 'empty') {
-      new Notice(`The new row wasn't saved: ${message}`);
-      return;
-    }
+    this.failed.push({ typed, message });
+    if (!this.nextFailed() && this.loaded) new Notice(`The new row wasn't saved: ${message}. It comes back after this one`);
+  },
+
+  nextFailed() {
+    const busy = this.editor && this.editor.pk === SDB_DRAFT;
+    if (this.failed.length === 0 || busy || !this.model.canAdd || this.model.draftReady().state !== 'empty') return false;
+    const { typed, message } = this.failed.shift();
     for (const [field, value] of Object.entries(typed)) this.model.draft.set(field, value);
     this.draftNote = { field: this.model.columns[0].name, message: `${message}. This row isn't saved yet.` };
+    return true;
   },
 
   /** Finish what is being typed, save a new row that is ready, and wait for every save. */

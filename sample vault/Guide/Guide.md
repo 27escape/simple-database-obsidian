@@ -36,8 +36,8 @@ or use the database button in the sidebar.
 - Tab, Enter and the arrow keys move around as in a spreadsheet, and each cell saves when you leave it.
 - A value that doesn't fit, such as a word in a number column, stays in its cell with the reason under it until you
   put it right.
-- The **⋯** at the end of a row opens the row as a form, or deletes it. After a delete you have 8 seconds to press
-  **Undo**.
+- The **⋯** at the end of a row opens the row as a form, or deletes it. After a delete, press
+  **Undo**, or choose **Undo delete** in the **⋯** menu above the grid at any time until you close Obsidian.
 - The search box finds rows by any text in them, and the buttons beside it show the rows as a list or cards.
 
 On a phone a database opens as a list. Tap a row to open it as a form, or **+** to add one.

@@ -22,7 +22,7 @@ function sdbCsvMapping(t, header) {
   }
   if (used.size === 0) {
     const semi = header.length === 1 && String(header[0]).includes(';') ? "; the file may use semicolons, which Simple DB doesn't read" : '';
-    return { message: `No columns match the fields of ${t.name}${semi}` };
+    return { message: `No columns match the columns of ${sdbTableLabel(t)}${semi}` };
   }
   return { mapping };
 }
@@ -42,9 +42,10 @@ function sdbCsvCell(field, cell) {
 
 /** A ref cell: { key, text } from a matching key, else a single matching display text; or { error }. */
 function sdbCsvRef(db, field, cell) {
+  const label = sdbColumnLabel(field);
   const target = db.tables.get((field.options || {}).table);
   const keyField = target ? sdbRefKeyField(db, target.name) : null;
-  if (!target || !keyField) return { error: `${field.name}: its table can't be used` };
+  if (!target || !keyField) return { error: `${label}: its table can't be used` };
   const shown = typeof field.options.display === 'string' ? target.fields.find((f) => f.name === field.options.display) : null;
   const textOf = (r) => {
     if (!shown) return String(r.values[keyField.name]);
@@ -58,8 +59,8 @@ function sdbCsvRef(db, field, cell) {
   if (byKey) return { key: asKey, text: textOf(byKey) };
   const hits = sdbRowsByKey(db, { table: target, keyField }).filter((r) => textOf(r) === cell);
   if (hits.length === 1) return { key: hits[0].values[keyField.name], text: cell };
-  if (hits.length > 1) return { error: `${field.name}: matches ${hits.length} ${target.name}: ids ${hits.map((r) => r.values[keyField.name]).join(', ')}` };
-  return { error: `${field.name}: no ${target.name} row has key or name '${cell}'` };
+  if (hits.length > 1) return { error: `${label}: matches ${hits.length} ${sdbTableLabel(target)}: ids ${hits.map((r) => r.values[keyField.name]).join(', ')}` };
+  return { error: `${label}: no ${sdbTableLabel(target)} row has key or name '${cell}'` };
 }
 
 /**
@@ -80,7 +81,7 @@ function sdbCsvImportInto(db, tableName, rows, now) {
     if (!f || f.type !== 'ref') continue;
     const target = db.tables.get((f.options || {}).table);
     const tk = target ? sdbRefKeyField(db, target.name) : null;
-    if (tk && tk.type === 'autoindex') warnings.push(`Numbers in ${c.column} are matched as ids of rows already in ${target.name}`);
+    if (tk && tk.type === 'autoindex') warnings.push(`Numbers in ${c.column} are matched as ids of rows already in ${sdbTableLabel(target)}`);
   }
   const startRows = t.rows.length;
   const room = Math.max(0, SDB_MAX_ROWS - startRows);
@@ -96,7 +97,7 @@ function sdbCsvImportInto(db, tableName, rows, now) {
   }
   let limit = null;
   if (valid > room) {
-    limit = `${t.name} has ${startRows} rows; only ${room} more fit, and the file has ${valid} valid rows`;
+    limit = `${sdbTableLabel(t)} has ${startRows} rows; only ${room} more fit, and the file has ${valid} valid rows`;
     t.rows = saved.rows;
     t.nextId = saved.nextId;
     for (const [f, opts] of saved.tags) {
@@ -128,7 +129,7 @@ function sdbCsvImportRow(db, t, mapping, cells, now, ctx) {
       if (ref.error) res.errors.push(ref.error);
       else {
         values[name] = ref.key;
-        res.resolved.push(`${name} ${ref.key} → ${ref.text}`);
+        res.resolved.push(`${sdbColumnLabel(f)} ${ref.key} → ${ref.text}`);
       }
       continue;
     }
@@ -151,14 +152,14 @@ function sdbCsvImportRow(db, t, mapping, cells, now, ctx) {
     }
   } else if (ctx.keyField) {
     const k = values[ctx.keyField.name];
-    if (!sdbIsEmpty(k) && t.rows.some((r) => r.values[ctx.keyField.name] === k)) res.errors.push(`${ctx.keyField.name}: ${k} is already used`);
+    if (!sdbIsEmpty(k) && t.rows.some((r) => r.values[ctx.keyField.name] === k)) res.errors.push(`${sdbColumnLabel(ctx.keyField)}: ${k} is already used`);
   }
   const check = sdbCheckRowValues(db, t.name, values, null);
   for (const f of t.fields) {
     if (!check.errors[f.name]) continue;
-    if (f.type === 'ref' && res.errors.some((e) => e.startsWith(`${f.name}: `))) continue;
-    if (ctx.keyField && f === ctx.keyField && res.errors.some((e) => e.startsWith(`${f.name}: `))) continue;
-    res.errors.push(`${f.name}: ${check.errors[f.name]}`);
+    const start = `${sdbColumnLabel(f)}: `;
+    if ((f.type === 'ref' || f === ctx.keyField) && res.errors.some((e) => e.startsWith(start))) continue;
+    res.errors.push(`${start}${check.errors[f.name]}`);
   }
   if (res.errors.length) {
     res.note = null;

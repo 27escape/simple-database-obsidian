@@ -16,8 +16,8 @@ test('mapping', () => {
   const r = imp(fresh(), 'Title, year,Author_ID,notes\nDune,1965,1,x\n');
   assert.deepEqual(r.mapping, [{ column: 'Title', field: 'title' }, { column: 'year', field: 'year' }, { column: 'Author_ID', field: 'author_id' }, { column: 'notes', field: null }]);
   assert.deepEqual(imp(fresh(), 'title,title\nx,y\n'), { ok: false, message: "Column 'title' appears twice" });
-  assert.deepEqual(imp(fresh(), 'foo;bar\n1;2\n'), { ok: false, message: "No columns match the fields of books; the file may use semicolons, which Simple DB doesn't read" });
-  assert.deepEqual(imp(fresh(), 'foo,bar\n1,2\n'), { ok: false, message: 'No columns match the fields of books' });
+  assert.deepEqual(imp(fresh(), 'foo;bar\n1;2\n'), { ok: false, message: "No columns match the columns of books; the file may use semicolons, which Simple DB doesn't read" });
+  assert.deepEqual(imp(fresh(), 'foo,bar\n1,2\n'), { ok: false, message: 'No columns match the columns of books' });
   const labelled = fresh(lib.replace('      year:\n        type: number', '      year:\n        label: Published\n        type: number'));
   assert.equal(imp(labelled, 'title,author_id,published\nDune,1,1965\n').mapping[2].field, 'year');
 });
@@ -115,4 +115,16 @@ test('same outcome', () => {
   sdbInsertRow(moved, 'books', { title: 'x', author_id: 1 });
   sdbInsertRow(moved, 'books', { title: 'y', author_id: 1 });
   assert.equal(sdbCsvSameOutcome(a, sdbCsvPreview(moved, 'books', rows, now)), false);
+});
+
+test('labels on screen, not the names in the file', () => {
+  const db = fresh(lib.replace('  books:\n', '  books:\n    label: My books\n').replace('  authors:\n', '  authors:\n    label: Writers\n')
+    .replace('      year:\n', '      year:\n        label: Published\n').replace('      author_id:\n', '      author_id:\n        label: Author\n'));
+  const r = imp(db, 'title,author,published\nA,Nobody,2000\nB,1,99\nC,2,2000\n');
+  assert.deepEqual(r.rows.map((x) => x.errors), [["Author: no Writers row has key or name 'Nobody'"], ['Published: must be at least 1000'], []]);
+  assert.deepEqual(r.rows[2].resolved, ['Author 2 → Terry Pratchett']);
+  assert.deepEqual(r.warnings, ['Numbers in author are matched as ids of rows already in Writers']);
+  assert.equal(imp(db, 'foo\n1\n').message, 'No columns match the columns of My books');
+  while (books(db).rows.length < 500) sdbInsertRow(db, 'books', { title: 'x', author_id: 1 });
+  assert.match(imp(db, 'title,author\nA,1\n').limit, /^My books has 500 rows/);
 });

@@ -540,11 +540,14 @@ One table, every row, in the database's tab (SPEC §14.3). Three parts:
   both, and says which were lost because their row or column has gone. The new row's key is the symbol `SDB_DRAFT`.
 - `SdbGridSaver` (`ui/grid-save.js`) saves one cell or one new row at a time, in the order they were made, through the
   usual pipeline, so moving on never waits for the disk. `flush()` finishes what is being typed and waits for them all:
-  the tab calls it before changing table, exporting, importing or inserting.
+  the tab calls it before changing table, exporting, importing or inserting, and when Obsidian quits. Closing the grid
+  waits for the saves before saying what wasn't saved.
 - `SdbGrid` (`ui/grid.js`, with `grid-edit.js` mixed in) draws the table and handles the keys. Only the rows that
-  changed are drawn again. A cell's editor is the same control the form uses.
+  changed are drawn again. A cell's editor is the same control the form uses. One `focusout` on the rows decides when
+  a cell, or the new row, has been left.
 
-The list and cards in the tab use the same model for their order and search, and the ordinary view renderers.
+The tab keeps one `SdbGrid` while its table stays the same: the bar and banner are drawn again around it, and it is
+hidden, not closed, behind the list and cards. Those use the same model for their order and search, and the ordinary view renderers.
 
 ## 9. Editing flows
 

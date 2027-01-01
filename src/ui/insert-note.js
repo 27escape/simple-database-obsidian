@@ -20,6 +20,37 @@ function sdbLastNote(plugin) {
   return view.getMode() === 'source' ? view : null; // in reading view nobody can see where the cursor is
 }
 
+/**
+ * Insert a block into a note nobody is looking at: after the line the cursor is on, replacing nothing that is selected,
+ * and never inside the note's properties or another block.
+ */
+function sdbInsertAfterLine(editor, text) {
+  const count = editor.lineCount();
+  let { line } = editor.getCursor('to');
+  let fence = null;
+  for (let i = 0; i < count; i++) {
+    const s = editor.getLine(i);
+    if (i === 0 && /^---\s*$/.test(s)) fence = '---';
+    else if (fence === '---') {
+      if (/^(---|\.\.\.)\s*$/.test(s)) fence = null;
+    } else {
+      const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(s);
+      if (m && !fence) fence = m[1];
+      else if (m && m[1][0] === fence[0] && m[1].length >= fence.length && m[2].trim() === '') fence = null;
+    }
+    if (i < line) continue;
+    if (fence === null) {
+      line = i;
+      break;
+    }
+    line = i;
+  }
+  const at = editor.getLine(line);
+  const put = at === '' ? text : `\n${line === count - 1 ? text : text.replace(/\n$/, '')}`;
+  editor.replaceRange(put, { line, ch: at.length });
+  editor.setCursor({ line: Math.min(line + put.split('\n').length - 1, editor.lineCount() - 1), ch: 0 });
+}
+
 /** Put a block in the editor given, else the last note, else on the clipboard. False when it could go nowhere. */
 async function sdbPlaceBlock(plugin, editor, text) {
   if (editor) {
@@ -28,7 +59,7 @@ async function sdbPlaceBlock(plugin, editor, text) {
   }
   const note = sdbLastNote(plugin);
   if (note) {
-    sdbInsertQueryBlock(note.editor, text);
+    sdbInsertAfterLine(note.editor, text);
     new Notice(`Inserted into ${note.file.basename}`);
     return true;
   }

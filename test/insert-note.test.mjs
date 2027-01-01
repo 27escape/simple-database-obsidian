@@ -161,6 +161,24 @@ test('from a tab, into the last note still open', async () => {
   assert.deepEqual(notices, ['Inserted into Mine']);
   assert.equal(clipboard.text, null);
 });
+test('into the last note, nothing selected is replaced, and properties and other blocks stay whole', async () => {
+  const at = async (lines, line, ch, selected) => {
+    const g = await setup();
+    const note = new MarkdownView('Mine.md');
+    note.lines = lines;
+    note.at = { line, ch };
+    note.selected = selected;
+    g.app.openNote(note);
+    click((await g.fromTab()).go);
+    await wait();
+    return note.lines.join('\n').replace(/```sdb[^`]*```/g, 'BLOCK');
+  };
+  assert.equal(await at(['---', 'a: 1', '---', 'Text'], 0, 0), '---\na: 1\n---\nBLOCK\nText');
+  assert.equal(await at(['one two', 'three'], 0, 3, true), 'one two\nBLOCK\nthree');
+  assert.equal(await at(['', 'x'], 0, 0), 'BLOCK\n\nx');
+  assert.equal(await at(['~~~js', 'code', '~~~', 'x'], 1, 2), '~~~js\ncode\n~~~\nBLOCK\nx');
+  assert.equal(await at(['last'], 0, 4), 'last\nBLOCK\n');
+});
 test('with no note open to edit, to the clipboard', async () => {
   for (const prepare of [() => {}, (app) => app.openNote(new MarkdownView('A.md', 'preview')), (app) => { app.openNote(new MarkdownView('A.md')); app.leaves.length = 0; }]) {
     const g = await setup();

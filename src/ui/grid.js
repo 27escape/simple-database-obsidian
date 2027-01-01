@@ -16,6 +16,8 @@ class SdbGrid extends Component {
     this.editor = null;
     this.stale = null;
     this.draftNote = null; // { field, message }: why the new row can't be saved yet
+    this.failed = []; // new rows that couldn't be saved, waiting for the empty row: { typed, message }
+    this.inForm = false; // the new row is open as a form
     this.drawn = new Map(); // key → { tr, cells: Map(field → { td, sign }) }
     this.onLeave = null;
   }
@@ -27,9 +29,16 @@ class SdbGrid extends Component {
   }
 
   onunload() {
-    this.flush();
-    const why = this.model.unsaved() || (this.draftNote && this.draftNote.message);
-    if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
+    // Said once every save has finished, since one may fail with nobody left to see it in its cell.
+    this.flush().then(() => {
+      const why = this.unsaved();
+      if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
+    });
+  }
+
+  /** Why something typed isn't saved, or null. */
+  unsaved() {
+    return this.model.unsaved() || (this.draftNote && this.draftNote.message) || (this.failed.length ? this.failed[0].message : null);
   }
 
   /** The database's file was renamed: everything from now on goes to it under its new name. */
@@ -119,6 +128,8 @@ class SdbGrid extends Component {
       if (full) end.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${SDB_MAX_FIELDS} columns, the limit, counting one hidden id` });
     }
     this.body = this.table.createEl('tbody');
+    this.body.addEventListener('focusout', () => this.onFocusOut());
+    this.body.addEventListener('mousedown', (e) => this.onPress(e));
     this.foot = this.el.createDiv({ cls: 'sdb-grid-foot' });
   }
 
@@ -173,6 +184,7 @@ class SdbGrid extends Component {
         this.closeEditor();
         this.draftNote = null;
         this.model.clearDraft();
+        this.nextFailed();
         this.render();
       });
   }
@@ -319,8 +331,22 @@ class SdbGrid extends Component {
   }
 
   onKey(e, pk, field) {
-    if (sdbComposing(e) || e.altKey) return;
+    // AltGr and Option type letters such as ł; any other key with Alt is someone else's.
+    const letter = e.altKey && e.key.length === 1 && e.key !== ' ';
+    if (sdbComposing(e) || (e.altKey && !letter)) return;
     if (this.editor) {
+      // The focus can land on the cell around the typing box: the keys still belong to the editor.
+      if (e.target === this.editor.td) this.editor.control.focus();
+      if (e.target === this.editor.td && e.key === 'Escape') {
+        e.preventDefault();
+        this.editor.control.fire('cancel');
+        return;
+      }
+      if (e.target === this.editor.td && e.key === 'Enter') {
+        e.preventDefault();
+        this.editor.control.fire('submit');
+        return;
+      }
       if (e.key !== 'Tab') return; // the control's own keys; it reports Enter and Escape itself
       e.preventDefault();
       if (this.commit(true)) this.go(e.shiftKey ? 'previous' : 'next');
@@ -332,7 +358,7 @@ class SdbGrid extends Component {
     const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[key];
     if (key === 'Tab') {
       if (this.go(e.shiftKey ? 'previous' : 'next')) e.preventDefault();
-    } else if (e.ctrlKey || e.metaKey) {
+    } else if ((e.ctrlKey && !letter) || e.metaKey) {
       // Obsidian's shortcuts, and the system's.
     } else if (arrow) {
       e.preventDefault();

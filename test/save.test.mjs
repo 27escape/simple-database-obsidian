@@ -102,7 +102,7 @@ test('adding past the row limit is refused', async () => {
 });
 test('adding past the field limit is refused', async () => {
   const r = await setup(many(1)).save(addFields(14)); // 2 + 14 = 16
-  assert.deepEqual(plain([r.reason, r.message]), ['limit', "books can't have more than 15 fields"]);
+  assert.deepEqual(plain([r.reason, r.message]), ['limit', "books can't have more than 15 columns"]);
   assert.equal((await setup(many(1)).save(addFields(13))).ok, true);
 });
 test('a file already over the row limit can still be edited', async () => {

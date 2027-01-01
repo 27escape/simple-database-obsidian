@@ -7706,7 +7706,7 @@ function sdbValidateLimits(db) {
 // Serialize (DESIGN §6.2): the model to YAML text, generated rather than patched, so the same data always gives the
 // same file. It writes whatever model it is given; refusing a read-only database is the save pipeline's job.
 
-const SDB_YAML_OUT = { indent: 2, indentSeq: true, lineWidth: 0, minContentWidth: 0, singleQuote: false, flowCollectionPadding: true };
+const SDB_YAML_OUT = { indent: 2, indentSeq: true, lineWidth: 0, minContentWidth: 0, singleQuote: false, flowCollectionPadding: true, doubleQuotedMinMultiLineLength: Infinity };
 const SDB_QUOTE_START = /^[-+.\d]/;
 const SDB_QUOTE_WORDS = /^(y|n|yes|no|on|off|true|false|null|~)$/i;
 
@@ -7754,16 +7754,20 @@ function sdbSerialize(db) {
   return out.endsWith('\n') ? out : out + '\n';
 }
 
-// A string scalar: the library's choice of style, but double-quoted when it could be read back as something else.
+const SDB_BLOCK_SAFE = (s) => /^\S/.test(s) && !/^[ \t]+$/m.test(s) && !/\n\n$/.test(s);
+
+// A string scalar: the library's choice of style, but double-quoted when it could be read back as something else. Text
+// of several lines stays readable as a block where that reads back exactly (outside rows and lists, no stray spaces),
+// and is otherwise quoted on one line.
 function sdbSerString(s, forceQuote) {
   const node = new YAML.Scalar(s);
-  if (forceQuote || SDB_QUOTE_START.test(s) || SDB_QUOTE_WORDS.test(s)) node.type = YAML.Scalar.QUOTE_DOUBLE;
+  if (forceQuote || (s.includes('\n') && !SDB_BLOCK_SAFE(s)) || SDB_QUOTE_START.test(s) || SDB_QUOTE_WORDS.test(s)) node.type = YAML.Scalar.QUOTE_DOUBLE;
   return node;
 }
 
 // Any plain value. Lists are always flow; maps are flow when flow is true (and everything inside a flow map is too).
 function sdbSerValue(v, flow) {
-  if (typeof v === 'string') return sdbSerString(v);
+  if (typeof v === 'string') return sdbSerString(v, flow && v.includes('\n'));
   if (Array.isArray(v)) {
     const seq = new SdbFlowSeq();
     seq.flow = true;
@@ -7852,7 +7856,7 @@ function sdbSerRow(t, row) {
 }
 
 function sdbSerCell(f, v) {
-  if (typeof v === 'string') return sdbSerString(v, f.type === 'date' || f.type === 'datetime');
+  if (typeof v === 'string') return sdbSerString(v, f.type === 'date' || f.type === 'datetime' || v.includes('\n'));
   const decimals = f.type === 'float' ? f.options.decimals : undefined;
   if (typeof v === 'number' && Number.isInteger(decimals) && decimals > 0) {
     const node = new YAML.Scalar(v);
@@ -7867,7 +7871,7 @@ function sdbSerQuery(q) {
   if (q.description !== undefined && q.description !== null) entries.push(['description', sdbSerString(String(q.description))]);
   if (typeof q.sql === 'string') {
     const sql = sdbSerString(q.sql);
-    if (q.sql.includes('\n')) sql.type = YAML.Scalar.BLOCK_LITERAL;
+    if (q.sql.includes('\n') && SDB_BLOCK_SAFE(q.sql)) sql.type = YAML.Scalar.BLOCK_LITERAL;
     entries.push(['sql', sql]);
   }
   if (q.view !== undefined && q.view !== null) entries.push(['view', sdbSerString(String(q.view))]);
@@ -8663,7 +8667,7 @@ function sdbCsvMapping(t, header) {
   }
   if (used.size === 0) {
     const semi = header.length === 1 && String(header[0]).includes(';') ? "; the file may use semicolons, which Simple DB doesn't read" : '';
-    return { message: `No columns match the fields of ${t.name}${semi}` };
+    return { message: `No columns match the columns of ${sdbTableLabel(t)}${semi}` };
   }
   return { mapping };
 }
@@ -8683,9 +8687,10 @@ function sdbCsvCell(field, cell) {
 
 /** A ref cell: { key, text } from a matching key, else a single matching display text; or { error }. */
 function sdbCsvRef(db, field, cell) {
+  const label = sdbColumnLabel(field);
   const target = db.tables.get((field.options || {}).table);
   const keyField = target ? sdbRefKeyField(db, target.name) : null;
-  if (!target || !keyField) return { error: `${field.name}: its table can't be used` };
+  if (!target || !keyField) return { error: `${label}: its table can't be used` };
   const shown = typeof field.options.display === 'string' ? target.fields.find((f) => f.name === field.options.display) : null;
   const textOf = (r) => {
     if (!shown) return String(r.values[keyField.name]);
@@ -8699,8 +8704,8 @@ function sdbCsvRef(db, field, cell) {
   if (byKey) return { key: asKey, text: textOf(byKey) };
   const hits = sdbRowsByKey(db, { table: target, keyField }).filter((r) => textOf(r) === cell);
   if (hits.length === 1) return { key: hits[0].values[keyField.name], text: cell };
-  if (hits.length > 1) return { error: `${field.name}: matches ${hits.length} ${target.name}: ids ${hits.map((r) => r.values[keyField.name]).join(', ')}` };
-  return { error: `${field.name}: no ${target.name} row has key or name '${cell}'` };
+  if (hits.length > 1) return { error: `${label}: matches ${hits.length} ${sdbTableLabel(target)}: ids ${hits.map((r) => r.values[keyField.name]).join(', ')}` };
+  return { error: `${label}: no ${sdbTableLabel(target)} row has key or name '${cell}'` };
 }
 
 /**
@@ -8721,7 +8726,7 @@ function sdbCsvImportInto(db, tableName, rows, now) {
     if (!f || f.type !== 'ref') continue;
     const target = db.tables.get((f.options || {}).table);
     const tk = target ? sdbRefKeyField(db, target.name) : null;
-    if (tk && tk.type === 'autoindex') warnings.push(`Numbers in ${c.column} are matched as ids of rows already in ${target.name}`);
+    if (tk && tk.type === 'autoindex') warnings.push(`Numbers in ${c.column} are matched as ids of rows already in ${sdbTableLabel(target)}`);
   }
   const startRows = t.rows.length;
   const room = Math.max(0, SDB_MAX_ROWS - startRows);
@@ -8737,7 +8742,7 @@ function sdbCsvImportInto(db, tableName, rows, now) {
   }
   let limit = null;
   if (valid > room) {
-    limit = `${t.name} has ${startRows} rows; only ${room} more fit, and the file has ${valid} valid rows`;
+    limit = `${sdbTableLabel(t)} has ${startRows} rows; only ${room} more fit, and the file has ${valid} valid rows`;
     t.rows = saved.rows;
     t.nextId = saved.nextId;
     for (const [f, opts] of saved.tags) {
@@ -8769,7 +8774,7 @@ function sdbCsvImportRow(db, t, mapping, cells, now, ctx) {
       if (ref.error) res.errors.push(ref.error);
       else {
         values[name] = ref.key;
-        res.resolved.push(`${name} ${ref.key} → ${ref.text}`);
+        res.resolved.push(`${sdbColumnLabel(f)} ${ref.key} → ${ref.text}`);
       }
       continue;
     }
@@ -8792,14 +8797,14 @@ function sdbCsvImportRow(db, t, mapping, cells, now, ctx) {
     }
   } else if (ctx.keyField) {
     const k = values[ctx.keyField.name];
-    if (!sdbIsEmpty(k) && t.rows.some((r) => r.values[ctx.keyField.name] === k)) res.errors.push(`${ctx.keyField.name}: ${k} is already used`);
+    if (!sdbIsEmpty(k) && t.rows.some((r) => r.values[ctx.keyField.name] === k)) res.errors.push(`${sdbColumnLabel(ctx.keyField)}: ${k} is already used`);
   }
   const check = sdbCheckRowValues(db, t.name, values, null);
   for (const f of t.fields) {
     if (!check.errors[f.name]) continue;
-    if (f.type === 'ref' && res.errors.some((e) => e.startsWith(`${f.name}: `))) continue;
-    if (ctx.keyField && f === ctx.keyField && res.errors.some((e) => e.startsWith(`${f.name}: `))) continue;
-    res.errors.push(`${f.name}: ${check.errors[f.name]}`);
+    const start = `${sdbColumnLabel(f)}: `;
+    if ((f.type === 'ref' || f === ctx.keyField) && res.errors.some((e) => e.startsWith(start))) continue;
+    res.errors.push(`${start}${check.errors[f.name]}`);
   }
   if (res.errors.length) {
     res.note = null;
@@ -10710,7 +10715,11 @@ class SdbGridModel {
       }
       if (cells.size === 0) this.typed.delete(pk);
     }
-    for (const field of [...this.draft.keys()]) if (!this.info.has(field)) this.draft.delete(field);
+    for (const field of [...this.draft.keys()]) {
+      if (this.info.has(field)) continue;
+      this.draft.delete(field);
+      lost.push({ pk: SDB_DRAFT, field });
+    }
     return lost;
   }
 
@@ -10881,6 +10890,12 @@ class SdbGridModel {
   failed(pk, field, value, message) {
     const e = this.entry(pk, field);
     if (e && !e.message && e.value === value && this.byKey.has(pk)) this.put(pk, field, { raw: value, message });
+  }
+
+  /** Everything typed in the empty last row, refused values included. */
+  draftTyped() {
+    const refused = [...(this.typed.get(SDB_DRAFT) || [])].filter(([, e]) => e.message).map(([field, e]) => [field, e.raw]);
+    return { ...this.draftValues(), ...Object.fromEntries(refused) };
   }
 
   /** The values accepted in the empty last row so far. */
@@ -12772,6 +12787,8 @@ class SdbGrid extends Component {
     this.editor = null;
     this.stale = null;
     this.draftNote = null; // { field, message }: why the new row can't be saved yet
+    this.failed = []; // new rows that couldn't be saved, waiting for the empty row: { typed, message }
+    this.inForm = false; // the new row is open as a form
     this.drawn = new Map(); // key → { tr, cells: Map(field → { td, sign }) }
     this.onLeave = null;
   }
@@ -12783,9 +12800,16 @@ class SdbGrid extends Component {
   }
 
   onunload() {
-    this.flush();
-    const why = this.model.unsaved() || (this.draftNote && this.draftNote.message);
-    if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
+    // Said once every save has finished, since one may fail with nobody left to see it in its cell.
+    this.flush().then(() => {
+      const why = this.unsaved();
+      if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
+    });
+  }
+
+  /** Why something typed isn't saved, or null. */
+  unsaved() {
+    return this.model.unsaved() || (this.draftNote && this.draftNote.message) || (this.failed.length ? this.failed[0].message : null);
   }
 
   /** The database's file was renamed: everything from now on goes to it under its new name. */
@@ -12875,6 +12899,8 @@ class SdbGrid extends Component {
       if (full) end.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${SDB_MAX_FIELDS} columns, the limit, counting one hidden id` });
     }
     this.body = this.table.createEl('tbody');
+    this.body.addEventListener('focusout', () => this.onFocusOut());
+    this.body.addEventListener('mousedown', (e) => this.onPress(e));
     this.foot = this.el.createDiv({ cls: 'sdb-grid-foot' });
   }
 
@@ -12929,6 +12955,7 @@ class SdbGrid extends Component {
         this.closeEditor();
         this.draftNote = null;
         this.model.clearDraft();
+        this.nextFailed();
         this.render();
       });
   }
@@ -13075,8 +13102,22 @@ class SdbGrid extends Component {
   }
 
   onKey(e, pk, field) {
-    if (sdbComposing(e) || e.altKey) return;
+    // AltGr and Option type letters such as ł; any other key with Alt is someone else's.
+    const letter = e.altKey && e.key.length === 1 && e.key !== ' ';
+    if (sdbComposing(e) || (e.altKey && !letter)) return;
     if (this.editor) {
+      // The focus can land on the cell around the typing box: the keys still belong to the editor.
+      if (e.target === this.editor.td) this.editor.control.focus();
+      if (e.target === this.editor.td && e.key === 'Escape') {
+        e.preventDefault();
+        this.editor.control.fire('cancel');
+        return;
+      }
+      if (e.target === this.editor.td && e.key === 'Enter') {
+        e.preventDefault();
+        this.editor.control.fire('submit');
+        return;
+      }
       if (e.key !== 'Tab') return; // the control's own keys; it reports Enter and Escape itself
       e.preventDefault();
       if (this.commit(true)) this.go(e.shiftKey ? 'previous' : 'next');
@@ -13088,7 +13129,7 @@ class SdbGrid extends Component {
     const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[key];
     if (key === 'Tab') {
       if (this.go(e.shiftKey ? 'previous' : 'next')) e.preventDefault();
-    } else if (e.ctrlKey || e.metaKey) {
+    } else if ((e.ctrlKey && !letter) || e.metaKey) {
       // Obsidian's shortcuts, and the system's.
     } else if (arrow) {
       e.preventDefault();
@@ -13188,24 +13229,34 @@ Object.assign(SdbGrid.prototype, {
     });
     control.onCancel(() => {
       if (this.editor !== ed) return;
-      m.discard(pk, field);
+      if (m.pendingAt(pk, field)) m.discard(pk, field); // a value on its way to the file goes on
       this.finishEditing();
       this.focusCell();
     });
     for (const input of ['input', 'select', 'textarea'].flatMap((t) => [...control.el.querySelectorAll(t)])) {
       if (!input.getAttr('aria-label')) input.setAttr('aria-label', info.label);
-      // Checked a moment later, so a tap inside the editor (a tag's remove button, a date picker) doesn't count.
-      input.addEventListener('blur', () => setTimeout(() => {
-        if (this.editor !== ed || sdbInside(td, td.ownerDocument.activeElement)) return;
-        this.commit(false);
-        if (!this.hasFocus()) this.leaveDraft();
-      }, 150));
     }
     control.focus();
     if (typed !== undefined && control.typeOver) {
       e.preventDefault();
       control.typeOver(typed);
     }
+  },
+
+  // Focus has left a cell. Checked a moment later, so moving inside the editor (a date picker) or to the next cell
+  // doesn't count as leaving.
+  onFocusOut() {
+    setTimeout(() => {
+      const ed = this.editor;
+      if (ed && !sdbInside(ed.td, ed.td.ownerDocument.activeElement)) this.commit(false);
+      if (this.loaded && !this.editor && !this.hasFocus()) this.leaveDraft();
+    }, 150);
+  },
+
+  // A press on a suggestion, a tag's × or the cell around the editor leaves the typing box focused; a click still counts.
+  onPress(e) {
+    const ed = this.editor;
+    if (ed && sdbInside(ed.td, e.target) && !['INPUT', 'SELECT', 'OPTION', 'TEXTAREA'].includes(String(e.target.tagName).toUpperCase())) e.preventDefault();
   },
 
   // Enter saves and moves down; in the new row it finishes that row and starts another.
@@ -13224,13 +13275,19 @@ Object.assign(SdbGrid.prototype, {
       this.plugin.openRowForm(this.dbName, this.tableName, pk);
       return;
     }
-    const values = this.model.draftValues();
+    // Until the form closes, the row is the form's: leaving the grid for it doesn't save the row too.
+    this.inForm = true;
+    const values = this.model.draftTyped();
     this.plugin.openRowForm(this.dbName, this.tableName, null, {
       values,
       onSaved: () => {
         this.draftNote = null;
         this.model.clearDraft();
+        this.nextFailed();
         this.render();
+      },
+      onClosed: () => {
+        this.inForm = false;
       },
     });
   },
@@ -13280,6 +13337,7 @@ Object.assign(SdbGrid.prototype, {
     const { pk } = this.editor;
     const had = this.hasFocus();
     this.closeEditor();
+    if (pk === SDB_DRAFT) this.nextFailed();
     if (this.stale) this.draw(this.stale);
     else this.renderRow(pk);
     if (had) this.focusCell();
@@ -13287,6 +13345,7 @@ Object.assign(SdbGrid.prototype, {
 
   /** Save the new row if it is ready. If a cell is missing or wrong, the row stays and that cell says so. */
   leaveDraft() {
+    if (this.inForm) return 'form';
     const ready = this.model.draftReady();
     this.draftNote = null;
     if (ready.state === 'blocked') this.draftNote = { field: ready.field, message: ready.message };
@@ -13295,18 +13354,25 @@ Object.assign(SdbGrid.prototype, {
       this.model.clearDraft();
       this.saver.row(ready.values, (message) => this.rowFailed(typed, message));
     }
+    this.nextFailed();
     if (this.drawn.has(SDB_DRAFT)) this.renderRow(SDB_DRAFT);
     return ready.state;
   },
 
-  // A new row that couldn't be saved goes back into the empty row, unless another has been started there.
+  // A new row that couldn't be saved goes back into the empty row. When another has been started there, or is being
+  // typed, it waits for that one to finish, so the two never mix.
   rowFailed(typed, message) {
-    if (!this.model.canAdd || this.model.draftReady().state !== 'empty') {
-      new Notice(`The new row wasn't saved: ${message}`);
-      return;
-    }
+    this.failed.push({ typed, message });
+    if (!this.nextFailed() && this.loaded) new Notice(`The new row wasn't saved: ${message}. It comes back after this one`);
+  },
+
+  nextFailed() {
+    const busy = this.editor && this.editor.pk === SDB_DRAFT;
+    if (this.failed.length === 0 || busy || !this.model.canAdd || this.model.draftReady().state !== 'empty') return false;
+    const { typed, message } = this.failed.shift();
     for (const [field, value] of Object.entries(typed)) this.model.draft.set(field, value);
     this.draftNote = { field: this.model.columns[0].name, message: `${message}. This row isn't saved yet.` };
+    return true;
   },
 
   /** Finish what is being typed, save a new row that is ready, and wait for every save. */
@@ -14326,6 +14392,37 @@ function sdbLastNote(plugin) {
   return view.getMode() === 'source' ? view : null; // in reading view nobody can see where the cursor is
 }
 
+/**
+ * Insert a block into a note nobody is looking at: after the line the cursor is on, replacing nothing that is selected,
+ * and never inside the note's properties or another block.
+ */
+function sdbInsertAfterLine(editor, text) {
+  const count = editor.lineCount();
+  let { line } = editor.getCursor('to');
+  let fence = null;
+  for (let i = 0; i < count; i++) {
+    const s = editor.getLine(i);
+    if (i === 0 && /^---\s*$/.test(s)) fence = '---';
+    else if (fence === '---') {
+      if (/^(---|\.\.\.)\s*$/.test(s)) fence = null;
+    } else {
+      const m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(s);
+      if (m && !fence) fence = m[1];
+      else if (m && m[1][0] === fence[0] && m[1].length >= fence.length && m[2].trim() === '') fence = null;
+    }
+    if (i < line) continue;
+    if (fence === null) {
+      line = i;
+      break;
+    }
+    line = i;
+  }
+  const at = editor.getLine(line);
+  const put = at === '' ? text : `\n${line === count - 1 ? text : text.replace(/\n$/, '')}`;
+  editor.replaceRange(put, { line, ch: at.length });
+  editor.setCursor({ line: Math.min(line + put.split('\n').length - 1, editor.lineCount() - 1), ch: 0 });
+}
+
 /** Put a block in the editor given, else the last note, else on the clipboard. False when it could go nowhere. */
 async function sdbPlaceBlock(plugin, editor, text) {
   if (editor) {
@@ -14334,7 +14431,7 @@ async function sdbPlaceBlock(plugin, editor, text) {
   }
   const note = sdbLastNote(plugin);
   if (note) {
-    sdbInsertQueryBlock(note.editor, text);
+    sdbInsertAfterLine(note.editor, text);
     new Notice(`Inserted into ${note.file.basename}`);
     return true;
   }
@@ -14699,6 +14796,8 @@ class SdbDatabaseView extends FileView {
     this.register(this.plugin.registry.onChange((name) => {
       if (name === this.dbName) this.follow();
     }));
+    // Quitting waits for what is being typed to be saved.
+    this.registerEvent(this.app.workspace.on('quit', (tasks) => tasks.addPromise(this.flush())));
   }
 
   async onLoadFile() {
@@ -14721,11 +14820,19 @@ class SdbDatabaseView extends FileView {
     return this.grid ? this.grid.flush() : Promise.resolve();
   }
 
-  // Unloading the grid saves what is being typed in it.
-  clear() {
+  // Unloading the grid saves what is being typed in it. keep: the grid stays, with what has been typed in it, and only
+  // what is around it goes.
+  clear(keep) {
+    if (keep) {
+      for (const el of [...this.contentEl.childNodes]) if (el !== this.gridEl) el.remove();
+      this.model = null;
+      this.title = null;
+      return;
+    }
     if (this.child) this.removeChild(this.child);
     this.child = null;
     this.grid = null;
+    this.gridEl = null;
     this.model = null;
     this.title = null;
     this.contentEl.empty();
@@ -14764,7 +14871,8 @@ class SdbDatabaseView extends FileView {
     if (run !== this.drawing) return;
     // A file renamed while its grid is open: what is being typed goes to it under its new name.
     if (this.grid && name && name !== this.dbName) this.grid.rename(name);
-    this.clear();
+    const t = this.grid && got && got.ok && !got.db.problems.some((p) => p.kind === 'parse') ? got.db.tables.get(this.grid.tableName) : null;
+    this.clear(!!t && this.grid.tableName === this.table);
     this.shown = null;
     this.dbName = name;
     this.contentEl.addClass('sdb-database');
@@ -14783,13 +14891,16 @@ class SdbDatabaseView extends FileView {
       el.createDiv({ cls: 'sdb-error', text: `${name} can't be read: ${sdbProblemText(parse)}` });
       return;
     }
-    if (db.status === 'readonly') sdbReadOnlyBanner(el, this.plugin, this.dbName, name, db);
     const choice = sdbOpeningChoice(db, sdbAdvanced(this.plugin));
-    if (choice.empty) {
+    // What goes above the grid is drawn before it, when the grid is already there.
+    const top = el.createDiv({ cls: 'sdb-database-top' });
+    if (this.gridEl) el.insertBefore(top, this.gridEl);
+    if (db.status === 'readonly') sdbReadOnlyBanner(top, this.plugin, this.dbName, name, db);
+    if (!this.grid && choice.empty) {
       this.drawEmpty(db);
       return;
     }
-    if (choice.query && !this.allRows) {
+    if (!this.grid && choice.query && !this.allRows) {
       this.drawQuery(choice.query);
       return;
     }
@@ -14799,10 +14910,11 @@ class SdbDatabaseView extends FileView {
     }
     this.title = sdbTableLabel(db.tables.get(this.table));
     this.shown = this.shell(db);
-    this.bar = sdbDrawDatabaseBar(el, this, db);
-    this.body = el.createDiv({ cls: `sdb-database-body${this.mode === 'grid' ? ' sdb-database-grid' : ''}` });
+    this.bar = sdbDrawDatabaseBar(top, this, db);
+    if (this.gridEl) this.gridEl.toggleClass('sdb-hidden', this.mode !== 'grid');
     if (this.mode === 'grid') this.drawGrid(db);
     else {
+      this.body = el.createDiv({ cls: 'sdb-database-body' });
       this.model = new SdbGridModel(this.table, { dateFormat: this.plugin.settings.dateFormat });
       this.drawRows(db);
     }
@@ -14828,7 +14940,12 @@ class SdbDatabaseView extends FileView {
   }
 
   drawGrid(db) {
-    const grid = new SdbGrid(this.plugin, this.body, {
+    if (this.grid) {
+      this.orderGrid();
+      return;
+    }
+    this.gridEl = this.contentEl.createDiv({ cls: 'sdb-database-body sdb-database-grid' });
+    const grid = new SdbGrid(this.plugin, this.gridEl, {
       dbName: this.dbName,
       tableName: this.table,
       onHeading: (field, e) => sdbOpenColumnMenu(this.plugin, e, { dbName: this.dbName, tableName: this.table, field, grid }),
@@ -14838,8 +14955,16 @@ class SdbDatabaseView extends FileView {
     this.grid = grid;
     this.child = this.addChild(grid);
     grid.draw(db);
-    if (this.sort && grid.model.info.has(this.sort.field)) grid.setSort(this.sort.field, this.sort.desc);
-    if (this.search !== '') grid.setSearch(this.search);
+    this.orderGrid();
+  }
+
+  // The order and search chosen while the list or cards showed.
+  orderGrid() {
+    const { model } = this.grid;
+    const s = this.sort;
+    if (s && model.info.has(s.field) && JSON.stringify(s) !== JSON.stringify(model.sort)) this.grid.setSort(s.field, s.desc);
+    if (this.search.trim().toLowerCase() !== model.search) this.grid.setSearch(this.search);
+    this.sort = null;
   }
 
   async addColumn(grid) {
@@ -14883,15 +15008,21 @@ class SdbDatabaseView extends FileView {
     sdbRestoreFocus(body, key);
   }
 
-  /** Show the rows as a grid, list or cards. The search and the order stay. */
-  show(mode) {
-    this.sort = this.grid ? this.grid.model.sort : this.sort;
+  /** Show the rows as a grid, list or cards. The search, the order and anything not saved yet in the grid stay. */
+  async show(mode) {
+    if (this.grid && this.mode === 'grid') {
+      this.sort = this.grid.model.sort;
+      await this.flush();
+      const why = mode === 'grid' ? null : this.grid.unsaved();
+      if (why) new Notice(`Something in the grid isn't saved yet, and waits there. ${why}`);
+    }
     this.mode = mode;
     return this.draw();
   }
 
   async chooseTable(name) {
     await this.flush();
+    this.clear();
     this.table = name;
     this.sort = null;
     this.search = '';
@@ -14901,7 +15032,7 @@ class SdbDatabaseView extends FileView {
   async setSearch(text) {
     if (text === this.search) return;
     this.search = text;
-    if (this.grid) this.grid.setSearch(text);
+    if (this.grid && this.mode === 'grid') this.grid.setSearch(text);
     else if (this.model) {
       const got = await this.plugin.registry.get(this.dbName);
       if (got.ok && this.model) this.drawRows(got.db);
@@ -14960,14 +15091,19 @@ class SdbCsvImportModal extends Modal {
     this.plugin = plugin;
     this.opts = opts;
     this.preview = null;
+    this.label = opts.tableName; // the table's name on screen, once the database is read
     this.saving = Promise.resolve();
     this.ready = Promise.resolve();
   }
 
   onOpen() {
     this.modalEl.addClass('sdb-modal', 'sdb-csv');
-    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.opts.tableName}`);
+    this.drawTitle();
     this.ready = this.draw().catch((e) => this.fail(`Simple DB couldn't preview this import: ${e && e.message ? e.message : e}`));
+  }
+
+  drawTitle() {
+    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.label}`);
   }
 
   onClose() {
@@ -14986,6 +15122,10 @@ class SdbCsvImportModal extends Modal {
     const { dbName, tableName, rows } = this.opts;
     const got = await this.plugin.registry.get(dbName);
     if (!got.ok) return this.fail(got.message);
+    const t = got.db.tables.get(tableName);
+    if (t) this.label = sdbTableLabel(t);
+    this.drawTitle();
+    const nameOf = (field) => sdbColumnLabel(t.fields.find((f) => f.name === field));
     this.now = new Date();
     const pv = sdbCsvPreview(got.db, tableName, rows, this.now);
     this.preview = pv;
@@ -14995,7 +15135,7 @@ class SdbCsvImportModal extends Modal {
     const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     el.createDiv({ cls: 'sdb-csv-summary', text: `${word(pv.valid, 'row', 'rows')} ready, ${pv.failed} ${pv.failed === 1 ? 'fails' : 'fail'}` });
     const map = el.createDiv({ cls: 'sdb-csv-mapping' });
-    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${m.field} ← ${m.column}` });
+    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${nameOf(m.field)} ← ${m.column}` });
     const ignored = pv.mapping.filter((m) => !m.field).map((m) => m.column || '(no name)');
     if (ignored.length) map.createDiv({ cls: 'sdb-muted', text: `Ignored: ${ignored.join(', ')}` });
     for (const w of pv.warnings) el.createDiv({ cls: 'sdb-csv-warning', text: w });
@@ -15010,8 +15150,7 @@ class SdbCsvImportModal extends Modal {
     const ok = pv.rows.filter((r) => r.ok);
     section('sdb-csv-failed', 'Rows that fail', bad.map((r) => `Row ${r.line}: ${r.errors.join('; ')}`));
     section('sdb-csv-notes', 'Renumbered', ok.filter((r) => r.note).map((r) => r.note));
-    const t = got.db.tables.get(tableName);
-    const keyName = t && t.primaryKey ? t.primaryKey : 'key';
+    const keyName = t.primaryKey ? nameOf(t.primaryKey) : 'key';
     section('sdb-csv-ready', 'Rows to import', ok.map((r) => `Row ${r.line}, ${keyName} ${r.key}${r.resolved.length ? `: ${r.resolved.join('; ')}` : ''}`));
     this.buttons(pv);
     return undefined;
@@ -15039,7 +15178,7 @@ class SdbCsvImportModal extends Modal {
       if (!sdbCsvSameOutcome(r, preview)) throw new Error(SDB_CSV_CHANGED);
     });
     if (res.ok) {
-      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${tableName}`);
+      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${this.label}`);
       this.close();
       return;
     }
@@ -15727,10 +15866,10 @@ function sdbSaveOverLimit(before, after) {
   for (const t of after.tables.values()) {
     const was = before.tables.get(t.name);
     if (t.rows.length > SDB_MAX_ROWS && t.rows.length > (was ? was.rows.length : 0)) {
-      return `${t.name} can't have more than ${SDB_MAX_ROWS} rows`;
+      return `${sdbTableLabel(t)} can't have more than ${SDB_MAX_ROWS} rows`;
     }
     if (t.fields.length > SDB_MAX_FIELDS && t.fields.length > (was ? was.fields.length : 0)) {
-      return `${t.name} can't have more than ${SDB_MAX_FIELDS} fields`;
+      return `${sdbTableLabel(t)} can't have more than ${SDB_MAX_FIELDS} columns`;
     }
   }
   return null;

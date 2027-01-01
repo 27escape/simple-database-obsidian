@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain, fakeApp, find, findAll, textOf, click, dispatch, notices, menus, Platform, TFile } from './load.mjs';
 
-const { SimpleDbPlugin, sdbLoadDatabase, sdbOpeningChoice, sdbQueryParams, sdbOpenDefault, sdbOpenDatabase } = load(['SimpleDbPlugin', 'sdbLoadDatabase', 'sdbOpeningChoice', 'sdbQueryParams', 'sdbOpenDefault', 'sdbOpenDatabase']);
+const { SimpleDbPlugin, sdbLoadDatabase, sdbOpeningChoice, sdbQueryParams, sdbOpenDefault, sdbOpenDatabase, SDB_DRAFT } = load(['SimpleDbPlugin', 'sdbLoadDatabase', 'sdbOpeningChoice', 'sdbQueryParams', 'sdbOpenDefault', 'sdbOpenDatabase', 'SDB_DRAFT']);
 const golden = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const L = (t) => sdbLoadDatabase(t, 'library', 'Databases/library.sdb');
 const noQueries = golden.slice(0, golden.indexOf('queries:'));
@@ -174,6 +174,31 @@ test('Undo delete is in the menu after a delete', async () => {
   assert.match(textOf(view.contentEl), /Normal People/);
   assert.deepEqual(more(view).map((i) => i.title), ['Import CSV', 'Export CSV']);
 });
+test('a half-filled new row survives the list, a label changed elsewhere, and a redraw', async () => {
+  const { app, p } = await setup({ 'Databases/library.sdb': books });
+  const view = await openFile(app, 'Databases/library.sdb');
+  const { grid } = view;
+  grid.edit(SDB_DRAFT, 'year');
+  find(view.contentEl, 'td.is-editing input').value = '1999';
+  const editor = grid.editor;
+  await p.save('library', (d) => { d.tables.get('authors').label = 'Writers'; });
+  await wait();
+  assert.equal(view.grid, grid);
+  assert.equal(grid.editor, editor, 'the editor in use stays');
+  assert.match(textOf(find(view.contentEl, 'select.sdb-table-choice')), /Writers/);
+  click(mode(view, 'List'));
+  await wait();
+  assert.match(notices[0], /^Something in the grid isn't saved yet/);
+  assert.ok(findAll(view.contentEl, '.sdb-list-item').length > 1);
+  click(mode(view, 'Grid'));
+  await wait();
+  assert.equal(findAll(view.contentEl, '.sdb-list-item').length, 0);
+  assert.match(textOf(find(view.contentEl, 'tr.sdb-grid-new')), /1999/);
+  grid.setSort('title', true);
+  await p.save('library', (d) => { d.tables.get('authors').label = 'People'; });
+  await wait();
+  assert.deepEqual(plain(grid.model.sort), { field: 'title', desc: true });
+});
 test('a read-only file says why, and shows its rows', async () => {
   const { app } = await setup({ 'Databases/library.sdb': books.replace('on_delete: restrict', 'on_delete: cascade') });
   const view = await openFile(app, 'Databases/library.sdb');
@@ -238,6 +263,8 @@ test('a renamed file keeps what was being typed', async () => {
   await app.vault.rename('Databases/library.sdb', 'Databases/shelf.sdb');
   await view.onRename(view.file);
   await wait(20);
+  assert.equal(find(view.contentEl, 'td.is-editing input').value, 'Typed');
+  await view.flush();
   assert.match(app.vault.text('Databases/shelf.sdb'), /title: Typed/);
   assert.equal(view.dbName, 'shelf');
   assert.ok(rowsIn(view) > 0);

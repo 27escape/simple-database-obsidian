@@ -535,8 +535,10 @@ button.sdb-new-choice {
 .sdb-database-start {
   align-self: flex-start;
 }
-.sdb-database-bar {
+.sdb-database-top {
   flex: none;
+}
+.sdb-database-bar {
   flex-wrap: wrap;
 }
 .sdb-search {
@@ -546,6 +548,9 @@ button.sdb-new-choice {
 .sdb-database-body {
   flex: 1 1 auto;
   min-height: 0;
+}
+.sdb-database-body.sdb-hidden {
+  display: none;
 }
 .sdb-database-grid {
   display: flex;

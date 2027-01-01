@@ -1046,11 +1046,15 @@ and unsaved.
 **The empty last row** adds a row. Its values are saved together when the row is left,
 with defaults filling the cells not typed in. If a required cell is empty, the row
 stays, unsaved, and says which cell must be filled in. Closing the tab saves a row
-that is valid (Proposed). At 500 rows the empty row is replaced by a message.
+that is valid (Proposed). If a row can't be saved after all and another has been started,
+it waits and comes back once that one is done, so the two never mix. At 500 rows the empty row is replaced by a message.
 
 **Order and search.** Rows start in id order. Search keeps the rows with the text in any column, ignoring case.
 Rows are sorted and filtered when the sort or search changes, not after each edit, so
 a row doesn't jump away while it is being typed in (Proposed).
+
+**Switching to the list or cards and back** keeps the order, the search and anything in the grid
+that isn't saved yet; a notice says when something is waiting there.
 
 **Row ids** are stored but not shown: not in the grid, in forms, or in a block that
 says `SELECT *`. A query that names the id, or a block whose `fields:` lists it, still
@@ -1075,7 +1079,8 @@ Clicking a column heading opens a menu: **Rename**, **What it holds**, **Sort A 
 
 From the command, in the note being edited, or from a database's tab, in the note
 last edited. With no note open, the block is copied to the clipboard and a notice says
-so (Proposed). The dialog asks for:
+so (Proposed). From a tab the block goes after the line the cursor was on, replacing nothing, and never
+inside the note's properties or another block. The dialog asks for:
 
 1. The database, if it isn't already known, and the table if there are several.
 2. Table, list or cards.

@@ -55,6 +55,8 @@ class SdbDatabaseView extends FileView {
     this.register(this.plugin.registry.onChange((name) => {
       if (name === this.dbName) this.follow();
     }));
+    // Quitting waits for what is being typed to be saved.
+    this.registerEvent(this.app.workspace.on('quit', (tasks) => tasks.addPromise(this.flush())));
   }
 
   async onLoadFile() {
@@ -77,11 +79,19 @@ class SdbDatabaseView extends FileView {
     return this.grid ? this.grid.flush() : Promise.resolve();
   }
 
-  // Unloading the grid saves what is being typed in it.
-  clear() {
+  // Unloading the grid saves what is being typed in it. keep: the grid stays, with what has been typed in it, and only
+  // what is around it goes.
+  clear(keep) {
+    if (keep) {
+      for (const el of [...this.contentEl.childNodes]) if (el !== this.gridEl) el.remove();
+      this.model = null;
+      this.title = null;
+      return;
+    }
     if (this.child) this.removeChild(this.child);
     this.child = null;
     this.grid = null;
+    this.gridEl = null;
     this.model = null;
     this.title = null;
     this.contentEl.empty();
@@ -120,7 +130,8 @@ class SdbDatabaseView extends FileView {
     if (run !== this.drawing) return;
     // A file renamed while its grid is open: what is being typed goes to it under its new name.
     if (this.grid && name && name !== this.dbName) this.grid.rename(name);
-    this.clear();
+    const t = this.grid && got && got.ok && !got.db.problems.some((p) => p.kind === 'parse') ? got.db.tables.get(this.grid.tableName) : null;
+    this.clear(!!t && this.grid.tableName === this.table);
     this.shown = null;
     this.dbName = name;
     this.contentEl.addClass('sdb-database');
@@ -139,13 +150,16 @@ class SdbDatabaseView extends FileView {
       el.createDiv({ cls: 'sdb-error', text: `${name} can't be read: ${sdbProblemText(parse)}` });
       return;
     }
-    if (db.status === 'readonly') sdbReadOnlyBanner(el, this.plugin, this.dbName, name, db);
     const choice = sdbOpeningChoice(db, sdbAdvanced(this.plugin));
-    if (choice.empty) {
+    // What goes above the grid is drawn before it, when the grid is already there.
+    const top = el.createDiv({ cls: 'sdb-database-top' });
+    if (this.gridEl) el.insertBefore(top, this.gridEl);
+    if (db.status === 'readonly') sdbReadOnlyBanner(top, this.plugin, this.dbName, name, db);
+    if (!this.grid && choice.empty) {
       this.drawEmpty(db);
       return;
     }
-    if (choice.query && !this.allRows) {
+    if (!this.grid && choice.query && !this.allRows) {
       this.drawQuery(choice.query);
       return;
     }
@@ -155,10 +169,11 @@ class SdbDatabaseView extends FileView {
     }
     this.title = sdbTableLabel(db.tables.get(this.table));
     this.shown = this.shell(db);
-    this.bar = sdbDrawDatabaseBar(el, this, db);
-    this.body = el.createDiv({ cls: `sdb-database-body${this.mode === 'grid' ? ' sdb-database-grid' : ''}` });
+    this.bar = sdbDrawDatabaseBar(top, this, db);
+    if (this.gridEl) this.gridEl.toggleClass('sdb-hidden', this.mode !== 'grid');
     if (this.mode === 'grid') this.drawGrid(db);
     else {
+      this.body = el.createDiv({ cls: 'sdb-database-body' });
       this.model = new SdbGridModel(this.table, { dateFormat: this.plugin.settings.dateFormat });
       this.drawRows(db);
     }
@@ -184,7 +199,12 @@ class SdbDatabaseView extends FileView {
   }
 
   drawGrid(db) {
-    const grid = new SdbGrid(this.plugin, this.body, {
+    if (this.grid) {
+      this.orderGrid();
+      return;
+    }
+    this.gridEl = this.contentEl.createDiv({ cls: 'sdb-database-body sdb-database-grid' });
+    const grid = new SdbGrid(this.plugin, this.gridEl, {
       dbName: this.dbName,
       tableName: this.table,
       onHeading: (field, e) => sdbOpenColumnMenu(this.plugin, e, { dbName: this.dbName, tableName: this.table, field, grid }),
@@ -194,8 +214,16 @@ class SdbDatabaseView extends FileView {
     this.grid = grid;
     this.child = this.addChild(grid);
     grid.draw(db);
-    if (this.sort && grid.model.info.has(this.sort.field)) grid.setSort(this.sort.field, this.sort.desc);
-    if (this.search !== '') grid.setSearch(this.search);
+    this.orderGrid();
+  }
+
+  // The order and search chosen while the list or cards showed.
+  orderGrid() {
+    const { model } = this.grid;
+    const s = this.sort;
+    if (s && model.info.has(s.field) && JSON.stringify(s) !== JSON.stringify(model.sort)) this.grid.setSort(s.field, s.desc);
+    if (this.search.trim().toLowerCase() !== model.search) this.grid.setSearch(this.search);
+    this.sort = null;
   }
 
   async addColumn(grid) {
@@ -239,15 +267,21 @@ class SdbDatabaseView extends FileView {
     sdbRestoreFocus(body, key);
   }
 
-  /** Show the rows as a grid, list or cards. The search and the order stay. */
-  show(mode) {
-    this.sort = this.grid ? this.grid.model.sort : this.sort;
+  /** Show the rows as a grid, list or cards. The search, the order and anything not saved yet in the grid stay. */
+  async show(mode) {
+    if (this.grid && this.mode === 'grid') {
+      this.sort = this.grid.model.sort;
+      await this.flush();
+      const why = mode === 'grid' ? null : this.grid.unsaved();
+      if (why) new Notice(`Something in the grid isn't saved yet, and waits there. ${why}`);
+    }
     this.mode = mode;
     return this.draw();
   }
 
   async chooseTable(name) {
     await this.flush();
+    this.clear();
     this.table = name;
     this.sort = null;
     this.search = '';
@@ -257,7 +291,7 @@ class SdbDatabaseView extends FileView {
   async setSearch(text) {
     if (text === this.search) return;
     this.search = text;
-    if (this.grid) this.grid.setSearch(text);
+    if (this.grid && this.mode === 'grid') this.grid.setSearch(text);
     else if (this.model) {
       const got = await this.plugin.registry.get(this.dbName);
       if (got.ok && this.model) this.drawRows(got.db);
