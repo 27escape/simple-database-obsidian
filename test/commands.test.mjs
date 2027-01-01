@@ -10,7 +10,7 @@ const settle = () => new Promise((r) => setTimeout(r, 10));
 
 async function setup(data) {
   const { app } = fakeApp({ 'Databases/library.sdb': lib });
-  if (data) app.pluginData = data;
+  app.pluginData = { showAdvanced: true, ...data };
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.views = p.views;
@@ -73,7 +73,7 @@ test('running a quick entry command opens the form', async () => {
 
 test('ribbon', async () => {
   const { app, p } = await setup({ defaultDatabase: 'library' });
-  assert.deepEqual(plain(p.ribbon.map((r) => [r.icon, r.title])), [['database', 'Open default database']]);
+  assert.deepEqual(plain(p.ribbon.map((r) => [r.icon, r.title])), [['database', 'Simple DB']]);
   p.ribbon[0].cb();
   await settle();
   assert.equal(kind(app, 'SdbRowFormModal').length, 0);
@@ -101,7 +101,7 @@ test('insert on a line with text', () => {
 test('insert query block command', async () => {
   const { app, p } = await setup();
   const ed = fakeEditor('', 0);
-  cmd(p, 'insert-query-block').editorCallback(ed);
+  cmd(p, 'insert-query-block').editorCheckCallback(false, ed);
   choose(picker(app), 'library');
   await settle();
   const m = picker(app);
@@ -114,7 +114,7 @@ test('insert query block command', async () => {
 test('insert query block on an empty database', async () => {
   const { app, p } = await setup();
   await app.vault.create('Databases/empty.sdb', 'version: 1\n\ntables: {}\n');
-  cmd(p, 'insert-query-block').editorCallback(fakeEditor('', 0));
+  cmd(p, 'insert-query-block').editorCheckCallback(false, fakeEditor('', 0));
   choose(picker(app), 'empty');
   await settle();
   assert.deepEqual(notices, ['empty has no tables yet']);
@@ -123,7 +123,7 @@ test('insert query block on an empty database', async () => {
 
 test('edit schema, browse table and validate commands', async () => {
   const { app, p } = await setup();
-  cmd(p, 'edit-schema').callback();
+  cmd(p, 'edit-schema').checkCallback(false);
   choose(picker(app), 'library');
   await settle();
   assert.equal(kind(app, 'SdbSchemaModal')[0].current, 'books');
@@ -147,8 +147,26 @@ test('edit schema, browse table and validate commands', async () => {
 test("insert query block on a file that can't be read says so", async () => {
   const { app, p } = await setup();
   await app.vault.create('Databases/broken.sdb', 'tables: [\n');
-  cmd(p, 'insert-query-block').editorCallback(fakeEditor('', 0));
+  cmd(p, 'insert-query-block').editorCheckCallback(false, fakeEditor('', 0));
   choose(picker(app), 'broken');
   await settle();
   assert.match(notices[0], /^broken\.sdb can't be read: /);
+});
+
+test('advanced commands come and go with the setting, without a reload', async () => {
+  const { p } = await setup({ showAdvanced: false });
+  const ids = ['edit-schema', 'download-web-images', 'open-default-database', 'add-row-library'];
+  const seen = () => ids.map((id) => cmd(p, id).checkCallback(true)).concat(cmd(p, 'insert-query-block').editorCheckCallback(true, fakeEditor('', 0)));
+  assert.deepEqual(plain(seen()), [false, false, false, false, false]);
+  await p.updateSettings({ showAdvanced: true });
+  assert.deepEqual(plain(seen()), [true, true, true, true, true]);
+  for (const id of ['new-database', 'open-database-list', 'import-csv', 'export-table-csv', 'validate-database']) assert.ok(cmd(p, id).callback, id);
+});
+
+test('the sidebar button opens the database list while advanced features are off', async () => {
+  const { app, p } = await setup({ showAdvanced: false, defaultDatabase: 'library' });
+  p.ribbon[0].cb();
+  await settle();
+  assert.ok(picker(app));
+  assert.equal(app.leaves.length, 0);
 });

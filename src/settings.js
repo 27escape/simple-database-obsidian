@@ -3,8 +3,7 @@
 
 const SDB_DEFAULT_SETTINGS = {
   databaseFolder: 'Databases/',
-  keepBackup: true,
-  warnOnConflict: true,
+  showAdvanced: false,
   cardFallbackColumns: 5,
   rowsPerPage: 50,
   dateFormat: 'YYYY-MM-DD',
@@ -78,4 +77,9 @@ function sdbCopySettings(settings) {
 function sdbFolderOf(settings) {
   const n = sdbNormaliseFolder(settings.databaseFolder);
   return n.ok ? n.folder : 'Databases';
+}
+
+/** Whether advanced features are shown (SPEC §14.1). It decides which buttons, commands and settings show, nothing else. */
+function sdbAdvanced(plugin) {
+  return plugin.settings.showAdvanced === true;
 }

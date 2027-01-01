@@ -12388,14 +12388,14 @@ class SdbSchemaModal extends Modal {
 }
 /* @src src/ui/picker.js */
 // The pick list (DESIGN §11): one modal for choosing a database, a table or a saved query. Typing filters; Enter runs
-// the main action on the highlighted row, Shift+Enter browses and Mod+Enter edits the schema, when those are given.
-// Rows also carry small Browse and Edit schema buttons, for phones, which have no Shift key. A plain Modal, not
+// the main action on the highlighted row, Shift+Enter opens its tab and Mod+Enter edits the schema, when those are given.
+// Rows also carry small Open and Edit schema buttons, for phones, which have no Shift key. A plain Modal, not
 // SuggestModal, because the extra keys need the highlighted item, which SuggestModal doesn't expose.
 
 class SdbPickModal extends Modal {
   /**
    * opts: { title, placeholder, items: [{ label, detail?, warning?, value }],
-   *         actions: { primary, browse?, schema? }, empty, primaryHint? }
+   *         actions: { primary, open?, schema? }, empty, primaryHint? }
    */
   constructor(app, opts) {
     super(app);
@@ -12424,7 +12424,7 @@ class SdbPickModal extends Modal {
 
   helpText() {
     const parts = [`↵ ${this.opts.primaryHint || 'choose'}`];
-    if (this.actions.browse) parts.push('shift ↵ browse');
+    if (this.actions.open) parts.push('shift ↵ open');
     if (this.actions.schema) parts.push('ctrl/cmd ↵ edit schema');
     return parts.join(' · ');
   }
@@ -12452,9 +12452,9 @@ class SdbPickModal extends Modal {
       if (it.detail) text.createDiv({ cls: 'sdb-pick-detail', text: it.detail });
       if (it.warning) text.createDiv({ cls: 'sdb-pick-warning', text: it.warning });
       row.addEventListener('click', () => this.run('primary', it));
-      for (const [name, label] of [['browse', 'Browse table'], ['schema', 'Edit schema']]) {
+      for (const [name, label] of [['open', 'Open database'], ['schema', 'Edit schema']]) {
         if (!this.actions[name]) continue;
-        const b = row.createEl('button', { cls: `sdb-pick-${name}`, text: name === 'browse' ? 'Browse' : 'Schema', attr: { 'aria-label': label } });
+        const b = row.createEl('button', { cls: `sdb-pick-${name}`, text: name === 'open' ? 'Open' : 'Schema', attr: { 'aria-label': label } });
         b.addEventListener('click', (e) => {
           e.stopPropagation();
           this.run(name, it);
@@ -12492,7 +12492,7 @@ class SdbPickModal extends Modal {
       e.preventDefault();
       const it = this.shown[this.selected];
       if (!it) return;
-      const name = e.shiftKey ? 'browse' : e.ctrlKey || e.metaKey ? 'schema' : 'primary';
+      const name = e.shiftKey ? 'open' : e.ctrlKey || e.metaKey ? 'schema' : 'primary';
       this.run(name, it);
     }
   }
@@ -12882,8 +12882,7 @@ async function sdbImportCsvFrom(plugin, path) {
 
 const SDB_DEFAULT_SETTINGS = {
   databaseFolder: 'Databases/',
-  keepBackup: true,
-  warnOnConflict: true,
+  showAdvanced: false,
   cardFallbackColumns: 5,
   rowsPerPage: 50,
   dateFormat: 'YYYY-MM-DD',
@@ -12958,6 +12957,11 @@ function sdbFolderOf(settings) {
   const n = sdbNormaliseFolder(settings.databaseFolder);
   return n.ok ? n.folder : 'Databases';
 }
+
+/** Whether advanced features are shown (SPEC §14.1). It decides which buttons, commands and settings show, nothing else. */
+function sdbAdvanced(plugin) {
+  return plugin.settings.showAdvanced === true;
+}
 /* @src src/settings-tab.js */
 // The settings tab (SPEC §10). Typed values are checked with sdbCheckSetting and saved on change (blur or Enter), not
 // per keystroke, so a half-typed folder is never indexed; only the found-file count follows the typing. The image
@@ -13013,27 +13017,37 @@ class SdbSettingTab extends PluginSettingTab {
       count.setText(n.ok ? sdbFileCountText(sdbCountDatabaseFiles(this.app, n.folder)) : n.message);
     });
 
-    new Setting(el).setName('Keep a .bak before each save')
-      .setDesc('The .bak file is a single copy of the file before the last save.')
-      .addToggle((t) => t.setValue(s.keepBackup).onChange((v) => plugin.updateSettings({ keepBackup: v })));
-    new Setting(el).setName('Warn before saving if the file changed on disk')
-      .addToggle((t) => t.setValue(s.warnOnConflict).onChange((v) => plugin.updateSettings({ warnOnConflict: v })));
-    checked(new Setting(el).setName('Rows per page'), 'rowsPerPage', String(s.rowsPerPage));
+    checked(new Setting(el).setName('Date display format').setDesc('Such as YYYY-MM-DD or DD/MM/YYYY.'), 'dateFormat', s.dateFormat);
+    new Setting(el).setName('Block images from the web')
+      .setDesc('Each web image tells its website when the note is opened.')
+      .addToggle((t) => t.setValue(s.blockWebImages).onChange((v) => plugin.updateSettings({ blockWebImages: v })));
+    new Setting(el).setName('Show advanced features')
+      .setDesc('Show the schema editor, several tables, saved queries, templates and more. These are experimental.')
+      .addToggle((t) => t.setValue(s.showAdvanced).onChange(async (v) => {
+        await plugin.updateSettings({ showAdvanced: v });
+        this.display();
+      }));
+    if (sdbAdvanced(plugin)) this.displayAdvanced(el, checked);
+
+    el.createEl('p', { cls: 'setting-item-description sdb-setting-note', text: 'Comments in database files are not kept when Simple DB saves them.' });
+  }
+
+  // The settings shown only with advanced features on (SPEC §10).
+  displayAdvanced(el, checked) {
+    const plugin = this.plugin;
+    const s = plugin.settings;
     checked(new Setting(el).setName('Mobile card fallback above N columns').setDesc('On a phone, a table with more columns shows as cards.'),
       'cardFallbackColumns', String(s.cardFallbackColumns));
-    checked(new Setting(el).setName('Date display format').setDesc('Such as YYYY-MM-DD or DD/MM/YYYY.'), 'dateFormat', s.dateFormat);
+    checked(new Setting(el).setName('Rows per page'), 'rowsPerPage', String(s.rowsPerPage));
 
     new Setting(el).setName('Download and store images from URLs')
       .setDesc('After a row is saved, its web images are saved in the vault and the field links to the file.')
       .addToggle((t) => t.setValue(s.downloadImages).onChange((v) => plugin.updateSettings({ downloadImages: v })));
     checked(new Setting(el).setName('Attachments folder for stored images').setDesc("Empty means Obsidian's attachment folder."),
       'attachmentFolder', s.attachmentFolder);
-    new Setting(el).setName('Block images from the web')
-      .setDesc('Each web image tells its website when the note is opened.')
-      .addToggle((t) => t.setValue(s.blockWebImages).onChange((v) => plugin.updateSettings({ blockWebImages: v })));
 
     const names = plugin.registry.list().map((d) => d.name);
-    new Setting(el).setName('Default database').setDesc('Open default database and the ribbon button use it; a note\'s simpledb property overrides it.')
+    new Setting(el).setName('Default database').setDesc('Open default database and the sidebar button use it; a note\'s simpledb property overrides it.')
       .addDropdown((d) => {
         d.addOption('', 'None');
         for (const n of names) d.addOption(n, n);
@@ -13051,8 +13065,6 @@ class SdbSettingTab extends PluginSettingTab {
         return plugin.updateSettings({ hiddenQuickEntry: hidden });
       }));
     }
-
-    el.createEl('p', { cls: 'setting-item-description sdb-setting-note', text: 'Comments in database files are not kept when Simple DB saves them.' });
   }
 }
 /* @src src/registry.js */
@@ -13294,7 +13306,7 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
     const onDisk = sdbParse(disk, name, path).problems.find((p) => p.kind === 'parse');
     if (onDisk) return sdbSaveFail('unreadable', `${file} can't be read on disk, so it wasn't overwritten: ${sdbProblemText(onDisk)}`);
   }
-  if (settings.warnOnConflict && !options.force && sdbHash(disk) !== db.sourceHash) {
+  if (!options.force && sdbHash(disk) !== db.sourceHash) {
     return sdbSaveFail('conflict', `${file} changed on disk since it was loaded`);
   }
   if (text === disk) {
@@ -13302,7 +13314,7 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
     return { ok: true, db: next };
   }
   try {
-    if (settings.keepBackup) await vault.adapter.write(`${path}.bak`, disk);
+    await vault.adapter.write(`${path}.bak`, disk);
     // Stored first, so the modify event this write causes matches the cache by hash and is ignored.
     registry.store(path, text, next);
     registry.noteOwnWrite(path, text);
@@ -13659,7 +13671,7 @@ function sdbSyncQuickEntry(plugin) {
       id: `add-row-${name}`,
       name: `Add row to ${name}`,
       checkCallback: (checking) => {
-        if (hidden().includes(name)) return false;
+        if (!sdbAdvanced(plugin) || hidden().includes(name)) return false;
         if (!checking) sdbOpenEntry(plugin, name);
         return true;
       },
@@ -13717,6 +13729,19 @@ async function sdbDownloadWebImagesFor(plugin, name) {
   }).open();
 }
 
+/** Register a command that shows only with advanced features on (SPEC §14.1), without needing a reload. */
+function sdbAdvancedCommand(plugin, { id, name, run }) {
+  plugin.addCommand({
+    id,
+    name,
+    checkCallback: (checking) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) run();
+      return true;
+    },
+  });
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
@@ -13730,10 +13755,10 @@ function sdbRegisterCommands(plugin) {
       return null;
     }).open(),
   });
-  plugin.addCommand({
+  sdbAdvancedCommand(plugin, {
     id: 'edit-schema',
     name: 'Edit schema',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'browse-table',
@@ -13752,12 +13777,16 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'insert-query-block',
     name: 'Insert query block',
-    editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+    editorCheckCallback: (checking, editor) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) sdbInsertQueryCommand(plugin, editor);
+      return true;
+    },
   });
-  plugin.addCommand({
+  sdbAdvancedCommand(plugin, {
     id: 'download-web-images',
     name: 'Download web images',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'export-table-csv',
@@ -13770,7 +13799,7 @@ function sdbRegisterCommands(plugin) {
   });
   plugin.addCommand({ id: 'import-csv', name: 'Import CSV into table', callback: () => sdbImportCsvCommand(plugin) });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
-  plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
+  sdbAdvancedCommand(plugin, { id: 'open-default-database', name: 'Open default database', run: () => sdbOpenDefault(plugin) });
 }
 /* @src src/quick-entry.js */
 // Opening a database from anywhere (SPEC §10, DESIGN §11): the database list, quick entry (the row form for the
@@ -13804,10 +13833,10 @@ function sdbDatabaseItems(registry) {
   });
 }
 
-/** Open the pick list of databases. opts: { title, primaryHint, primary, browse?, schema? }. */
+/** Open the pick list of databases. opts: { title, primaryHint, primary, open?, schema? }. */
 function sdbChooseDatabase(plugin, opts) {
   const actions = { primary: opts.primary };
-  if (opts.browse) actions.browse = opts.browse;
+  if (opts.open) actions.open = opts.open;
   if (opts.schema) actions.schema = opts.schema;
   const m = new SdbPickModal(plugin.app, {
     title: opts.title,
@@ -13845,7 +13874,7 @@ async function sdbWithTable(plugin, dbName, options, then) {
   if (!db) return;
   const names = [...db.tables.keys()];
   if (names.length === 0) {
-    new Notice(`${dbName} has no tables yet; add one with Edit schema`);
+    new Notice(sdbAdvanced(plugin) ? `${dbName} has no tables yet; add one with Edit schema` : `${dbName} has no columns yet; open it to add one`);
     return;
   }
   if (options.preferDefault && typeof db.defaultTable === 'string' && db.tables.has(db.defaultTable)) {
@@ -13870,24 +13899,25 @@ function sdbOpenEntry(plugin, dbName) {
   return sdbWithTable(plugin, dbName, { preferDefault: true }, (t) => plugin.openRowForm(dbName, t, null));
 }
 
-/** Browse the database's default table (or a chosen one). */
-function sdbBrowse(plugin, dbName) {
-  return sdbWithTable(plugin, dbName, { preferDefault: true }, (t) => plugin.openBrowse(dbName, t));
-}
-
 /** Edit schema for a database, on its default table. */
 async function sdbOpenSchemaFor(plugin, dbName) {
   const db = await sdbGetOrNotice(plugin, dbName);
   if (db) plugin.openSchema(dbName, db.defaultTable);
 }
 
-/** The database list: Enter adds a row, Shift+Enter browses, Mod+Enter edits the schema. */
+/**
+ * The database list: Enter opens the database. With advanced features on, Enter adds a row, Shift+Enter opens the
+ * database and Mod+Enter edits the schema.
+ */
 function sdbOpenDatabaseList(plugin) {
+  if (!sdbAdvanced(plugin)) {
+    return sdbChooseDatabase(plugin, { title: 'Open database', primaryHint: 'open', primary: (name) => sdbOpenDatabase(plugin, name) });
+  }
   return sdbChooseDatabase(plugin, {
     title: 'Open database',
     primaryHint: 'add a row',
     primary: (name) => sdbOpenEntry(plugin, name),
-    browse: (name) => sdbBrowse(plugin, name),
+    open: (name) => sdbOpenDatabase(plugin, name),
     schema: (name) => sdbOpenSchemaFor(plugin, name),
   });
 }
@@ -14167,7 +14197,7 @@ class SimpleDbPlugin extends Plugin {
     this.registerView(SDB_DATABASE_VIEW, (leaf) => new SdbDatabaseView(leaf, this));
     this.registerExtensions(['sdb'], SDB_DATABASE_VIEW);
     sdbRegisterCommands(this);
-    this.addRibbonIcon('database', 'Open default database', () => sdbOpenDefault(this));
+    this.addRibbonIcon('database', 'Simple DB', () => (sdbAdvanced(this) ? sdbOpenDefault(this) : sdbOpenDatabaseList(this)));
     this.addSettingTab(new SdbSettingTab(this.app, this));
   }
 

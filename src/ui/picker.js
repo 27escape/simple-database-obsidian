@@ -1,12 +1,12 @@
 // The pick list (DESIGN §11): one modal for choosing a database, a table or a saved query. Typing filters; Enter runs
-// the main action on the highlighted row, Shift+Enter browses and Mod+Enter edits the schema, when those are given.
-// Rows also carry small Browse and Edit schema buttons, for phones, which have no Shift key. A plain Modal, not
+// the main action on the highlighted row, Shift+Enter opens its tab and Mod+Enter edits the schema, when those are given.
+// Rows also carry small Open and Edit schema buttons, for phones, which have no Shift key. A plain Modal, not
 // SuggestModal, because the extra keys need the highlighted item, which SuggestModal doesn't expose.
 
 class SdbPickModal extends Modal {
   /**
    * opts: { title, placeholder, items: [{ label, detail?, warning?, value }],
-   *         actions: { primary, browse?, schema? }, empty, primaryHint? }
+   *         actions: { primary, open?, schema? }, empty, primaryHint? }
    */
   constructor(app, opts) {
     super(app);
@@ -35,7 +35,7 @@ class SdbPickModal extends Modal {
 
   helpText() {
     const parts = [`↵ ${this.opts.primaryHint || 'choose'}`];
-    if (this.actions.browse) parts.push('shift ↵ browse');
+    if (this.actions.open) parts.push('shift ↵ open');
     if (this.actions.schema) parts.push('ctrl/cmd ↵ edit schema');
     return parts.join(' · ');
   }
@@ -63,9 +63,9 @@ class SdbPickModal extends Modal {
       if (it.detail) text.createDiv({ cls: 'sdb-pick-detail', text: it.detail });
       if (it.warning) text.createDiv({ cls: 'sdb-pick-warning', text: it.warning });
       row.addEventListener('click', () => this.run('primary', it));
-      for (const [name, label] of [['browse', 'Browse table'], ['schema', 'Edit schema']]) {
+      for (const [name, label] of [['open', 'Open database'], ['schema', 'Edit schema']]) {
         if (!this.actions[name]) continue;
-        const b = row.createEl('button', { cls: `sdb-pick-${name}`, text: name === 'browse' ? 'Browse' : 'Schema', attr: { 'aria-label': label } });
+        const b = row.createEl('button', { cls: `sdb-pick-${name}`, text: name === 'open' ? 'Open' : 'Schema', attr: { 'aria-label': label } });
         b.addEventListener('click', (e) => {
           e.stopPropagation();
           this.run(name, it);
@@ -103,7 +103,7 @@ class SdbPickModal extends Modal {
       e.preventDefault();
       const it = this.shown[this.selected];
       if (!it) return;
-      const name = e.shiftKey ? 'browse' : e.ctrlKey || e.metaKey ? 'schema' : 'primary';
+      const name = e.shiftKey ? 'open' : e.ctrlKey || e.metaKey ? 'schema' : 'primary';
       this.run(name, it);
     }
   }

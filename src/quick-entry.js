@@ -29,10 +29,10 @@ function sdbDatabaseItems(registry) {
   });
 }
 
-/** Open the pick list of databases. opts: { title, primaryHint, primary, browse?, schema? }. */
+/** Open the pick list of databases. opts: { title, primaryHint, primary, open?, schema? }. */
 function sdbChooseDatabase(plugin, opts) {
   const actions = { primary: opts.primary };
-  if (opts.browse) actions.browse = opts.browse;
+  if (opts.open) actions.open = opts.open;
   if (opts.schema) actions.schema = opts.schema;
   const m = new SdbPickModal(plugin.app, {
     title: opts.title,
@@ -70,7 +70,7 @@ async function sdbWithTable(plugin, dbName, options, then) {
   if (!db) return;
   const names = [...db.tables.keys()];
   if (names.length === 0) {
-    new Notice(`${dbName} has no tables yet; add one with Edit schema`);
+    new Notice(sdbAdvanced(plugin) ? `${dbName} has no tables yet; add one with Edit schema` : `${dbName} has no columns yet; open it to add one`);
     return;
   }
   if (options.preferDefault && typeof db.defaultTable === 'string' && db.tables.has(db.defaultTable)) {
@@ -95,24 +95,25 @@ function sdbOpenEntry(plugin, dbName) {
   return sdbWithTable(plugin, dbName, { preferDefault: true }, (t) => plugin.openRowForm(dbName, t, null));
 }
 
-/** Browse the database's default table (or a chosen one). */
-function sdbBrowse(plugin, dbName) {
-  return sdbWithTable(plugin, dbName, { preferDefault: true }, (t) => plugin.openBrowse(dbName, t));
-}
-
 /** Edit schema for a database, on its default table. */
 async function sdbOpenSchemaFor(plugin, dbName) {
   const db = await sdbGetOrNotice(plugin, dbName);
   if (db) plugin.openSchema(dbName, db.defaultTable);
 }
 
-/** The database list: Enter adds a row, Shift+Enter browses, Mod+Enter edits the schema. */
+/**
+ * The database list: Enter opens the database. With advanced features on, Enter adds a row, Shift+Enter opens the
+ * database and Mod+Enter edits the schema.
+ */
 function sdbOpenDatabaseList(plugin) {
+  if (!sdbAdvanced(plugin)) {
+    return sdbChooseDatabase(plugin, { title: 'Open database', primaryHint: 'open', primary: (name) => sdbOpenDatabase(plugin, name) });
+  }
   return sdbChooseDatabase(plugin, {
     title: 'Open database',
     primaryHint: 'add a row',
     primary: (name) => sdbOpenEntry(plugin, name),
-    browse: (name) => sdbBrowse(plugin, name),
+    open: (name) => sdbOpenDatabase(plugin, name),
     schema: (name) => sdbOpenSchemaFor(plugin, name),
   });
 }

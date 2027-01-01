@@ -115,8 +115,8 @@ test('a renamed file redraws under its new name', async () => {
   assert.match(blockOf(view).source, /^db: books\n/);
 });
 test('the sidebar button opens the default database in one tab', async () => {
-  const { app, p } = await setup({ 'Databases/library.sdb': golden }, { defaultDatabase: 'library' });
-  assert.equal(p.ribbon[0].title, 'Open default database');
+  const { app, p } = await setup({ 'Databases/library.sdb': golden }, { defaultDatabase: 'library', showAdvanced: true });
+  assert.equal(p.ribbon[0].title, 'Simple DB');
   await p.ribbon[0].cb();
   await sdbOpenDefault(p);
   const leaves = app.workspace.getLeavesOfType('sdb-database');

@@ -124,7 +124,7 @@ function sdbSyncQuickEntry(plugin) {
       id: `add-row-${name}`,
       name: `Add row to ${name}`,
       checkCallback: (checking) => {
-        if (hidden().includes(name)) return false;
+        if (!sdbAdvanced(plugin) || hidden().includes(name)) return false;
         if (!checking) sdbOpenEntry(plugin, name);
         return true;
       },
@@ -182,6 +182,19 @@ async function sdbDownloadWebImagesFor(plugin, name) {
   }).open();
 }
 
+/** Register a command that shows only with advanced features on (SPEC §14.1), without needing a reload. */
+function sdbAdvancedCommand(plugin, { id, name, run }) {
+  plugin.addCommand({
+    id,
+    name,
+    checkCallback: (checking) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) run();
+      return true;
+    },
+  });
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
@@ -195,10 +208,10 @@ function sdbRegisterCommands(plugin) {
       return null;
     }).open(),
   });
-  plugin.addCommand({
+  sdbAdvancedCommand(plugin, {
     id: 'edit-schema',
     name: 'Edit schema',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'browse-table',
@@ -217,12 +230,16 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'insert-query-block',
     name: 'Insert query block',
-    editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+    editorCheckCallback: (checking, editor) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) sdbInsertQueryCommand(plugin, editor);
+      return true;
+    },
   });
-  plugin.addCommand({
+  sdbAdvancedCommand(plugin, {
     id: 'download-web-images',
     name: 'Download web images',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'export-table-csv',
@@ -235,5 +252,5 @@ function sdbRegisterCommands(plugin) {
   });
   plugin.addCommand({ id: 'import-csv', name: 'Import CSV into table', callback: () => sdbImportCsvCommand(plugin) });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
-  plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
+  sdbAdvancedCommand(plugin, { id: 'open-default-database', name: 'Open default database', run: () => sdbOpenDefault(plugin) });
 }

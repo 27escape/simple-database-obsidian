@@ -13,7 +13,7 @@ function open(opts = {}) {
   const { app } = fakeApp();
   const calls = [];
   const rec = (name) => (v) => calls.push([name, v]);
-  const actions = opts.actions || { primary: rec('primary'), browse: rec('browse'), schema: rec('schema') };
+  const actions = opts.actions || { primary: rec('primary'), open: rec('open'), schema: rec('schema') };
   const m = new SdbPickModal(app, { title: 'Open database', placeholder: 'Database', items: opts.items || items, actions, empty: 'No databases yet', primaryHint: 'add a row' });
   m.open();
   const input = find(m.contentEl, 'input');
@@ -40,7 +40,7 @@ test('Enter, Shift+Enter and Mod+Enter run their actions on the highlighted item
   dispatch(t.input, 'keydown', { key: 'ArrowDown' });
   assert.ok(findAll(t.m.contentEl, '.sdb-pick-row')[1].hasClass('is-selected'));
   dispatch(t.input, 'keydown', { key: 'Enter', shiftKey: true });
-  assert.deepEqual(t.calls, [['browse', 'v2']]);
+  assert.deepEqual(t.calls, [['open', 'v2']]);
   assert.equal(t.app.modals.length, 0);
 
   t = open();
@@ -59,7 +59,7 @@ test('row buttons work on touch', () => {
   const row = findAll(t.m.contentEl, '.sdb-pick-row')[0];
   const b = find(row, 'button.sdb-pick-schema');
   assert.equal(b.getAttr('aria-label'), 'Edit schema');
-  assert.equal(find(row, 'button.sdb-pick-browse').getAttr('aria-label'), 'Browse table');
+  assert.equal(find(row, 'button.sdb-pick-open').getAttr('aria-label'), 'Open database');
   click(b);
   assert.deepEqual(t.calls, [['schema', 'v1']]);
   assert.equal(t.app.modals.length, 0);
@@ -74,7 +74,7 @@ test('clicking a row runs primary', () => {
 test('actions not given have no buttons and no hint', () => {
   const calls = [];
   const t = open({ actions: { primary: (v) => calls.push(v) } });
-  assert.equal(find(t.m.contentEl, '.sdb-pick-browse'), null);
+  assert.equal(find(t.m.contentEl, '.sdb-pick-open'), null);
   assert.equal(find(t.m.contentEl, '.sdb-pick-schema'), null);
   const help = textOf(find(t.m.contentEl, '.sdb-pick-help'));
   assert.ok(!help.includes('shift'), help);
@@ -85,7 +85,7 @@ test('actions not given have no buttons and no hint', () => {
 
 test('the help lists the keys for every action given', () => {
   const t = open();
-  assert.equal(textOf(find(t.m.contentEl, '.sdb-pick-help')), '↵ add a row · shift ↵ browse · ctrl/cmd ↵ edit schema');
+  assert.equal(textOf(find(t.m.contentEl, '.sdb-pick-help')), '↵ add a row · shift ↵ open · ctrl/cmd ↵ edit schema');
 });
 
 test('detail and warning show in smaller text', () => {

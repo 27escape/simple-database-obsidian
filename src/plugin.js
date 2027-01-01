@@ -27,7 +27,7 @@ class SimpleDbPlugin extends Plugin {
     this.registerView(SDB_DATABASE_VIEW, (leaf) => new SdbDatabaseView(leaf, this));
     this.registerExtensions(['sdb'], SDB_DATABASE_VIEW);
     sdbRegisterCommands(this);
-    this.addRibbonIcon('database', 'Open default database', () => sdbOpenDefault(this));
+    this.addRibbonIcon('database', 'Simple DB', () => (sdbAdvanced(this) ? sdbOpenDefault(this) : sdbOpenDatabaseList(this)));
     this.addSettingTab(new SdbSettingTab(this.app, this));
   }
 

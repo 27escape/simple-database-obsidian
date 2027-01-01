@@ -52,27 +52,37 @@ class SdbSettingTab extends PluginSettingTab {
       count.setText(n.ok ? sdbFileCountText(sdbCountDatabaseFiles(this.app, n.folder)) : n.message);
     });
 
-    new Setting(el).setName('Keep a .bak before each save')
-      .setDesc('The .bak file is a single copy of the file before the last save.')
-      .addToggle((t) => t.setValue(s.keepBackup).onChange((v) => plugin.updateSettings({ keepBackup: v })));
-    new Setting(el).setName('Warn before saving if the file changed on disk')
-      .addToggle((t) => t.setValue(s.warnOnConflict).onChange((v) => plugin.updateSettings({ warnOnConflict: v })));
-    checked(new Setting(el).setName('Rows per page'), 'rowsPerPage', String(s.rowsPerPage));
+    checked(new Setting(el).setName('Date display format').setDesc('Such as YYYY-MM-DD or DD/MM/YYYY.'), 'dateFormat', s.dateFormat);
+    new Setting(el).setName('Block images from the web')
+      .setDesc('Each web image tells its website when the note is opened.')
+      .addToggle((t) => t.setValue(s.blockWebImages).onChange((v) => plugin.updateSettings({ blockWebImages: v })));
+    new Setting(el).setName('Show advanced features')
+      .setDesc('Show the schema editor, several tables, saved queries, templates and more. These are experimental.')
+      .addToggle((t) => t.setValue(s.showAdvanced).onChange(async (v) => {
+        await plugin.updateSettings({ showAdvanced: v });
+        this.display();
+      }));
+    if (sdbAdvanced(plugin)) this.displayAdvanced(el, checked);
+
+    el.createEl('p', { cls: 'setting-item-description sdb-setting-note', text: 'Comments in database files are not kept when Simple DB saves them.' });
+  }
+
+  // The settings shown only with advanced features on (SPEC §10).
+  displayAdvanced(el, checked) {
+    const plugin = this.plugin;
+    const s = plugin.settings;
     checked(new Setting(el).setName('Mobile card fallback above N columns').setDesc('On a phone, a table with more columns shows as cards.'),
       'cardFallbackColumns', String(s.cardFallbackColumns));
-    checked(new Setting(el).setName('Date display format').setDesc('Such as YYYY-MM-DD or DD/MM/YYYY.'), 'dateFormat', s.dateFormat);
+    checked(new Setting(el).setName('Rows per page'), 'rowsPerPage', String(s.rowsPerPage));
 
     new Setting(el).setName('Download and store images from URLs')
       .setDesc('After a row is saved, its web images are saved in the vault and the field links to the file.')
       .addToggle((t) => t.setValue(s.downloadImages).onChange((v) => plugin.updateSettings({ downloadImages: v })));
     checked(new Setting(el).setName('Attachments folder for stored images').setDesc("Empty means Obsidian's attachment folder."),
       'attachmentFolder', s.attachmentFolder);
-    new Setting(el).setName('Block images from the web')
-      .setDesc('Each web image tells its website when the note is opened.')
-      .addToggle((t) => t.setValue(s.blockWebImages).onChange((v) => plugin.updateSettings({ blockWebImages: v })));
 
     const names = plugin.registry.list().map((d) => d.name);
-    new Setting(el).setName('Default database').setDesc('Open default database and the ribbon button use it; a note\'s simpledb property overrides it.')
+    new Setting(el).setName('Default database').setDesc('Open default database and the sidebar button use it; a note\'s simpledb property overrides it.')
       .addDropdown((d) => {
         d.addOption('', 'None');
         for (const n of names) d.addOption(n, n);
@@ -90,7 +100,5 @@ class SdbSettingTab extends PluginSettingTab {
         return plugin.updateSettings({ hiddenQuickEntry: hidden });
       }));
     }
-
-    el.createEl('p', { cls: 'setting-item-description sdb-setting-note', text: 'Comments in database files are not kept when Simple DB saves them.' });
   }
 }

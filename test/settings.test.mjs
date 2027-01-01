@@ -6,12 +6,14 @@ const { SDB_DEFAULT_SETTINGS, sdbLoadSettings, sdbFolderOf, sdbNormaliseFolder, 
 test('defaults', () => {
   assert.deepEqual(plain(sdbLoadSettings(null)), plain(SDB_DEFAULT_SETTINGS));
   assert.equal(SDB_DEFAULT_SETTINGS.databaseFolder, 'Databases/');
-  assert.equal(SDB_DEFAULT_SETTINGS.keepBackup, true);
+  assert.equal(SDB_DEFAULT_SETTINGS.showAdvanced, false);
   assert.equal(SDB_DEFAULT_SETTINGS.rowsPerPage, 50);
 });
 test('known keys of the right type are kept; others dropped', () => {
-  const s = sdbLoadSettings({ keepBackup: false, rowsPerPage: '10', colour: 'red', hiddenQuickEntry: ['library'] });
-  assert.equal(s.keepBackup, false);
+  const s = sdbLoadSettings({ blockWebImages: true, keepBackup: false, warnOnConflict: false, rowsPerPage: '10', colour: 'red', hiddenQuickEntry: ['library'] });
+  assert.equal(s.blockWebImages, true);
+  assert.equal('keepBackup' in s, false, 'the .bak is always kept');
+  assert.equal('warnOnConflict' in s, false, 'the conflict check is always on');
   assert.equal(s.rowsPerPage, 50);
   assert.equal('colour' in s, false);
   assert.deepEqual(plain(s.hiddenQuickEntry), ['library']);
@@ -37,7 +39,7 @@ test('setting checks', () => {
   assert.equal(sdbCheckSetting('cardFallbackColumns', '101').message, 'Columns must be a whole number from 1 to 100');
   assert.equal(sdbCheckSetting('dateFormat', '  ').message, 'Enter a date format, such as YYYY-MM-DD');
   assert.deepEqual(plain(sdbCheckSetting('databaseFolder', './Work//')), { ok: true, value: 'Work/' });
-  assert.deepEqual(plain(sdbCheckSetting('keepBackup', false)), { ok: true, value: false });
+  assert.deepEqual(plain(sdbCheckSetting('blockWebImages', false)), { ok: true, value: false });
 });
 test('out-of-range saved numbers fall back to defaults', () => {
   const s = sdbLoadSettings({ rowsPerPage: 0, cardFallbackColumns: 2.5 });
