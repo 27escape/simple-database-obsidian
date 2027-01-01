@@ -22,7 +22,7 @@ test('a new row: defaults, live checks, Save disabled until valid, then saved', 
   const { app, p } = await start();
   const m = await openForm(p, 'books', null);
   assert.equal(textOf(m.titleEl), 'New row in books');
-  assert.equal(textOf(find(fieldEl(m, 'id'), '.sdb-readonly')), '6');
+  assert.equal(fieldEl(m, 'id'), undefined, 'ids are not shown');
   assert.equal(find(fieldEl(m, 'status'), 'select').value, 'unread');
   assert.equal(button(m, 'Save').disabled, true);
   setText(m, 'title', 'Mort');
@@ -42,7 +42,7 @@ test('a new row: defaults, live checks, Save disabled until valid, then saved', 
 test('editing a row; a referenced text key is read-only', async () => {
   const { app, p } = await start();
   const m = await openForm(p, 'books', 3);
-  assert.equal(textOf(m.titleEl), 'Edit row 3 in books');
+  assert.equal(textOf(m.titleEl), 'Guards! Guards!');
   setText(m, 'title', 'Guards! Guards! (2)');
   click(button(m, 'Save'));
   await m.saving;
@@ -74,10 +74,9 @@ test('Overwrite saves anyway', async () => {
   await m.saving;
   assert.match(app.vault.text(P), /title: Earthsea/);
 });
-test('a new row whose shown id was taken meanwhile says which id it got', async () => {
+test('a new row gets the next free id at the save, and nothing is said about it', async () => {
   const { app, p } = await start();
   const m = await openForm(p, 'books', null);
-  assert.equal(textOf(find(fieldEl(m, 'id'), '.sdb-readonly')), '6');
   await p.save('library', (d) => { d.tables.get('books').rows.push({ values: { id: null, title: 'Other', author_id: 1, status: 'read' }, extra: {}, cellPos: {} }); });
   setText(m, 'title', 'Mort');
   click(find(fieldEl(m, 'author_id'), '.sdb-ref-option'));
@@ -85,7 +84,7 @@ test('a new row whose shown id was taken meanwhile says which id it got', async 
   click(button(m, 'Save'));
   await m.saving;
   assert.match(app.vault.text(P), /id: 7, title: Mort/);
-  assert.deepEqual(plain(notices), ['Saved as row 7: row 6 was taken meanwhile']);
+  assert.deepEqual(plain(notices), []);
 });
 
 test('a row deleted meanwhile says so', async () => {
@@ -349,4 +348,62 @@ test('every error line is announced (role alert)', () => {
     });
   }
   assert.deepEqual(bad, []);
+});
+
+// The simple form (SPEC §14.6).
+const notesDb = `version: 1
+tables:
+  books:
+    label: Books
+    fields:
+      id: { type: autoindex }
+      title: { type: text, label: Title, required: true }
+      notes: { type: text, label: Notes, multiline: true }
+    rows:
+      - { id: 1, title: The Moonstone, notes: "one\\ntwo" }
+      - { id: 2, notes: no title }
+`;
+const startNotes = async () => {
+  const t = await start({ 'Databases/mine.sdb': notesDb });
+  t.open = async (pk) => { const m = t.p.openRowForm('mine', 'books', pk); await m.ready; return m; };
+  return t;
+};
+test('names sit beside their inputs; a multi-line box is wide; titles name the row', async () => {
+  const { open } = await startNotes();
+  const m = await open(1);
+  assert.equal(textOf(m.titleEl), 'The Moonstone');
+  for (const f of findAll(m.contentEl, '.sdb-field')) {
+    assert.deepEqual(f.children.map((c) => c.localName + (c.hasClass('sdb-field-main') ? '.main' : '')), ['label', 'div.main']);
+    assert.ok(find(find(f, '.sdb-field-main'), '.sdb-field-error'));
+  }
+  assert.equal(fieldEl(m, 'notes').hasClass('sdb-field-wide'), true);
+  assert.equal(fieldEl(m, 'title').hasClass('sdb-field-wide'), false);
+  assert.equal(textOf((await open(2)).titleEl), 'no title');
+  assert.equal(textOf((await open(null)).titleEl), 'New row in Books');
+});
+test('a multi-line box keeps Enter; Mod+Enter saves; line breaks survive', async () => {
+  const { app, p, open } = await startNotes();
+  const m = await open(1);
+  const box = find(fieldEl(m, 'notes'), 'textarea');
+  assert.equal(box.value, 'one\ntwo');
+  box.value = 'one\ntwo: #3';
+  dispatch(box, 'input');
+  dispatch(box, 'keydown', { key: 'Enter' });
+  await m.saving;
+  assert.ok(app.modals.includes(m), 'Enter starts a new line');
+  dispatch(box, 'keydown', { key: 'Enter', ctrlKey: true });
+  await m.saving;
+  assert.equal(app.modals.includes(m), false);
+  assert.equal((await p.registry.get('mine')).db.tables.get('books').rows[0].values.notes, 'one\ntwo: #3');
+});
+test('a save that fails names the column by its label', async () => {
+  const { p, open } = await startNotes();
+  const m = await open(1);
+  await p.save('mine', (d) => { d.tables.get('books').fields[1].options.max_length = 3; });
+  const t = find(fieldEl(m, 'title'), 'input');
+  t.value = 'Longer';
+  dispatch(t, 'input');
+  click(button(m, 'Save'));
+  await m.saving;
+  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), "The change wasn't saved: Title: must be at most 3 characters");
 });

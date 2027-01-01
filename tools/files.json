@@ -24,6 +24,7 @@
     "src/core/convert.js",
     "src/core/schema-ops.js",
     "src/core/schema-impact.js",
+    "src/core/simple-columns.js",
     "src/core/csv.js",
     "src/core/csv-import.js",
     "src/query/lexer.js",

@@ -66,28 +66,28 @@ test('joined cells, ref links, list rows and cards take Enter or Space', async (
   assert.equal(joined.getAttr('tabindex'), '0');
   key(joined, 'Enter');
   await settle();
-  assert.equal(lastTitle(j.app), 'Edit row 1 in authors');
+  assert.equal(lastTitle(j.app), 'Ursula K. Le Guin');
 
   const r = await show('db: library\nsql: SELECT title, author_id FROM books ORDER BY id\n');
   const span = find(r.el, 'span.sdb-open-row');
   assert.deepEqual([span.getAttr('tabindex'), span.getAttr('role')], ['0', 'button']);
   key(span, ' ');
   await settle();
-  assert.equal(lastTitle(r.app), 'Edit row 1 in authors');
+  assert.equal(lastTitle(r.app), 'Ursula K. Le Guin');
 
   const l = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: list\n');
   const li = findAll(l.el, 'li')[2];
   assert.deepEqual([li.getAttr('tabindex'), li.getAttr('role')], ['0', null]);
   key(li, ' ');
   await settle();
-  assert.equal(lastTitle(l.app), 'Edit row 3 in books');
+  assert.equal(lastTitle(l.app), 'Guards! Guards!');
 
   const c = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: cards\n');
   const card = findAll(c.el, '.sdb-card')[1];
   assert.equal(card.getAttr('tabindex'), '0');
   key(card, 'Enter');
   await settle();
-  assert.equal(lastTitle(c.app), 'Edit row 2 in books');
+  assert.equal(lastTitle(c.app), 'The Dispossessed');
 });
 
 test('keys while an input method composes are left alone', async () => {

@@ -60,7 +60,7 @@ function sdbEditCell(td, info, value, row, column, env) {
   if (td.editing) return;
   td.editing = true;
   td.empty();
-  const control = sdbCreateControl(td, info.field, value, { db: env.edit.db, app: env.app, settings: env.settings });
+  const control = sdbCreateControl(td, info.field, value, { db: env.edit.db, app: env.app, settings: env.settings, inline: true });
   const errEl = td.createDiv({ cls: 'sdb-cell-error' });
   let saving = false;
   let done = false;
@@ -99,7 +99,7 @@ function sdbEditCell(td, info, value, row, column, env) {
   const type = info.field.type;
   if (type === 'ref' || type === 'choice') control.onChange(save);
   if (type !== 'ref') {
-    for (const input of control.el.querySelectorAll('input').concat(control.el.querySelectorAll('select'))) {
+    for (const input of ['input', 'select', 'textarea'].flatMap((t) => [...control.el.querySelectorAll(t)])) {
       input.addEventListener('blur', () => setTimeout(() => {
         if (done || saving || sdbInside(control.el, control.el.ownerDocument.activeElement)) return;
         save();

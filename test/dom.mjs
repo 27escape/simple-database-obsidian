@@ -35,6 +35,16 @@ class FakeText extends FakeNode {
 
 const splitCls = (c) => (Array.isArray(c) ? c : String(c).split(/\s+/)).filter(Boolean);
 
+class FakeNodeList {
+  constructor(items) {
+    this.length = items.length;
+    items.forEach((x, i) => { this[i] = x; });
+  }
+  item(i) { return this[i] || null; }
+  forEach(fn) { Array.from(this).forEach(fn); }
+  * [Symbol.iterator]() { for (let i = 0; i < this.length; i++) yield this[i]; }
+}
+
 export class FakeElement extends FakeNode {
   constructor(tag) {
     super(1);
@@ -165,13 +175,18 @@ export class FakeElement extends FakeNode {
   }
 
   // '.cls', 'tag', 'tag.cls' or 'tag.cls.cls', and descendants of those separated by spaces ('td.x button').
+  // Like a browser's, the result is a NodeList: no map, filter or concat, so source code can't lean on them.
   querySelectorAll(sel) {
+    return new FakeNodeList(this.queryAll(sel));
+  }
+
+  queryAll(sel) {
     const parts = String(sel).trim().split(/\s+/);
     if (parts.length > 1) {
       let found = [this];
       for (const part of parts) {
         const next = [];
-        for (const el of found) for (const hit of el.querySelectorAll(part)) if (!next.includes(hit)) next.push(hit);
+        for (const el of found) for (const hit of el.queryAll(part)) if (!next.includes(hit)) next.push(hit);
         found = next;
       }
       return found;
@@ -200,7 +215,7 @@ export const fakeDocument = {
   createTextNode: (t) => new FakeText(t),
 };
 
-export const findAll = (el, sel) => el.querySelectorAll(sel);
+export const findAll = (el, sel) => [...el.querySelectorAll(sel)];
 export const find = (el, sel) => el.querySelector(sel);
 export const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 export function click(el) {

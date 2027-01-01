@@ -138,10 +138,23 @@
 
 /* Row form and other Simple DB modals */
 .sdb-form .sdb-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-1);
+  display: grid;
+  grid-template-columns: minmax(7em, 32%) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--size-4-1) var(--size-4-3);
   margin-bottom: var(--size-4-3);
+}
+.sdb-form .sdb-field > label {
+  padding-top: var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+.sdb-form .sdb-field-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sdb-multiline {
+  width: 100%;
+  max-height: 40vh;
+  resize: vertical;
 }
 .sdb-form label.sdb-required::after {
   content: ' *';
