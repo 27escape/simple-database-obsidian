@@ -41,6 +41,7 @@
     "src/ui/a11y.js",
     "src/views/display.js",
     "src/template.js",
+    "src/core/grid-model.js",
     "src/views/shape.js",
     "src/note-write.js",
     "src/images/resolve.js",
