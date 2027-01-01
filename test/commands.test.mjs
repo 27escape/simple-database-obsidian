@@ -36,7 +36,7 @@ function fakeEditor(line, ch) {
 
 test('static command ids', async () => {
   const { p } = await setup();
-  assert.deepEqual(plain(p.commands.map((c) => c.id)).sort(), ['add-row-library', 'browse-table', 'download-web-images', 'edit-schema', 'export-table-csv', 'import-csv', 'insert-query-block',
+  assert.deepEqual(plain(p.commands.map((c) => c.id)).sort(), ['add-row-library', 'download-web-images', 'edit-schema', 'export-table-csv', 'import-csv', 'insert-query-block',
     'new-database', 'open-database-list', 'open-default-database', 'validate-database']);
   assert.ok(p.commands.every((c) => !('hotkeys' in c)));
   assert.equal(cmd(p, 'add-row-library').name, 'Add row to library');
@@ -121,21 +121,12 @@ test('insert query block on an empty database', async () => {
   assert.equal(picker(app), undefined);
 });
 
-test('edit schema, browse table and validate commands', async () => {
+test('edit schema and validate commands', async () => {
   const { app, p } = await setup();
   cmd(p, 'edit-schema').checkCallback(false);
   choose(picker(app), 'library');
   await settle();
   assert.equal(kind(app, 'SdbSchemaModal')[0].current, 'books');
-  app.modals.length = 0;
-
-  cmd(p, 'browse-table').callback();
-  choose(picker(app), 'library');
-  await settle();
-  // preferDefault is false: the table list opens even though library has a default table
-  choose(picker(app), 'authors');
-  await settle();
-  assert.deepEqual(plain(app.leaves[0].view.getState()), { db: 'library', table: 'authors' });
   app.modals.length = 0;
 
   cmd(p, 'validate-database').callback();

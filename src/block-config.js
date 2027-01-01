@@ -127,3 +127,21 @@ function sdbValidateViews(db) {
     if (problem) db.problems.push(sdbProblem('warning', 'view', `Saved view '${v.name}': ${problem}`, v.pos, ['views', v.name]));
   }
 }
+
+/** A database name as YAML that reads back as that same text: bare when safe, quoted otherwise. */
+function sdbYamlName(name) {
+  const s = String(name);
+  if (/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(s)) {
+    try {
+      if (YAML.parse(s) === s) return s;
+    } catch (e) {
+      // quoted below
+    }
+  }
+  return JSON.stringify(s);
+}
+
+/** The block text for every row of a table. */
+function sdbTableSource(dbName, tableName) {
+  return `db: ${sdbYamlName(dbName)}\nsql: SELECT * FROM ${tableName}\n`;
+}

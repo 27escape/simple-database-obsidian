@@ -61,3 +61,14 @@ test('a bad saved view used through layout: says which view and what is wrong', 
   const r = sdbResolveBlock(sdbParseBlock('db: library\nsql: SELECT title FROM books\nlayout: reading_list\n').block, d);
   assert.deepEqual(plain(r), { ok: false, message: "Saved view 'reading_list' in library: fields must be a list of field names, such as [title, year]" });
 });
+
+const { sdbYamlName, sdbTableSource } = load(['sdbYamlName', 'sdbTableSource']);
+test('sdbYamlName', () => {
+  assert.equal(sdbYamlName('library'), 'library');
+  assert.equal(sdbYamlName('my db'), '"my db"');
+  assert.equal(sdbTableSource('library', 'books'), 'db: library\nsql: SELECT * FROM books\n');
+  for (const name of ['my db', 'yes', '123', 'a: b', '#x', 'null']) {
+    const r = sdbParseBlock(sdbTableSource(name, 'books'));
+    assert.equal(r.ok && r.block.db, name, name);
+  }
+});

@@ -32,6 +32,12 @@ class SdbGrid extends Component {
     if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
   }
 
+  /** The database's file was renamed: everything from now on goes to it under its new name. */
+  rename(dbName) {
+    this.dbName = dbName;
+    this.saver.dbName = dbName;
+  }
+
   /** Draw the database as it is now in the registry. Resolves when drawn. */
   async refresh() {
     const got = await this.plugin.registry.get(this.dbName);
@@ -107,10 +113,10 @@ class SdbGrid extends Component {
     const end = tr.createEl('th', { cls: 'sdb-grid-end' });
     if (this.canEdit && this.opts.onAddColumn) {
       const full = m.table.fields.length >= SDB_MAX_FIELDS;
-      const add = end.createEl('button', { cls: 'sdb-grid-add', text: '+', attr: { 'aria-label': 'Add a column', title: full ? `A table can have ${SDB_MAX_FIELDS} columns, counting its hidden id` : 'Add a column' } });
+      const add = end.createEl('button', { cls: 'sdb-grid-add', text: '+', attr: { 'aria-label': 'Add a column', title: full ? `A database can have ${SDB_MAX_FIELDS} columns, counting one hidden id` : 'Add a column' } });
       add.disabled = full;
       add.addEventListener('click', (e) => this.opts.onAddColumn(e));
-      if (full) end.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${SDB_MAX_FIELDS} columns, the limit` });
+      if (full) end.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${SDB_MAX_FIELDS} columns, the limit, counting one hidden id` });
     }
     this.body = this.table.createEl('tbody');
     this.foot = this.el.createDiv({ cls: 'sdb-grid-foot' });

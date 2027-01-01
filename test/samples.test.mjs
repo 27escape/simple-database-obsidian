@@ -112,6 +112,6 @@ test('the sample library opens on its default query', () => {
   const O = load(['sdbOpeningChoice']);
   const db = sdbLoadDatabase(fs.readFileSync(`${dir}/library.sdb`, 'utf8'), 'library', 'Databases/library.sdb');
   assert.equal(typeof db.defaultQuery, 'string');
-  assert.deepEqual(plain(O.sdbOpeningChoice(db)), { query: db.defaultQuery });
+  assert.deepEqual(plain(O.sdbOpeningChoice(db, true)), { query: db.defaultQuery });
   assert.deepEqual(plain(db.problems.filter((p) => p.kind === 'query')), []);
 });

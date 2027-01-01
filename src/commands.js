@@ -1,4 +1,4 @@
-// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Browse table, Validate database, Insert query block,
+// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
@@ -93,7 +93,7 @@ function sdbCountWord(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-/** A question with Cancel and one action button; onConfirm runs after the modal closes. */
+/** A question (text: a line, or several) with Cancel and one action button; onConfirm runs after the modal closes. */
 class SdbConfirmModal extends Modal {
   constructor(app, title, text, action, onConfirm) {
     super(app);
@@ -106,7 +106,7 @@ class SdbConfirmModal extends Modal {
   onOpen() {
     this.modalEl.addClass('sdb-modal');
     this.titleEl.setText(this.title);
-    this.contentEl.createEl('p', { text: this.text });
+    for (const text of [].concat(this.text)) this.contentEl.createEl('p', { text });
     const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
     bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     bar.createEl('button', { cls: 'mod-cta', text: this.action }).addEventListener('click', () => {
@@ -162,15 +162,6 @@ function sdbRegisterCommands(plugin) {
     id: 'edit-schema',
     name: 'Edit schema',
     run: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
-  });
-  plugin.addCommand({
-    id: 'browse-table',
-    name: 'Browse table',
-    callback: () => sdbChooseDatabase(plugin, {
-      title: 'Browse table',
-      primaryHint: 'browse',
-      primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => plugin.openBrowse(name, t)),
-    }),
   });
   plugin.addCommand({
     id: 'validate-database',

@@ -403,17 +403,6 @@
   margin-top: var(--size-4-2);
 }
 
-/* Browse table tab */
-.sdb-browse,
-.sdb-database {
-  padding: var(--size-4-4);
-}
-
-.sdb-database-message {
-  color: var(--text-muted);
-  margin-bottom: var(--size-4-3);
-}
-
 /* Settings tab */
 .sdb-setting-error {
   color: var(--text-error);
@@ -533,10 +522,47 @@ button.sdb-new-choice {
   padding: 0 var(--size-4-2);
 }
 
+/* A database's tab: the bar on top, and the rows filling the rest. */
+.sdb-database {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sdb-database-message {
+  color: var(--text-muted);
+  margin-bottom: var(--size-4-3);
+}
+.sdb-database-start {
+  align-self: flex-start;
+}
+.sdb-database-bar {
+  flex: none;
+}
+.sdb-search {
+  flex: 1 1 10em;
+  max-width: 24em;
+}
+.sdb-database-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.sdb-database-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The column dialog */
+.sdb-form .sdb-hidden {
+  display: none;
+}
+.sdb-column-impact {
+  color: var(--text-muted);
+}
+
 /* The grid: scrolls inside the tab, with the headings and the first column always in view. */
 .sdb-grid-wrap {
   overflow: auto;
-  max-height: 100%;
+  min-height: 0;
   border: var(--border-width) solid var(--background-modifier-border);
   scroll-padding: 2.5em 2em 2em 12em;
 }

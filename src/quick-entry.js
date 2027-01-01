@@ -1,5 +1,5 @@
 // Opening a database from anywhere (SPEC §10, DESIGN §11): the database list, quick entry (the row form for the
-// database's default table, or a table list), Browse table, and the default database, which a note's simpledb
+// database's default table, or a table list), and the default database, which a note's simpledb
 // property overrides. Problems with the chosen database are one notice, never an exception.
 
 /**

@@ -130,25 +130,29 @@ async function sdbReadCsvFile(plugin, path) {
   return parsed.ok ? { ok: true, file, rows: parsed.rows } : fail(parsed.message);
 }
 
-/** Import CSV into table: a .csv (newest first), then a database, then a table, then the preview. */
-function sdbImportCsvCommand(plugin) {
+/** Import CSV into table: a .csv (newest first), then a database and a table unless into names them, then the preview. */
+function sdbImportCsvCommand(plugin, into) {
   new SdbPickModal(plugin.app, {
-    title: 'Import CSV into table',
+    title: into ? 'Import a CSV file' : 'Import CSV into table',
     placeholder: 'CSV file',
     items: sdbCsvFiles(plugin).map((path) => ({ label: path, value: path })),
-    actions: { primary: (path) => sdbImportCsvFrom(plugin, path) },
+    actions: { primary: (path) => sdbImportCsvFrom(plugin, path, into) },
     primaryHint: 'choose',
     empty: 'No CSV files in the vault',
   }).open();
 }
 
-async function sdbImportCsvFrom(plugin, path) {
+async function sdbImportCsvFrom(plugin, path, into) {
   const read = await sdbReadCsvFile(plugin, path);
   if (!read.ok) {
     new Notice(read.message);
     return;
   }
   const { file, rows } = read;
+  if (into) {
+    new SdbCsvImportModal(plugin, { file, ...into, rows }).open();
+    return;
+  }
   sdbChooseDatabase(plugin, {
     title: `Import ${file.name} into`,
     primaryHint: 'choose',

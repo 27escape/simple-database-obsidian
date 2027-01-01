@@ -120,12 +120,7 @@ class SdbBlock extends MarkdownRenderChild {
     // results at 10,000).
     const whole = sdbShapeView(rs, info, settings, { ...this.state, page: 1 }, { rowsPerPage: SDB_MAX_ROWS * 20, cardFallbackColumns: 0, isPhone: false });
     this.exportData = { rs, info, shaped: whole, dbName: block.db, mainTable: rs.mainTable };
-    if (db.status === 'readonly') {
-      const first = db.problems.find((p) => p.severity === 'error');
-      const banner = out.createDiv({ cls: 'sdb-banner' });
-      banner.createSpan({ text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
-      banner.createEl('button', { cls: 'sdb-validate', text: 'Validate database' }).addEventListener('click', () => this.plugin.openValidate(block.db));
-    }
+    if (db.status === 'readonly') sdbReadOnlyBanner(out, this.plugin, block.db, file, db);
     const edit = sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings);
     this.renderBar(out, shaped, edit, settings, db, rs);
     const env = {
