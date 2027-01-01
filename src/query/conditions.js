@@ -148,8 +148,8 @@ class SdbConditionBinder {
 
   contains(e) {
     const f = this.fieldSide(e.left, e.offset);
-    if (f.kind !== 'list') {
-      throw new SdbQueryError(`CONTAINS works on tags and multichoice fields; ${f.name} is a ${SDB_KIND_WORDS[f.kind]} field`, f.offset);
+    if (f.kind !== 'list' && f.kind !== 'text') {
+      throw new SdbQueryError(`CONTAINS works on text, tags and multichoice fields; ${f.name} is a ${SDB_KIND_WORDS[f.kind]} field`, f.offset);
     }
     const v = this.operand(e.value);
     if (v.field || (!v.unchecked && typeof v.value !== 'string')) {
@@ -159,8 +159,9 @@ class SdbConditionBinder {
     const want = v.unchecked ? null : v.value.toLowerCase();
     return (t) => {
       const x = f.get(t);
-      if (want === null || !sdbValueFits('list', x)) return null;
-      return x.some((item) => item.toLowerCase() === want);
+      if (want === null || !sdbValueFits(f.kind, x)) return null;
+      // Text: any part of the value. A list: one whole item.
+      return f.kind === 'text' ? x.toLowerCase().includes(want) : x.some((item) => item.toLowerCase() === want);
     };
   }
 

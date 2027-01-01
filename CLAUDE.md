@@ -14,12 +14,13 @@ in `tools/files.json`. Same conventions as Kevin's Threat Modelling, Neon Work a
 ## Build and test
 - `node tools/build.mjs` → `dist/simple-db/{main.js,styles.css,manifest.json}`, the manifest copied to the repo root,
   and a copy in `sample vault/.obsidian/plugins/simple-db/` (committed, so the sample vault works without a build:
-  commit it with every change to `src/`). It also copies `README.md` and `SPEC.md`
-  into `sample vault/Guide/` as notes (`tools/vault-docs.mjs`); never edit those notes.
+  commit it with every change to `src/`). It also copies `README.md` and
+  `docs/advanced.md` into `sample vault/Guide/` as notes (`tools/vault-docs.mjs`); never edit those notes.
 - `node --test test/*.test.mjs` runs the tests (real source files, a small Obsidian stand-in in `test/load.mjs`).
 - `node tools/check.mjs`: no eval, shell, notifications or HTML strings in the build; network use and vault writes
   only in the files it allows; every src file listed; file sizes.
 - `node tools/vendor-yaml.mjs` refreshes `src/vendor/yaml.js` (the YAML library, one vendored file; never edit it).
+- `node tools/make-templates.mjs` writes `src/core/templates-data.js` from `templates/`: run it after changing a template.
 - `tools/setup-repo.sh [--dry-run]` sets up git and GitHub once. `tools/release.sh [X.Y.Z] [--dry-run]` releases a
   version (needs `docs/release-notes/X.Y.Z.md`); GitHub Actions (`.github/workflows/release.yml`) drafts the release,
   which the script publishes.

@@ -1,6 +1,6 @@
 # Changing the schema
 
-Every block has an **Edit schema** button (the table icon in its bar). It opens the schema editor for that
+With **Show advanced features** on, the `⋯` menu of every block and of a database's tab has **Edit schema**. It opens the schema editor for that
 database: one tab per table, and the table's fields with their types.
 
 - **Add field**, **Edit**, the arrows and **Remove** don't change anything yet: each one is *staged*, and listed
@@ -13,8 +13,10 @@ database: one tab per table, and the table's fields with their types.
 - **Apply** saves every staged change at once. The old file is kept as `library.sdb.bak`.
 - A table's key can't be removed or change type, and `authors` can't be removed while books refer to it.
 
-To make a new database, run **New database** from the command palette: it creates `Databases/<name>.sdb` and
-opens the editor on it, ready for a first table.
+For a simple database, click a heading in its grid instead: that renames, retypes, adds and deletes columns without the
+schema editor.
+
+To start a database with several tables, run **New database**, choose **Blank**, then use **Edit schema** to add tables.
 
 Try it on this block:
 

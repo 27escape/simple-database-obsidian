@@ -1,5 +1,5 @@
 // The sdb code block (SPEC §7–§9, DESIGN §8.1): read the block, find the database, run the query and draw the view,
-// with the view switcher bar, a banner over a read-only database, and the red error box for anything that stops it.
+// with the bar (Add row, the view buttons and one menu), a banner over a read-only database, and the red error box for anything that stops it.
 // Re-renders when its database or a template note changes, keeping its page, sort and view. Never throws.
 
 /** A problem that stops the block; its message goes in the error box. */
@@ -120,12 +120,7 @@ class SdbBlock extends MarkdownRenderChild {
     // results at 10,000).
     const whole = sdbShapeView(rs, info, settings, { ...this.state, page: 1 }, { rowsPerPage: SDB_MAX_ROWS * 20, cardFallbackColumns: 0, isPhone: false });
     this.exportData = { rs, info, shaped: whole, dbName: block.db, mainTable: rs.mainTable };
-    if (db.status === 'readonly') {
-      const first = db.problems.find((p) => p.severity === 'error');
-      const banner = out.createDiv({ cls: 'sdb-banner' });
-      banner.createSpan({ text: `${file} has problems, so it can't be changed: ${first ? sdbProblemText(first) : 'see Validate database'}` });
-      banner.createEl('button', { cls: 'sdb-validate', text: 'Validate database' }).addEventListener('click', () => this.plugin.openValidate(block.db));
-    }
+    if (db.status === 'readonly') sdbReadOnlyBanner(out, this.plugin, block.db, file, db);
     const edit = sdbEditContext(this.plugin, block.db, db, rs.mainTable, settings);
     this.renderBar(out, shaped, edit, settings, db, rs);
     const env = {
@@ -183,22 +178,28 @@ class SdbBlock extends MarkdownRenderChild {
       }
     }
     for (const [view, label, icon] of SDB_SWITCHES) {
+      if (view === 'template' && !this.hasTemplate && !sdbAdvanced(this.plugin)) continue;
       const b = bar.createEl('button', { cls: 'sdb-switch', attr: { 'aria-label': label, title: label } });
       setIcon(b, icon);
       if (view === shaped.view) b.addClass('is-active');
       b.addEventListener('click', () => this.switchTo(view));
     }
-    // Edit schema: for a database that isn't read-only (its problems are fixed in the file).
-    if (db.status === 'ok') {
-      const schema = bar.createEl('button', { cls: 'sdb-edit-schema', attr: { 'aria-label': 'Edit schema', title: 'Edit schema' } });
-      setIcon(schema, 'table-properties');
-      schema.addEventListener('click', () => this.plugin.openSchema(edit.dbName, rs.mainTable));
-    }
-    const exp = bar.createEl('button', { cls: 'sdb-export', attr: { 'aria-label': 'Export CSV', title: 'Export CSV' } });
-    setIcon(exp, 'download');
-    exp.addEventListener('click', () => sdbExportBlock(this.plugin, this));
+    const more = bar.createEl('button', { cls: 'sdb-more', text: '⋯', attr: { 'aria-label': 'More', title: 'More' } });
+    more.addEventListener('click', (e) => this.openMenu(e, db, rs.mainTable));
     if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
+  }
+
+  // Open database, Export CSV, Undo delete when there is one, and Edit schema with advanced features on, unless the database is read-only (its
+  // problems are fixed in the file). A block drawn in the database's own tab has no need of Open database.
+  openMenu(e, db, table) {
+    const menu = new Menu();
+    const add = (title, icon, run) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
+    if (this.ctx.sourcePath) add('Open database', 'database', () => sdbOpenDatabase(this.plugin, this.dbName));
+    add('Export CSV', 'download', () => sdbExportBlock(this.plugin, this));
+    if (db.status === 'ok') sdbAddUndoItem(menu, this.plugin, this.dbName);
+    if (sdbAdvanced(this.plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => this.plugin.openSchema(this.dbName, table));
+    menu.showAtMouseEvent(e);
   }
 
   // Ascending, then descending, then off.

@@ -12,7 +12,9 @@ function sdbShapeView(rs, info, settings, state, env) {
     if (i < 0) throw new SdbTemplateError(`Unknown field '${name}' in ${where}; the query gives ${keys.join(', ')}`);
     return i;
   };
-  const columns = Array.isArray(settings.fields) ? settings.fields.map((f) => indexOf(f, 'fields')) : keys.map((_, i) => i);
+  let columns = keys.map((_, i) => i);
+  if (Array.isArray(settings.fields)) columns = settings.fields.map((f) => indexOf(f, 'fields'));
+  else if (rs.columns.some((c) => !c.hidden)) columns = columns.filter((i) => !rs.columns[i].hidden);
   let order = [];
   if (state.sort) order = [{ index: indexOf(state.sort.key, 'sort'), desc: !!state.sort.desc }];
   else if (Array.isArray(settings.sort)) order = settings.sort.map((s) => ({ index: indexOf(s.field, 'sort'), desc: s.order === 'desc' }));

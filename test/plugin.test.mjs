@@ -48,7 +48,7 @@ test('display settings re-render blocks', async () => {
   await p.updateSettings({ rowsPerPage: 10 });
   assert.deepEqual(plain(emitted), ['library']);
   emitted.length = 0;
-  await p.updateSettings({ keepBackup: false });
+  await p.updateSettings({ downloadImages: true });
   assert.deepEqual(plain(emitted), []);
 });
 test('hiding a quick entry and showing it again registers it', async () => {

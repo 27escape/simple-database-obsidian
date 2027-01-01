@@ -119,16 +119,54 @@ function sdbPlanDelete(db, tableName, pk) {
   }
   const sentences = blockers.map((b) => {
     const n = b.keys.length;
-    return `${n} ${n === 1 ? 'row' : 'rows'} in ${b.table} ${n === 1 ? 'refers' : 'refer'} to this row in ${tableName}.`;
+    return `${n} ${n === 1 ? 'row' : 'rows'} in ${sdbTableLabel(db.tables.get(b.table))} ${n === 1 ? 'refers' : 'refer'} to this row in ${sdbTableLabel(t)}.`;
   });
   return { row, blockers, message: sentences.length ? `${sentences.join(' ')} Delete or reassign them first.` : null };
 }
 
-/** Delete the row with key pk; refused while other rows refer to it. */
+/**
+ * Delete the row with key pk; refused while other rows refer to it. Returns what sdbRestoreRow needs to put it back:
+ * { row, index, errors, fields } (errors: the problems the row already had, which don't stop an undo; fields: the columns
+ * as they were).
+ */
 function sdbDeleteRow(db, tableName, pk) {
   const t = sdbTableOrThrow(db, tableName);
   const plan = sdbPlanDelete(db, tableName, pk);
   if (!plan.row) throw new Error('That row no longer exists');
   if (plan.message) throw new Error(plan.message);
-  t.rows.splice(t.rows.indexOf(plan.row), 1);
+  const { errors } = sdbCheckRowValues(db, tableName, plan.row.values, pk);
+  const index = t.rows.indexOf(plan.row);
+  t.rows.splice(index, 1);
+  return { row: plan.row, index, errors, fields: t.fields.map(({ name, label, type }) => ({ name, label, type })) };
+}
+
+/**
+ * Put a deleted row back where it was, with its key. The columns may have changed since: a value is converted as a
+ * change of type would convert it, a new column gets its default, and a column that has gone is left out. Returns the
+ * labels of the columns left out that had a value. Throws when the row no longer fits (SPEC §14.7).
+ */
+function sdbRestoreRow(db, tableName, { row, index, errors, fields }) {
+  const t = sdbTableOrThrow(db, tableName);
+  if (t.rows.length >= SDB_MAX_ROWS) throw new Error(`${sdbTableLabel(t)} has ${SDB_MAX_ROWS} rows, the limit`);
+  if (t.primaryKey && sdbFindRow(t, row.values[t.primaryKey])) throw new Error('another row now has its place');
+  const values = Object.assign({}, row.values);
+  const same = new Set();
+  for (const f of t.fields) {
+    const old = fields.find((x) => x.name === f.name);
+    if (old && old.type === f.type) same.add(f.name);
+    else if (!old && f.default !== undefined && f.default !== null) values[f.name] = sdbDefaultFor(f, new Date());
+    else if (old) {
+      const r = sdbConvertValue(values[f.name], f, db);
+      if (r.ok) values[f.name] = r.value;
+    }
+  }
+  const gone = fields.filter((x) => !t.fields.some((f) => f.name === x.name));
+  const lost = gone.filter((x) => !sdbIsEmpty(values[x.name])).map(sdbColumnLabel);
+  for (const x of gone) delete values[x.name];
+  const now = sdbCheckRowValues(db, tableName, values, null).errors;
+  for (const f of t.fields) {
+    if (same.has(f.name) && now[f.name] && now[f.name] !== errors[f.name]) throw new Error(`${sdbColumnLabel(f)}: ${now[f.name]}`);
+  }
+  t.rows.splice(Math.min(index, t.rows.length), 0, Object.assign({}, row, { values }));
+  return lost;
 }

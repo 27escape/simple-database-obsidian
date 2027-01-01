@@ -43,3 +43,29 @@ test('default_query round-trips after default_table', () => {
   assert.match(out, /^version: 1\n\ndefault_query: unread_books\n/);
   assert.equal(sdbSerialize(L(out.replace('version: 1\n', 'version: 1\n\ndefault_table: books\n'))).split('\n').slice(0, 5).join('|'), 'version: 1||default_table: books||default_query: unread_books');
 });
+
+test('text of several lines reads back exactly as it was', () => {
+  const S = load(['sdbLoadDatabase', 'sdbSerialize']);
+  const head = 'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      a: { type: text, multiline: true }\n      b: { type: tags }\n    rows:\n      - { id: 1 }\nviews:\n  v: { type: template, template: x }\n';
+  const db = S.sdbLoadDatabase(head, 't', 't.sdb');
+  const row = db.tables.get('t').rows[0];
+  const check = (s) => {
+    row.values.a = s;
+    row.values.b = [s];
+    db.views.get('v').settings.template = s;
+    db.queries.set('q', { name: 'q', sql: `SELECT${s}`, description: s });
+    const back = S.sdbLoadDatabase(S.sdbSerialize(db), 't', 't.sdb');
+    assert.equal(back.problems.filter((p) => p.severity === 'error').length, 0, JSON.stringify(s));
+    assert.equal(back.tables.get('t').rows[0].values.a, s, JSON.stringify(s));
+    assert.equal(back.tables.get('t').rows[0].values.b[0], s, JSON.stringify(s));
+    assert.equal(back.views.get('v').settings.template, s, JSON.stringify(s));
+    assert.equal(back.queries.get('q').sql.trim(), `SELECT${s}`.trim(), JSON.stringify(s));
+    assert.equal(back.queries.get('q').description, s, JSON.stringify(s));
+  };
+  check('Recommended by Sam, who read it on holiday last year.\n \nLend it to Alex next.');
+  check('?\nx');
+  const bits = [' ', '  ', '\n', '\n', '\n\n', '\t', '?', '- ', ': ', '#', '"', "'", '\\', '|', '>', '---', '...', '{{x}}', ',', '[', '}', '%', '&', '*', '!', '@', '`', 'word', 'some longer text here', 'é', '🙂'];
+  let seed = 7;
+  const next = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  for (let i = 0; i < 1500; i++) check(Array.from({ length: 1 + next(14) }, () => bits[next(bits.length)]).join(''));
+});

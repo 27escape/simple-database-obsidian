@@ -1,7 +1,7 @@
-// Field type: text. Options: max_length, patterns, ignore_case, message.
+// Field type: text. Options: max_length, patterns, ignore_case, message, multiline.
 
 sdbFieldTypes.text = {
-  options: ['max_length', 'patterns', 'ignore_case', 'message'],
+  options: ['max_length', 'patterns', 'ignore_case', 'message', 'multiline'],
 
   checkDef(def) {
     const o = def.options || {};
@@ -10,6 +10,7 @@ sdbFieldTypes.text = {
       out.push('max_length must be a whole number above 0');
     }
     if (o.ignore_case !== undefined && typeof o.ignore_case !== 'boolean') out.push('ignore_case must be true or false');
+    if (o.multiline !== undefined && typeof o.multiline !== 'boolean') out.push('multiline must be true or false');
     if (o.message !== undefined && typeof o.message !== 'string') out.push('message must be text');
     if (o.patterns !== undefined) {
       if (!Array.isArray(o.patterns) || o.patterns.length === 0) {

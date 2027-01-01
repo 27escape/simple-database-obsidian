@@ -6,8 +6,9 @@ import { load, plain, fakeApp, find, findAll, textOf, dispatch } from './load.mj
 const { SimpleDbPlugin, sdbCountDatabaseFiles } = load(['SimpleDbPlugin', 'sdbCountDatabaseFiles']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 
-async function setup() {
+async function setup(data = { showAdvanced: true }) {
   const { app } = fakeApp({ 'Databases/library.sdb': lib, 'Databases/old.sdb': 'version: 1\ntables: {}\n', 'Databases/readme.md': 'x' });
+  app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   const tab = p.settingTab;
@@ -92,10 +93,9 @@ test('tab text', async () => {
   const { tab } = await setup();
   const t = textOf(tab.containerEl);
   assert.ok(t.includes('Comments in database files are not kept when Simple DB saves them.'));
-  assert.ok(t.includes('The .bak file is a single copy of the file before the last save.'));
   assert.ok(t.includes('Turning one on adds it to the command palette straight away.'));
   const names = findAll(tab.containerEl, '.setting-item-name').map(textOf);
-  for (const n of ['Database folder', 'Keep a .bak before each save', 'Warn before saving if the file changed on disk', 'Rows per page',
+  for (const n of ['Database folder', 'Rows per page',
     'Mobile card fallback above N columns', 'Date display format', 'Default database', 'Add row commands'])
     assert.ok(names.includes(n), n);
 
@@ -103,8 +103,8 @@ test('tab text', async () => {
 test('image settings in the tab', async () => {
   const { p, tab } = await setup();
   const names = findAll(tab.containerEl, '.setting-item-name').map(textOf);
-  const at = names.indexOf('Date display format');
-  assert.deepEqual(names.slice(at + 1, at + 4), ['Download and store images from URLs', 'Attachments folder for stored images', 'Block images from the web']);
+  const at = names.indexOf('Download and store images from URLs');
+  assert.equal(names[at + 1], 'Attachments folder for stored images');
   assert.ok(textOf(item(tab, 'Block images from the web')).includes('Each web image tells its website when the note is opened.'));
   assert.ok(textOf(item(tab, 'Attachments folder for stored images')).includes("Empty means Obsidian's attachment folder."));
   const toggle = find(item(tab, 'Download and store images from URLs'), 'input');
@@ -117,4 +117,23 @@ test('image settings in the tab', async () => {
   dispatch(folder, 'change');
   await settle();
   assert.equal(p.settings.attachmentFolder, 'Pics');
+});
+
+test('with advanced features off, four settings; the toggle redraws the tab', async () => {
+  const { p, tab } = await setup({});
+  const names = () => findAll(tab.containerEl, '.setting-item-name').map(textOf);
+  const simple = ['Database folder', 'Date display format', 'Block images from the web', 'Show advanced features'];
+  assert.deepEqual(names(), simple);
+  const flip = async (on) => {
+    const toggle = find(item(tab, 'Show advanced features'), 'input');
+    toggle.checked = on;
+    dispatch(toggle, 'change');
+    await settle();
+  };
+  await flip(true);
+  assert.equal(p.settings.showAdvanced, true);
+  assert.deepEqual(names(), simple.concat(['Mobile card fallback above N columns', 'Rows per page', 'Download and store images from URLs',
+    'Attachments folder for stored images', 'Default database', 'Add row commands', 'library', 'old']));
+  await flip(false);
+  assert.deepEqual(names(), simple);
 });

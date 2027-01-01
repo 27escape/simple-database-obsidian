@@ -1,7 +1,7 @@
 // Serialize (DESIGN §6.2): the model to YAML text, generated rather than patched, so the same data always gives the
 // same file. It writes whatever model it is given; refusing a read-only database is the save pipeline's job.
 
-const SDB_YAML_OUT = { indent: 2, indentSeq: true, lineWidth: 0, minContentWidth: 0, singleQuote: false, flowCollectionPadding: true };
+const SDB_YAML_OUT = { indent: 2, indentSeq: true, lineWidth: 0, minContentWidth: 0, singleQuote: false, flowCollectionPadding: true, doubleQuotedMinMultiLineLength: Infinity };
 const SDB_QUOTE_START = /^[-+.\d]/;
 const SDB_QUOTE_WORDS = /^(y|n|yes|no|on|off|true|false|null|~)$/i;
 
@@ -49,16 +49,20 @@ function sdbSerialize(db) {
   return out.endsWith('\n') ? out : out + '\n';
 }
 
-// A string scalar: the library's choice of style, but double-quoted when it could be read back as something else.
+const SDB_BLOCK_SAFE = (s) => /^\S/.test(s) && !/^[ \t]+$/m.test(s) && !/\n\n$/.test(s);
+
+// A string scalar: the library's choice of style, but double-quoted when it could be read back as something else. Text
+// of several lines stays readable as a block where that reads back exactly (outside rows and lists, no stray spaces),
+// and is otherwise quoted on one line.
 function sdbSerString(s, forceQuote) {
   const node = new YAML.Scalar(s);
-  if (forceQuote || SDB_QUOTE_START.test(s) || SDB_QUOTE_WORDS.test(s)) node.type = YAML.Scalar.QUOTE_DOUBLE;
+  if (forceQuote || (s.includes('\n') && !SDB_BLOCK_SAFE(s)) || SDB_QUOTE_START.test(s) || SDB_QUOTE_WORDS.test(s)) node.type = YAML.Scalar.QUOTE_DOUBLE;
   return node;
 }
 
 // Any plain value. Lists are always flow; maps are flow when flow is true (and everything inside a flow map is too).
 function sdbSerValue(v, flow) {
-  if (typeof v === 'string') return sdbSerString(v);
+  if (typeof v === 'string') return sdbSerString(v, flow && v.includes('\n'));
   if (Array.isArray(v)) {
     const seq = new SdbFlowSeq();
     seq.flow = true;
@@ -147,7 +151,7 @@ function sdbSerRow(t, row) {
 }
 
 function sdbSerCell(f, v) {
-  if (typeof v === 'string') return sdbSerString(v, f.type === 'date' || f.type === 'datetime');
+  if (typeof v === 'string') return sdbSerString(v, f.type === 'date' || f.type === 'datetime' || v.includes('\n'));
   const decimals = f.type === 'float' ? f.options.decimals : undefined;
   if (typeof v === 'number' && Number.isInteger(decimals) && decimals > 0) {
     const node = new YAML.Scalar(v);
@@ -162,7 +166,7 @@ function sdbSerQuery(q) {
   if (q.description !== undefined && q.description !== null) entries.push(['description', sdbSerString(String(q.description))]);
   if (typeof q.sql === 'string') {
     const sql = sdbSerString(q.sql);
-    if (q.sql.includes('\n')) sql.type = YAML.Scalar.BLOCK_LITERAL;
+    if (q.sql.includes('\n') && SDB_BLOCK_SAFE(q.sql)) sql.type = YAML.Scalar.BLOCK_LITERAL;
     entries.push(['sql', sql]);
   }
   if (q.view !== undefined && q.view !== null) entries.push(['view', sdbSerString(String(q.view))]);

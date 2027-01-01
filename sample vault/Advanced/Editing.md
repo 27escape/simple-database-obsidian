@@ -6,7 +6,8 @@ file is kept as `library.sdb.bak`, and the file is written in one go.
 ## Edit in place
 
 Tap a title or a year to change it: Enter saves, Esc cancels. Tick "owned" to save it at once. The `⋯` at the end
-of a row has Edit row and Delete row. "Add row" opens the form for a new book; its author picker ends with
+of a row has Edit row and Delete row, and after a delete the block's own `⋯`
+menu has Undo delete, until you close Obsidian. "Add row" opens the form for a new book; its author picker ends with
 "New authors…", which adds an author without leaving the form.
 
 ```sdb

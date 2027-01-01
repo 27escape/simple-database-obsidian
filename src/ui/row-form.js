@@ -5,7 +5,7 @@
 // opens a nested form (one level) that saves at once.
 
 class SdbRowFormModal extends Modal {
-  /** pk: the row to edit, or null for a new row. options: { nested, onSaved(pk) }. */
+  /** pk: the row to edit, or null for a new row. options: { nested, values (to start a new row with), onSaved(pk) }. */
   constructor(plugin, dbName, tableName, pk, options = {}) {
     super(plugin.app);
     this.plugin = plugin;
@@ -52,15 +52,16 @@ class SdbRowFormModal extends Modal {
     this.table = this.db.tables.get(this.tableName);
     if (!this.table) return this.showOnly(`No table '${this.tableName}' in ${this.dbName}`);
     let values;
+    let title = `New row in ${sdbTableLabel(this.table)}`;
     if (this.pk === null) {
-      values = sdbDefaultValues(this.db, this.tableName, new Date());
+      values = Object.assign(sdbDefaultValues(this.db, this.tableName, new Date()), this.options.values);
     } else {
       const row = sdbFindRow(this.table, this.pk);
       if (!row) return this.showOnly('That row no longer exists');
       values = Object.assign({}, row.values);
+      title = sdbRowTitle(this.table, row);
     }
-    const label = typeof this.table.label === 'string' && this.table.label ? this.table.label : this.table.name;
-    this.titleEl.setText(this.pk === null ? `New row in ${label}` : `Edit row ${this.pk} in ${label}`);
+    this.titleEl.setText(title);
     this.build(values);
     return undefined;
   }
@@ -77,28 +78,40 @@ class SdbRowFormModal extends Modal {
     this.inputs = new Map();
     const keyName = this.table.primaryKey;
     for (const f of this.table.fields) {
-      const box = el.createDiv({ cls: 'sdb-field', attr: { 'data-field': f.name } });
-      const name = typeof f.label === 'string' && f.label ? f.label : f.name;
+      if (f.type === 'autoindex') continue; // ids are given at the save and not shown (SPEC §14.3)
+      const wide = f.type === 'text' && (f.options || {}).multiline === true;
+      const box = el.createDiv({ cls: `sdb-field${wide ? ' sdb-field-wide' : ''}`, attr: { 'data-field': f.name } });
+      const name = sdbColumnLabel(f);
       const label = box.createEl('label', { text: f.type === 'link' ? `${name} (link to a note)` : name, attr: { id: sdbNextId('sdb-label') } });
+      const main = box.createDiv({ cls: 'sdb-field-main' });
       const errorId = sdbNextId('sdb-field-error');
-      if (f.required === true || (f.name === keyName && f.type !== 'autoindex')) label.addClass('sdb-required');
-      const locked = this.pk !== null && f.name === keyName && f.type !== 'autoindex' && sdbKeyIsReferenced(this.db, this.tableName, this.pk);
+      if (f.required === true || f.name === keyName) label.addClass('sdb-required');
+      const locked = this.pk !== null && f.name === keyName && sdbKeyIsReferenced(this.db, this.tableName, this.pk);
       if (locked) {
-        box.createSpan({ cls: 'sdb-readonly', text: String(this.pk) });
-        box.createDiv({ cls: 'sdb-field-note', text: "The key can't change: other rows refer to this row" });
+        main.createSpan({ cls: 'sdb-readonly', text: String(this.pk) });
+        main.createDiv({ cls: 'sdb-field-note', text: "The key can't change: other rows refer to this row" });
       } else {
         const ctx = { db: this.db, app: this.app, settings: this.plugin.settings };
         if (f.type === 'ref' && !this.options.nested) ctx.onNew = (table, select) => this.openNested(table, select);
-        const control = sdbCreateControl(box, f, values[f.name], ctx);
+        const control = sdbCreateControl(main, f, values[f.name], ctx);
         control.onChange(() => this.check());
         control.onSubmit(() => this.submit(false));
         control.onCancel(() => this.close());
         this.controls.set(f.name, control);
         this.labelControl(f.name, label, control.el, errorId);
       }
-      this.errorEls.set(f.name, box.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
+      this.errorEls.set(f.name, main.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
     }
     const buttons = el.createDiv({ cls: 'modal-button-container' });
+    if (this.pk !== null) {
+      const del = buttons.createEl('button', { cls: 'mod-warning sdb-form-delete', text: 'Delete' });
+      del.addEventListener('click', async () => {
+        if (this.busy || del.disabled) return;
+        del.disabled = true;
+        if (await this.plugin.deleteRow(this.dbName, this.tableName, this.pk)) this.close();
+        else del.disabled = false;
+      });
+    }
     buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     this.saveButtons = [];
     if (this.pk === null) {
@@ -118,6 +131,10 @@ class SdbRowFormModal extends Modal {
     const all = [...this.controls.keys()];
     if (this.pk === null) return all;
     return all.filter((name) => JSON.stringify(this.controls.get(name).getValue()) !== this.initial.get(name));
+  }
+
+  labels(names) {
+    return names.map((n) => sdbColumnLabel(this.table.fields.find((f) => f.name === n) || { name: n })).join(', ');
   }
 
   collect() {
@@ -198,7 +215,7 @@ class SdbRowFormModal extends Modal {
       if (clash === null) return this.errorEl.setText("The change wasn't saved: That row no longer exists");
       if (clash.length) {
         const choice = await new Promise((resolve) => new SdbConflictModal(this.app,
-          `Someone else changed ${clash.join(', ')} in this row since the form opened`, resolve).open());
+          `Someone else changed ${this.labels(clash)} in this row since the form opened`, resolve).open());
         if (choice === 'reload') return this.refill("Reloaded the row; your change wasn't saved");
         if (choice !== 'overwrite') return this.errorEl.setText("The change wasn't saved");
         force = true;
@@ -207,15 +224,15 @@ class SdbRowFormModal extends Modal {
     let savedKey = this.pk;
     const mutate = this.pk === null
       ? (d) => {
-        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, values, null), Object.keys(values));
+        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, values, null), Object.keys(values), this.table);
         savedKey = sdbInsertRow(d, this.tableName, values);
       }
       : (d) => {
         const row = sdbFindRow(d.tables.get(this.tableName), this.pk);
         if (!row) throw new Error('That row no longer exists');
         const moved = changed.filter((f) => JSON.stringify(sdbNullish(row.values[f])) !== JSON.stringify(sdbNullish(this.snapshot[f])));
-        if (moved.length && !force) throw new Error(`Someone else changed ${moved.join(', ')} in this row; reload the form`);
-        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, Object.assign({}, row.values, changes), this.pk), changed);
+        if (moved.length && !force) throw new Error(`Someone else changed ${this.labels(moved)} in this row; reload the form`);
+        sdbThrowRowErrors(sdbCheckRowValues(d, this.tableName, Object.assign({}, row.values, changes), this.pk), changed, this.table);
         sdbUpdateRow(d, this.tableName, this.pk, changes);
         const keyName = this.table.primaryKey;
         if (keyName && changes[keyName] !== null && changes[keyName] !== undefined) savedKey = changes[keyName];
@@ -226,9 +243,6 @@ class SdbRowFormModal extends Modal {
       return this.errorEl.setText(res.message);
     }
     this.saved = true;
-    const auto = this.pk === null ? this.table.fields.find((f) => f.type === 'autoindex') : null;
-    const shown = auto ? this.snapshot[auto.name] : null;
-    if (shown !== null && shown !== undefined && shown !== savedKey) new Notice(`Saved as row ${savedKey}: row ${shown} was taken meanwhile`);
     sdbStoreAfterSave(this.plugin, this.dbName, this.tableName, savedKey);
     if (this.options.onSaved) this.options.onSaved(savedKey);
     if (again) {
@@ -292,7 +306,9 @@ class SdbRowFormModal extends Modal {
   }
 }
 
-// Inside a save: throw the first problem among fields, so the save is refused with it.
-function sdbThrowRowErrors(check, fields) {
-  for (const f of fields) if (check.errors[f]) throw new Error(`${f}: ${check.errors[f]}`);
+/** Inside a save: throw the first problem among the named fields, with the column's label, so the save is refused. */
+function sdbThrowRowErrors(check, names, table) {
+  for (const n of names) {
+    if (check.errors[n]) throw new Error(`${sdbColumnLabel(table.fields.find((f) => f.name === n) || { name: n })}: ${check.errors[n]}`);
+  }
 }

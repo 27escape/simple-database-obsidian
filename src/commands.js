@@ -1,12 +1,10 @@
-// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Browse table, Validate database, Insert query block,
+// Commands (SPEC §10, DESIGN §11): New database, Insert into note, Edit schema, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
 
-const SDB_NEW_DATABASE_TEXT = 'version: 1\n\ntables: {}\n';
-
-/** Create <folder>/<name>.sdb with version 1 and no tables (SPEC §10): { ok, path } or { ok: false, message }. */
-async function sdbCreateDatabase(plugin, name) {
+/** Create <folder>/<name>.sdb holding text, unless the name is taken: { ok, path } or { ok: false, message }. */
+async function sdbCreateDatabase(plugin, name, text) {
   const n = String(name === undefined || name === null ? '' : name).trim();
   if (!SDB_NAME_RE.test(n)) return { ok: false, message: sdbSchemaBadName(n) };
   plugin.registry.index();
@@ -20,54 +18,12 @@ async function sdbCreateDatabase(plugin, name) {
     // The folder may exist already; creating the file below says if it can't be written.
   }
   try {
-    await vault.create(path, SDB_NEW_DATABASE_TEXT);
+    await vault.create(path, text);
   } catch (e) {
     return { ok: false, message: `${path} couldn't be created: ${e && e.message ? e.message : e}` };
   }
   plugin.registry.index();
   return { ok: true, path };
-}
-
-/** A small modal asking for a name. onSubmit(name) returns a message to show, or null to close. */
-class SdbNameModal extends Modal {
-  constructor(app, title, label, onSubmit) {
-    super(app);
-    this.title = title;
-    this.label = label;
-    this.onSubmit = onSubmit;
-  }
-
-  onOpen() {
-    this.modalEl.addClass('sdb-modal');
-    this.titleEl.setText(this.title);
-    const field = this.contentEl.createDiv({ cls: 'sdb-field' });
-    field.createEl('label', { text: this.label });
-    const input = field.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
-    const error = this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
-    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
-    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });
-    const submit = async () => {
-      if (create.disabled) return;
-      create.disabled = true;
-      const message = await this.onSubmit(input.value);
-      create.disabled = false;
-      if (message) error.setText(message);
-      else this.close();
-    };
-    create.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !sdbComposing(e)) {
-        e.preventDefault();
-        submit();
-      }
-    });
-    input.focus();
-  }
-
-  onClose() {
-    this.contentEl.empty();
-  }
 }
 
 /** The sdb block for a saved query ({ query }) or a whole table ({ table }), with its fences. */
@@ -124,7 +80,7 @@ function sdbSyncQuickEntry(plugin) {
       id: `add-row-${name}`,
       name: `Add row to ${name}`,
       checkCallback: (checking) => {
-        if (hidden().includes(name)) return false;
+        if (!sdbAdvanced(plugin) || hidden().includes(name)) return false;
         if (!checking) sdbOpenEntry(plugin, name);
         return true;
       },
@@ -137,7 +93,7 @@ function sdbCountWord(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-/** A question with Cancel and one action button; onConfirm runs after the modal closes. */
+/** A question (text: a line, or several) with Cancel and one action button; onConfirm runs after the modal closes. */
 class SdbConfirmModal extends Modal {
   constructor(app, title, text, action, onConfirm) {
     super(app);
@@ -150,7 +106,7 @@ class SdbConfirmModal extends Modal {
   onOpen() {
     this.modalEl.addClass('sdb-modal');
     this.titleEl.setText(this.title);
-    this.contentEl.createEl('p', { text: this.text });
+    for (const text of [].concat(this.text)) this.contentEl.createEl('p', { text });
     const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
     bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     bar.createEl('button', { cls: 'mod-cta', text: this.action }).addEventListener('click', () => {
@@ -182,32 +138,35 @@ async function sdbDownloadWebImagesFor(plugin, name) {
   }).open();
 }
 
+/** Register a command that shows only with advanced features on (SPEC §14.1), without needing a reload. */
+function sdbAdvancedCommand(plugin, { id, name, run }) {
+  plugin.addCommand({
+    id,
+    name,
+    checkCallback: (checking) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) run();
+      return true;
+    },
+  });
+}
+
 /** Register the plugin's commands. */
 function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'new-database',
     name: 'New database',
-    callback: () => new SdbNameModal(plugin.app, 'New database', 'Name, such as recipes (the file is <name>.sdb)', async (name) => {
-      const r = await sdbCreateDatabase(plugin, name);
-      if (!r.ok) return r.message;
-      new Notice(`Created ${r.path}`);
-      plugin.openSchema(String(name).trim());
-      return null;
-    }).open(),
+    callback: () => new SdbNewDatabaseModal(plugin).open(),
   });
   plugin.addCommand({
+    id: 'insert-into-note',
+    name: 'Insert into note',
+    editorCallback: (editor) => new SdbInsertModal(plugin, { editor }).open(),
+  });
+  sdbAdvancedCommand(plugin, {
     id: 'edit-schema',
     name: 'Edit schema',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
-  });
-  plugin.addCommand({
-    id: 'browse-table',
-    name: 'Browse table',
-    callback: () => sdbChooseDatabase(plugin, {
-      title: 'Browse table',
-      primaryHint: 'browse',
-      primary: (name) => sdbWithTable(plugin, name, { preferDefault: false }, (t) => plugin.openBrowse(name, t)),
-    }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Edit schema', primaryHint: 'edit schema', primary: (name) => sdbOpenSchemaFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'validate-database',
@@ -217,12 +176,16 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'insert-query-block',
     name: 'Insert query block',
-    editorCallback: (editor) => sdbInsertQueryCommand(plugin, editor),
+    editorCheckCallback: (checking, editor) => {
+      if (!sdbAdvanced(plugin)) return false;
+      if (!checking) sdbInsertQueryCommand(plugin, editor);
+      return true;
+    },
   });
-  plugin.addCommand({
+  sdbAdvancedCommand(plugin, {
     id: 'download-web-images',
     name: 'Download web images',
-    callback: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
+    run: () => sdbChooseDatabase(plugin, { title: 'Download web images', primaryHint: 'download', primary: (name) => sdbDownloadWebImagesFor(plugin, name) }),
   });
   plugin.addCommand({
     id: 'export-table-csv',
@@ -235,5 +198,5 @@ function sdbRegisterCommands(plugin) {
   });
   plugin.addCommand({ id: 'import-csv', name: 'Import CSV into table', callback: () => sdbImportCsvCommand(plugin) });
   plugin.addCommand({ id: 'open-database-list', name: 'Open database list', callback: () => sdbOpenDatabaseList(plugin) });
-  plugin.addCommand({ id: 'open-default-database', name: 'Open default database', callback: () => sdbOpenDefault(plugin) });
+  sdbAdvancedCommand(plugin, { id: 'open-default-database', name: 'Open default database', run: () => sdbOpenDefault(plugin) });
 }

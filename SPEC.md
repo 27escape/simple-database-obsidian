@@ -50,7 +50,7 @@ queries and show results in notes.
 | R7 | Rows can be edited from rendered views, not only from the data entry form | Decided |
 | R8 | Broken YAML is validated and reported, and the file is never overwritten while broken | Decided |
 | R9 | Fields can be added or removed on tables that hold data, with a warning that it may break things | Decided |
-| R10 | Deleted rows are gone for good (no soft delete or trash), after an Undo offered for a few seconds (section 14.7) | Decided, changed 1 Jan 2027 |
+| R10 | Deleted rows are gone for good (no soft delete or trash), except that Undo is offered until Obsidian closes (section 14.7) | Decided, changed 1 Jan 2027 |
 | R11 | Settings include the folder where database files live | Decided |
 | R12 | A `version` key at the top of each file for future migrations | Decided |
 | R13 | One `.bak` copy of the file is written before every save, always | Decided, changed 1 Jan 2027 |
@@ -967,7 +967,7 @@ Decided by Kevin on 1 December 2026, and already reflected above:
 | Sidebar button and Open default database (3 Dec 2026) | Open the database in a tab: `default_query`, else the first saved query, else a table |
 | More aggregates (3 Dec 2026) | `SUM`, `AVG`, `MIN`, `MAX` beside `COUNT(*)`; no `GROUP BY` |
 | What a database opens to (1 Jan 2027) | The grid with every row, not a saved query; `default_query` applies only with advanced features on. Replaces the row above from 3 Dec |
-| Deleting a row (1 Jan 2027) | Undo for a few seconds, then permanent |
+| Deleting a row (1 Jan 2027) | Undo until Obsidian closes, then permanent |
 | Number types on screen (1 Jan 2027) | One, Number, with a decimal places choice; the file keeps `number` and `float` |
 | When to build section 14 (1 Jan 2027) | Before 0.1.0 |
 | Advanced features in 0.1.0 (1 Jan 2027) | Hidden by default and labelled experimental |
@@ -1021,7 +1021,7 @@ TV, Recipes, Home inventory, Expenses, Collection, Events and trips, Vehicle log
 
 A database's tab shows every row of one table in a grid, with no pages. Above it are
 a search box, buttons for grid, list and cards, **Insert into note**, and a ⋯ menu
-(Import CSV, Export CSV, and Edit schema when advanced features are on).
+(Import CSV, Export CSV, Undo delete after a delete, and Edit schema when advanced features are on).
 
 **Moving and editing**
 
@@ -1046,11 +1046,15 @@ and unsaved.
 **The empty last row** adds a row. Its values are saved together when the row is left,
 with defaults filling the cells not typed in. If a required cell is empty, the row
 stays, unsaved, and says which cell must be filled in. Closing the tab saves a row
-that is valid (Proposed). At 500 rows the empty row is replaced by a message.
+that is valid (Proposed). If a row can't be saved after all and another has been started,
+it waits and comes back once that one is done, so the two never mix. At 500 rows the empty row is replaced by a message.
 
 **Order and search.** Rows start in id order. Search keeps the rows with the text in any column, ignoring case.
 Rows are sorted and filtered when the sort or search changes, not after each edit, so
 a row doesn't jump away while it is being typed in (Proposed).
+
+**Switching to the list or cards and back** keeps the order, the search and anything in the grid
+that isn't saved yet; a notice says when something is waiting there.
 
 **Row ids** are stored but not shown: not in the grid, in forms, or in a block that
 says `SELECT *`. A query that names the id, or a block whose `fields:` lists it, still
@@ -1075,7 +1079,8 @@ Clicking a column heading opens a menu: **Rename**, **What it holds**, **Sort A 
 
 From the command, in the note being edited, or from a database's tab, in the note
 last edited. With no note open, the block is copied to the clipboard and a notice says
-so (Proposed). The dialog asks for:
+so (Proposed). From a tab the block goes after the line the cursor was on, replacing nothing, and never
+inside the note's properties or another block. The dialog asks for:
 
 1. The database, if it isn't already known, and the table if there are several.
 2. Table, list or cards.
@@ -1104,16 +1109,25 @@ not" includes rows with no value.
 
 ### 14.7 Deleting a row
 
-Deleting a row happens at once, and a notice offers **Undo** for 8 seconds (Proposed
-length). Undo puts the row back in its place with its id. It goes through the usual
-save, so it can be refused, with the reason, if the file has changed so that the row
-no longer fits. After that the delete is permanent. A row that other rows refer to is
+Deleting a row happens at once, and a notice offers **Undo** for 8 seconds. After that
+the row can still be put back for as long as Obsidian stays open (Decided, 1 Jan 2027):
+the ⋯ menu of the database's tab and of its blocks has **Undo delete** with the row's
+name, for the row deleted last, then the one before it, and so on. Deleted rows are kept
+in memory only, never in the file, so closing or reloading Obsidian makes the delete
+permanent, and another device can't undo it.
+
+Undo puts the row back in its place with its id. It goes through the usual save, so it
+can be refused, with the reason, if the file has changed so that the row no longer fits.
+A refused row goes behind the others, so they can still be put back. If the columns have
+changed since, its values are converted as section 14.4 converts them, a new column gets
+its default, and a value whose column has gone is left out, and a notice names the
+column. A row that other rows refer to is
 still refused, with the list of those rows, as in section 5.
 
 ### 14.8 Blocks in notes
 
 A block's bar has Add row, the view buttons, and one ⋯ menu with Open database, Export
-CSV, and Edit schema when advanced features are on. Everything else about blocks is as
+CSV, Undo delete after a delete, and Edit schema when advanced features are on. Everything else about blocks is as
 in sections 7 and 8.
 
 ### 14.9 Checks before a release

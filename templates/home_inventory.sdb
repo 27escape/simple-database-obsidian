@@ -40,6 +40,7 @@ tables:
         type: text
         label: Notes
         max_length: 500
+        multiline: true
     rows:
       - { id: 1, item: Washing machine, room: Kitchen, bought: "2025-03-02", price: 429.00, serial_number: EXAMPLE-001, warranty_until: "2027-03-02" }
       - { id: 2, item: Desk lamp, room: Study, bought: "2024-11-18", price: 24.99 }

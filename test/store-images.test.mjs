@@ -10,7 +10,7 @@ const settle = () => new Promise((r) => setTimeout(r, 20));
 
 async function start(covers, data) {
   const { app, log } = fakeApp({ [P]: libWithCovers(covers) });
-  if (data) app.pluginData = data;
+  app.pluginData = { showAdvanced: true, ...data };
   app.modals = [];
   web.responses = { 'https://e.com/a.png': { status: 200, bytes: PNG }, 'https://e.com/b.png': { status: 200, bytes: PNG } };
   web.fetched = [];
@@ -99,12 +99,12 @@ const choose = async (app, label) => {
 test('command', async () => {
   let { app, p } = await start({});
   assert.equal(cmd(p).name, 'Download web images');
-  cmd(p).callback();
+  cmd(p).checkCallback(false);
   await choose(app, 'library');
   assert.deepEqual(notices, ['No web images in library']);
 
   ({ app, p } = await start({ 1: 'https://e.com/a.png', 2: 'https://e.com/b.png' }, { blockWebImages: true }));
-  cmd(p).callback();
+  cmd(p).checkCallback(false);
   await choose(app, 'library');
   const confirm = app.modals[app.modals.length - 1];
   assert.equal(textOf(find(confirm.contentEl, 'p')), 'Download 2 web images from library into Attachments?');
@@ -117,7 +117,7 @@ test('command', async () => {
 test('command reports failures', async () => {
   const { app, p } = await start({ 1: 'https://e.com/a.png', 2: 'https://e.com/gone.png' });
   web.responses['https://e.com/gone.png'] = { status: 404, bytes: PNG };
-  cmd(p).callback();
+  cmd(p).checkCallback(false);
   await choose(app, 'library');
   click(findAll(app.modals[app.modals.length - 1].contentEl, 'button').find((b) => textOf(b) === 'Download'));
   await settle();
@@ -126,11 +126,12 @@ test('command reports failures', async () => {
 
 test('command on a read-only database', async () => {
   const { app } = fakeApp({ [P]: libWithCovers({ 1: 'https://e.com/a.png' }).replace('on_delete: restrict', 'on_delete: cascade') });
+  app.pluginData = { showAdvanced: true };
   app.modals = [];
   notices.length = 0;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
-  cmd(p).callback();
+  cmd(p).checkCallback(false);
   await choose(app, 'library');
   assert.match(notices[0], /^library\.sdb has problems, so it can't be changed/);
 });

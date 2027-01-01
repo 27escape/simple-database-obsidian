@@ -60,7 +60,7 @@ test('touch targets and focus rings', () => {
     return { selectors: sel.split(',').map((x) => x.trim()), body };
   });
   const sized = (selector) => rules.some((r) => r.selectors.includes(selector) && /min-height:\s*44px/.test(r.body));
-  for (const s of ['.sdb-edit-schema', '.sdb-export', '.sdb-validate', '.sdb-link-option', '.sdb-modal button', '.sdb-sortable', '.sdb-switch', '.sdb-ref-option']) {
+  for (const s of ['.sdb-more', '.sdb-validate', '.sdb-link-option', '.sdb-modal button', '.sdb-sortable', '.sdb-switch', '.sdb-ref-option']) {
     assert.ok(sized(`.is-mobile ${s}`), `.is-mobile ${s} has no 44px minimum`);
   }
   const ring = rules.find((r) => r.selectors.some((x) => x.includes(':focus-visible')) && /outline:/.test(r.body));
@@ -69,10 +69,10 @@ test('touch targets and focus rings', () => {
   for (const f of o.css) assert.ok(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').length <= 500, `${f} is over 500 lines`);
 });
 
-test('the README\'s example database loads without problems', () => {
+test('the advanced guide\'s example database loads without problems', () => {
   const { sdbLoadDatabase } = load(['sdbLoadDatabase']);
-  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const yaml = readme.match(/```yaml\n([\s\S]*?)\n```/)[1];
+  const guide = fs.readFileSync(new URL('../docs/advanced.md', import.meta.url), 'utf8');
+  const yaml = guide.match(/```yaml\n([\s\S]*?)\n```/)[1];
   const db = sdbLoadDatabase(yaml, 'library', 'Databases/library.sdb');
   assert.deepEqual(plain(db.problems.map((p) => p.message)), []);
 });

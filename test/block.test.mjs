@@ -1,13 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, TFile, renderedChildren } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, menus, TFile, renderedChildren } from './load.mjs';
 
 const { SimpleDbPlugin, SdbBlock } = load(['SimpleDbPlugin', 'SdbBlock']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
-const setup = async (body, files = {}) => {
+const setup = async (body, files = {}, settings = {}) => {
   const note = `Intro\n\n\`\`\`sdb\n${body}\`\`\`\n`;
   const { app, log } = fakeApp({ 'Databases/library.sdb': lib, 'Notes/n.md': note, ...files });
+  app.pluginData = settings;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   const el = fakeDocument.createElement('div');
@@ -66,11 +67,48 @@ test('two quick switches: the note and the screen both end on the last one', asy
   assert.equal(app.vault.text('Notes/n.md'), 'Intro\n\n```sdb\ndb: library\nview: table\nsql: SELECT title FROM books\n```\n');
 });
 test('template without a template shows the hint and keeps the view', async () => {
-  const { el } = await setup('db: library\nsql: SELECT title FROM books\n');
+  const { el } = await setup('db: library\nsql: SELECT title FROM books\n', {}, { showAdvanced: true });
   click(findAll(el, 'button.sdb-switch')[3]);
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(textOf(find(el, '.sdb-hint')), 'Add template: to this block to use the template view');
   assert.equal(findAll(el, 'table.sdb-table').length, 1);
+});
+const switches = (el) => findAll(el, 'button.sdb-switch').map((b) => b.getAttr('aria-label'));
+const menuOf = (el) => {
+  click(find(el, 'button.sdb-more'));
+  return menus[menus.length - 1].items;
+};
+test('one menu on each block', async () => {
+  const { el, app, plugin, block } = await setup('db: library\nsql: SELECT title FROM books\n');
+  const buttons = () => findAll(find(el, '.sdb-bar'), 'button');
+  assert.deepEqual(buttons().map((b) => textOf(b) || b.getAttr('aria-label')), ['Add row', 'Table', 'List', 'Cards', '⋯']);
+  assert.equal(buttons().pop().getAttr('aria-label'), 'More');
+  assert.deepEqual(menuOf(el).map((i) => i.title), ['Open database', 'Export CSV']);
+  app.views = plugin.views;
+  await menuOf(el)[0].click();
+  assert.equal(app.leaves[0].view.file.path, 'Databases/library.sdb');
+  await plugin.updateSettings({ showAdvanced: true });
+  await block.rendering;
+  assert.deepEqual(switches(el), ['Table', 'List', 'Cards', 'Template']);
+  assert.deepEqual(menuOf(el).map((i) => i.title), ['Open database', 'Export CSV', 'Edit schema']);
+  const ro = await setup('db: library\nsql: SELECT title FROM books\n', { 'Databases/library.sdb': lib.replace('on_delete: restrict', 'on_delete: cascade') }, { showAdvanced: true });
+  assert.deepEqual(menuOf(ro.el).map((i) => i.title), ['Open database', 'Export CSV']);
+});
+test('a block that uses advanced features looks the same with the setting off', async () => {
+  for (const body of ['db: library\nsql: SELECT title FROM books\nview: template\ntemplate: "- {{title}}"\n',
+    'db: library\nsql: SELECT books.title, authors.name FROM books JOIN authors ON books.author_id = authors.id\n',
+    'db: library\nquery: by_author\nparams:\n  author: "%Le Guin"\n']) {
+    const shown = [];
+    for (const showAdvanced of [false, true]) {
+      const { el } = await setup(body, {}, { showAdvanced });
+      assert.equal(find(el, '.sdb-error'), null, body);
+      if (body.includes('template')) assert.ok(switches(el).includes('Template'));
+      find(el, '.sdb-bar').remove();
+      shown.push(textOf(el));
+    }
+    assert.ok(shown[0].length > 0);
+    assert.equal(shown[0], shown[1]);
+  }
 });
 test('an outside change to the database re-renders; unload stops listening', async () => {
   const { el, app, block } = await setup('db: library\nsql: SELECT title FROM books ORDER BY id\n');

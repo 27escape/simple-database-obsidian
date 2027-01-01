@@ -67,7 +67,7 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
     const onDisk = sdbParse(disk, name, path).problems.find((p) => p.kind === 'parse');
     if (onDisk) return sdbSaveFail('unreadable', `${file} can't be read on disk, so it wasn't overwritten: ${sdbProblemText(onDisk)}`);
   }
-  if (settings.warnOnConflict && !options.force && sdbHash(disk) !== db.sourceHash) {
+  if (!options.force && sdbHash(disk) !== db.sourceHash) {
     return sdbSaveFail('conflict', `${file} changed on disk since it was loaded`);
   }
   if (text === disk) {
@@ -75,7 +75,7 @@ async function sdbSaveNow(registry, settings, name, mutate, options) {
     return { ok: true, db: next };
   }
   try {
-    if (settings.keepBackup) await vault.adapter.write(`${path}.bak`, disk);
+    await vault.adapter.write(`${path}.bak`, disk);
     // Stored first, so the modify event this write causes matches the cache by hash and is ignored.
     registry.store(path, text, next);
     registry.noteOwnWrite(path, text);
@@ -94,10 +94,10 @@ function sdbSaveOverLimit(before, after) {
   for (const t of after.tables.values()) {
     const was = before.tables.get(t.name);
     if (t.rows.length > SDB_MAX_ROWS && t.rows.length > (was ? was.rows.length : 0)) {
-      return `${t.name} can't have more than ${SDB_MAX_ROWS} rows`;
+      return `${sdbTableLabel(t)} can't have more than ${SDB_MAX_ROWS} rows`;
     }
     if (t.fields.length > SDB_MAX_FIELDS && t.fields.length > (was ? was.fields.length : 0)) {
-      return `${t.name} can't have more than ${SDB_MAX_FIELDS} fields`;
+      return `${sdbTableLabel(t)} can't have more than ${SDB_MAX_FIELDS} columns`;
     }
   }
   return null;

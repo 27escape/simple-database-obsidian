@@ -15,6 +15,10 @@ function sdbCreateControl(parent, field, value, ctx) {
     // A problem the value can't show, such as a half-typed date; null when there is none.
     problem: () => null,
     setValue: () => {},
+    // Start again with text, as typing on a selected grid cell does; null for a control with nothing to type in.
+    typeOver: null,
+    // Take in what is typed but not entered yet, such as a tag without its Enter, before the value is read.
+    finish: () => {},
     focus: () => {},
     // Called when the control goes away (its form closes, its inline editor ends): lets go of anything it holds.
     dispose: () => {},
@@ -60,15 +64,29 @@ function sdbAsText(v) {
 }
 
 function sdbTextControl(wrap, field, value, ctx, api) {
-  const input = wrap.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
+  // Several lines (SPEC §14.6): Enter is a new line and Mod+Enter submits; in a cell, Shift+Enter is the new line.
+  const multi = (field.options || {}).multiline === true;
+  const input = multi
+    ? wrap.createEl('textarea', { cls: 'sdb-input sdb-multiline', attr: { rows: ctx.inline ? 2 : 3 } })
+    : wrap.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
   const max = (field.options || {}).max_length;
   if (Number.isInteger(max)) input.setAttr('maxlength', max);
   input.value = sdbAsText(value);
-  sdbWireInput(input, api);
+  const grow = () => {
+    if (!multi) return;
+    input.style.height = 'auto';
+    if (input.scrollHeight) input.style.height = `${input.scrollHeight + 2}px`;
+  };
+  const submits = (e) => (ctx.inline ? !e.shiftKey : e.ctrlKey || e.metaKey);
+  sdbWireInput(input, api, true, (e) => multi && e.key === 'Enter' && !submits(e));
+  input.addEventListener('input', grow);
+  input.addEventListener('focus', grow);
   api.getValue = () => input.value;
   api.setValue = (v) => {
     input.value = sdbAsText(v);
+    grow();
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -92,6 +110,7 @@ function sdbNumberControl(wrap, field, value, ctx, api) {
   api.setValue = (v) => {
     input.value = sdbAsText(v);
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -243,6 +262,10 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   api.setValue = (v) => {
     input.value = shown(v);
     close();
+  };
+  api.typeOver = (text) => {
+    input.value = text;
+    draw();
   };
   api.focus = () => input.focus();
 }

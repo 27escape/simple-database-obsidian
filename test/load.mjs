@@ -222,8 +222,19 @@ class Menu {
 
 /** Obsidian's Notice: every message is pushed to `notices`. */
 export const notices = [];
+/** The Notice objects themselves, for their noticeEl (an Undo button) and duration. */
+export const noticeObjects = [];
 class Notice {
-  constructor(message) { notices.push(message); }
+  constructor(message, duration) {
+    this.message = message;
+    this.duration = duration;
+    this.hidden = false;
+    this.noticeEl = new FakeElement('div');
+    this.noticeEl.setText(message);
+    notices.push(message);
+    noticeObjects.push(this);
+  }
+  hide() { this.hidden = true; }
 }
 
 /**
@@ -364,7 +375,16 @@ export function fakeApp(files = {}, options = {}) {
     leaves: [],
     revealed: [],
     views: {},
+    openNote(view) {
+      const leaf = { view };
+      app.leaves.push(leaf);
+      for (const cb of app.workspace.handlers['active-leaf-change'] || []) cb(leaf);
+      return leaf;
+    },
     workspace: {
+      handlers: {},
+      on(name, cb) { (this.handlers[name] = this.handlers[name] || []).push(cb); return { name, cb }; },
+      getActiveViewOfType: () => null,
       onLayoutReady: (cb) => cb(),
       openLinkText: (link, source) => app.opened.push([link, source]),
       getActiveFile: () => app.activeFile,
@@ -415,9 +435,48 @@ const require = (r) => {
   throw new Error('no ' + r);
 };
 
+/** The clipboard: `text` is what was last copied, `refuse` makes it say no. */
+export const clipboard = {
+  text: null,
+  refuse: false,
+  async writeText(t) {
+    if (this.refuse) throw new Error('refused');
+    this.text = t;
+  },
+};
+
+/** A note open in an editor, as the plugin uses one; give it to app.openNote to make it the active one. */
+export class MarkdownView {
+  constructor(path, mode = 'source') {
+    this.file = new TFile(path);
+    this.mode = mode;
+    this.inserted = [];
+    this.lines = [''];
+    this.at = { line: 0, ch: 0 };
+    this.editor = {
+      getCursor: () => this.at,
+      getLine: (n) => this.lines[n],
+      lineCount: () => this.lines.length,
+      setCursor: (p) => { this.at = p; },
+      replaceSelection: (t) => {
+        if (this.selected) throw new Error('would replace what is selected');
+        this.inserted.push(t);
+      },
+      replaceRange: (t, p) => {
+        this.inserted.push(t);
+        const l = this.lines[p.line];
+        this.lines.splice(p.line, 1, ...(l.slice(0, p.ch) + t + l.slice(p.ch)).split('\n'));
+      },
+    };
+  }
+  getViewType() { return 'markdown'; }
+  getMode() { return this.mode; }
+}
+modules.obsidian.MarkdownView = MarkdownView;
+
 /** Every source file in build order; names: the top-level values to return. */
 export function load(names) {
   const code = o.js.map((f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n') + `\n;({ ${names.join(', ')} })`;
-  return vm.runInNewContext(code, { require, module: {}, window: { setTimeout, clearTimeout }, document: fakeDocument, setTimeout, clearTimeout, console });
+  return vm.runInNewContext(code, { require, module: {}, window: { setTimeout, clearTimeout }, document: fakeDocument, navigator: { clipboard }, setTimeout, clearTimeout, console });
 }
 export const plain = (x) => JSON.parse(JSON.stringify(x));

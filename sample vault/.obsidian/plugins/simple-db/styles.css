@@ -138,10 +138,23 @@
 
 /* Row form and other Simple DB modals */
 .sdb-form .sdb-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-4-1);
+  display: grid;
+  grid-template-columns: minmax(7em, 32%) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--size-4-1) var(--size-4-3);
   margin-bottom: var(--size-4-3);
+}
+.sdb-form .sdb-field > label {
+  padding-top: var(--size-4-1);
+  overflow-wrap: anywhere;
+}
+.sdb-form .sdb-field-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sdb-multiline {
+  width: 100%;
+  max-height: 40vh;
+  resize: vertical;
 }
 .sdb-form label.sdb-required::after {
   content: ' *';
@@ -221,6 +234,14 @@
 }
 .sdb-add-limit {
   font-size: var(--font-ui-smaller);
+}
+
+/* Delete sits apart from Save, and Undo beside its notice's text. */
+.sdb-form-delete {
+  margin-right: auto;
+}
+.sdb-undo {
+  margin-left: var(--size-4-3);
 }
 
 /* Editing in views */
@@ -382,17 +403,6 @@
   margin-top: var(--size-4-2);
 }
 
-/* Browse table tab */
-.sdb-browse,
-.sdb-database {
-  padding: var(--size-4-4);
-}
-
-.sdb-database-message {
-  color: var(--text-muted);
-  margin-bottom: var(--size-4-3);
-}
-
 /* Settings tab */
 .sdb-setting-error {
   color: var(--text-error);
@@ -471,6 +481,224 @@
 .sdb-open-row .sdb-check:disabled {
   pointer-events: none;
 }
+/* @src src/styles-simple.css */
+/* The simple path (SPEC §14): New database, the grid, the column menu and Insert into note. */
+
+/* New database: the templates to choose from, then the name */
+.sdb-new-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
+  gap: var(--size-4-2);
+}
+button.sdb-new-choice {
+  display: block;
+  height: auto;
+  padding: var(--size-4-2) var(--size-4-3);
+  text-align: start;
+  white-space: normal;
+}
+.sdb-new-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+.sdb-new-title {
+  font-weight: var(--font-semibold);
+}
+.sdb-new-detail,
+.sdb-new-file {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.sdb-new-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-2);
+  margin: var(--size-4-2) 0 var(--size-4-4);
+}
+.sdb-new-column {
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
+}
+
+/* A database's tab: the bar on top, and the rows filling the rest. */
+.sdb-database {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.sdb-database-message {
+  color: var(--text-muted);
+  margin-bottom: var(--size-4-3);
+}
+.sdb-database-start {
+  align-self: flex-start;
+}
+.sdb-database-top {
+  flex: none;
+}
+.sdb-database-bar {
+  flex-wrap: wrap;
+}
+.sdb-search {
+  flex: 1 1 10em;
+  max-width: 24em;
+}
+.sdb-database-body {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.sdb-database-body.sdb-hidden {
+  display: none;
+}
+.sdb-database-grid {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The column dialog */
+.sdb-form .sdb-hidden {
+  display: none;
+}
+.sdb-column-impact {
+  color: var(--text-muted);
+}
+
+/* The grid: scrolls inside the tab, with the headings and the first column always in view. */
+.sdb-grid-wrap {
+  overflow: auto;
+  min-height: 0;
+  border: var(--border-width) solid var(--background-modifier-border);
+  scroll-padding: 2.5em 2em 2em 12em;
+}
+table.sdb-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  min-width: 100%;
+}
+.sdb-grid th,
+.sdb-grid td {
+  background: var(--background-primary);
+  border: 0 solid var(--background-modifier-border);
+  border-width: 0 var(--border-width) var(--border-width) 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  text-align: start;
+  vertical-align: top;
+  min-width: 5em;
+  max-width: 24em;
+  overflow-wrap: break-word;
+}
+.sdb-grid td {
+  cursor: cell;
+  height: 2.2em;
+  white-space: pre-line;
+}
+.sdb-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background-secondary);
+  padding: 0;
+}
+.sdb-grid tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+.sdb-grid thead tr > :first-child {
+  z-index: 3;
+}
+.sdb-grid .sdb-grid-end {
+  min-width: 2.5em;
+  width: 2.5em;
+  cursor: default;
+  text-align: center;
+}
+button.sdb-grid-heading,
+button.sdb-grid-add,
+button.sdb-grid-menu {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+}
+button.sdb-grid-heading {
+  display: block;
+  width: 100%;
+  font-weight: var(--font-semibold);
+  text-align: start;
+  white-space: nowrap;
+}
+button.sdb-grid-menu {
+  padding: 0 var(--size-4-1);
+  color: var(--text-muted);
+}
+.sdb-grid td.is-selected {
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+  outline: none;
+}
+.sdb-grid td.is-selected:focus,
+.sdb-grid td.is-editing {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.sdb-grid td[aria-invalid="true"] {
+  background: var(--background-modifier-error);
+}
+.sdb-grid td.is-editing {
+  padding: 2px;
+  min-width: 12em;
+  z-index: 1;
+}
+.sdb-grid td.is-editing .sdb-input,
+.sdb-grid td.is-editing .sdb-select {
+  width: 100%;
+}
+.sdb-grid-foot > div {
+  padding: var(--size-4-2);
+}
+
+/* Insert into note */
+.sdb-insert-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.sdb-insert-filter:not(:empty) {
+  margin-bottom: var(--size-4-2);
+}
+.sdb-insert-filter > :not(.sdb-insert-op) {
+  flex: 1 1 10em;
+}
+.sdb-insert-count {
+  margin-top: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-insert-preview {
+  max-height: 16em;
+  overflow: auto;
+}
+.sdb-insert-text {
+  width: 100%;
+  font-family: var(--font-monospace);
+}
+.sdb-form .sdb-select.sdb-insert-op {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* On a phone the search box has a line to itself, and the list needs no bullets. */
+.is-phone .sdb-database-bar .sdb-search {
+  flex-basis: 100%;
+  max-width: none;
+}
+.sdb-database-body > .sdb-list {
+  padding-left: 0;
+  list-style: none;
+}
 /* @src src/styles-touch.css */
 /* Phones and tablets, and keyboard focus (SPEC §9 "Keyboard, screen readers and touch", DESIGN §12). */
 
@@ -487,8 +715,7 @@
 /* Touch targets of at least 44px. Icon-only and one-character buttons are 44px wide too. */
 .is-mobile .sdb-switch,
 .is-mobile .sdb-pager button,
-.is-mobile .sdb-edit-schema,
-.is-mobile .sdb-export,
+.is-mobile .sdb-more,
 .is-mobile .sdb-chip-remove,
 .is-mobile .sdb-row-menu button,
 .is-mobile .sdb-card-menu,

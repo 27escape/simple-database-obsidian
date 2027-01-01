@@ -281,3 +281,15 @@ test('link box: picking a note or closing the form pops the scope', () => {
   c.dispose();
   assert.equal(app.keymap.scopes.length, 0);
 });
+
+test('ref: leaving with text in the box picks the one row it matches, or asks for a choice', () => {
+  const tried = (text) => {
+    const { c } = ctl('books', 'author_id', 1);
+    c.typeOver(text);
+    c.finish();
+    return [c.getValue(), c.problem()];
+  };
+  assert.deepEqual(tried('rooney'), [3, null]);
+  assert.deepEqual(tried('zzz'), [1, 'choose one from the list']);
+  assert.deepEqual(tried(''), [1, null]);
+});

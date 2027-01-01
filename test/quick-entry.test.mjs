@@ -22,8 +22,9 @@ tables:
 `;
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
-async function setup(files = {}) {
+async function setup(files = {}, data = { showAdvanced: true }) {
   const { app } = fakeApp({ 'Databases/library.sdb': lib, 'Databases/notes.sdb': notesDb, 'Note.md': 'x', ...files });
+  app.pluginData = data;
   const p = new SimpleDbPlugin(app, { id: 'simple-db' });
   await p.onload();
   app.views = p.views;
@@ -135,7 +136,7 @@ test('database list keys', async () => {
   dispatch(m.input, 'keydown', { key: 'Enter', shiftKey: true });
   await settle();
   assert.equal(app.leaves.length, 1);
-  assert.deepEqual(plain(app.leaves[0].view.getState()), { db: 'library', table: 'books' });
+  assert.deepEqual(plain(app.leaves[0].view.getState()), { file: 'Databases/library.sdb' });
 
   sdbOpenDatabaseList(p);
   m = picker(app);
@@ -184,4 +185,16 @@ test("a file that can't be read says so, not that it has no tables", async () =>
   assert.equal(notices.length, 1);
   assert.match(notices[0], /^broken\.sdb can't be read: line \d+, column \d+: /);
   assert.equal(app.modals.length, 0);
+});
+
+test('with advanced features off, the list only opens the database', async () => {
+  const { app, p } = await setup({}, {});
+  sdbOpenDatabaseList(p);
+  const m = picker(app);
+  assert.equal(find(m.contentEl, '.sdb-pick-help').textContent, '↵ open');
+  assert.equal(findAll(m.contentEl, 'button').length, 0);
+  dispatch(m.input, 'keydown', { key: 'Enter' });
+  await settle();
+  assert.equal(kind(app, 'SdbRowFormModal').length, 0);
+  assert.deepEqual(plain(app.leaves[0].view.getState()), { file: 'Databases/library.sdb' });
 });

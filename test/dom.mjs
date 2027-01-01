@@ -35,6 +35,16 @@ class FakeText extends FakeNode {
 
 const splitCls = (c) => (Array.isArray(c) ? c : String(c).split(/\s+/)).filter(Boolean);
 
+class FakeNodeList {
+  constructor(items) {
+    this.length = items.length;
+    items.forEach((x, i) => { this[i] = x; });
+  }
+  item(i) { return this[i] || null; }
+  forEach(fn) { Array.from(this).forEach(fn); }
+  * [Symbol.iterator]() { for (let i = 0; i < this.length; i++) yield this[i]; }
+}
+
 export class FakeElement extends FakeNode {
   constructor(tag) {
     super(1);
@@ -52,13 +62,17 @@ export class FakeElement extends FakeNode {
     this.validity = { badInput: false };
   }
 
+  select() { this.selected = true; }
   focus() {
+    const old = fakeDocument.activeElement;
+    if (old && old !== this) old.blur();
     fakeDocument.activeElement = this;
   }
 
   blur() {
     if (fakeDocument.activeElement === this) fakeDocument.activeElement = null;
     for (const fn of this.listeners.blur || []) fn({ preventDefault() {}, target: this });
+    dispatch(this, 'focusout');
   }
 
   get children() {
@@ -165,13 +179,18 @@ export class FakeElement extends FakeNode {
   }
 
   // '.cls', 'tag', 'tag.cls' or 'tag.cls.cls', and descendants of those separated by spaces ('td.x button').
+  // Like a browser's, the result is a NodeList: no map, filter or concat, so source code can't lean on them.
   querySelectorAll(sel) {
+    return new FakeNodeList(this.queryAll(sel));
+  }
+
+  queryAll(sel) {
     const parts = String(sel).trim().split(/\s+/);
     if (parts.length > 1) {
       let found = [this];
       for (const part of parts) {
         const next = [];
-        for (const el of found) for (const hit of el.querySelectorAll(part)) if (!next.includes(hit)) next.push(hit);
+        for (const el of found) for (const hit of el.queryAll(part)) if (!next.includes(hit)) next.push(hit);
         found = next;
       }
       return found;
@@ -200,16 +219,27 @@ export const fakeDocument = {
   createTextNode: (t) => new FakeText(t),
 };
 
-export const findAll = (el, sel) => el.querySelectorAll(sel);
+export const findAll = (el, sel) => [...el.querySelectorAll(sel)];
 export const find = (el, sel) => el.querySelector(sel);
 export const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+// Run listeners on el and then on each element around it, as a browser does, until one stops the event.
+function bubble(el, type, e) {
+  let stopped = false;
+  const stop = e.stopPropagation;
+  e.stopPropagation = () => { stopped = true; stop(); };
+  const prevent = e.preventDefault;
+  e.preventDefault = () => { e.defaultPrevented = true; prevent(); };
+  // The path is fixed when the event starts, so an element that removes itself on the way doesn't end it.
+  const path = [];
+  for (let n = el; n; n = n.parentNode) path.push(n);
+  for (const n of path) if (!stopped) for (const fn of [...((n.listeners || {})[type] || [])]) fn(e);
+  return e;
+}
 export function click(el) {
-  for (const fn of el.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {}, target: el });
+  bubble(el, 'click', { preventDefault() {}, stopPropagation() {}, target: el });
 }
 
-/** Run el's `type` listeners with an event made of props (such as { key: 'Enter' }). */
+/** Run el's `type` listeners, and those around it, with an event made of props (such as { key: 'Enter' }). */
 export function dispatch(el, type, props = {}) {
-  const e = { preventDefault() {}, stopPropagation() {}, target: el, ...props };
-  for (const fn of el.listeners[type] || []) fn(e);
-  return e;
+  return bubble(el, type, { preventDefault() {}, stopPropagation() {}, target: el, ...props });
 }

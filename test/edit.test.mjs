@@ -64,7 +64,7 @@ test('joined columns are not edited in place; they open their own row', async ()
   assert.equal(tds[1].hasClass('sdb-editable'), false);
   click(tds[1]);
   await settle();
-  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in authors');
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Ursula K. Le Guin');
 });
 test('tapping a tickable cell around its checkbox ticks it (a bigger target on phones)', async () => {
   const { app, el } = await show('db: library\nsql: SELECT id, owned FROM books ORDER BY id\n');
@@ -86,7 +86,7 @@ test('a joined boolean cell shows a fixed checkbox and opens its own row', async
   assert.equal(find(td, 'input.sdb-check').disabled, true);
   click(td);
   await settle();
-  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in books');
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'A Wizard of Earthsea');
 });
 test('an inline edit that hits a conflict and is reloaded still says why', async () => {
   const { app, el } = await show('db: library\nsql: SELECT id, title FROM books ORDER BY id\n');
@@ -122,7 +122,7 @@ test('list and cards open the row form; the cards menu does not', async () => {
   const { app, el } = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: list\n');
   click(findAll(el, 'li')[2]);
   await settle();
-  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 3 in books');
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Guards! Guards!');
   const c = await show('db: library\nsql: SELECT title, year FROM books ORDER BY id\nview: cards\n');
   menus.length = 0;
   click(find(findAll(c.el, '.sdb-card')[0], 'button.sdb-card-menu'));
@@ -134,7 +134,7 @@ test('{{edit}} becomes an edit button only when editable', async () => {
   const { app, el } = await show(body);
   click(find(el, 'button.sdb-edit'));
   await settle();
-  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Edit row 1 in books');
+  assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'A Wizard of Earthsea');
   const ro = await show(`${body}editable: false\n`);
   assert.equal(findAll(ro.el, 'button.sdb-edit').length, 0);
 });

@@ -68,15 +68,12 @@ test('a conflict writes nothing; force overwrites', async () => {
   assert.equal((await save(rename('Second'), { force: true })).ok, true);
   assert.match(app.vault.text(P), /title: Second/);
 });
-test('with the conflict warning off, a changed file is overwritten', async () => {
-  const { app, save } = setup(lib, { warnOnConflict: false });
-  app.vault.set(P, lib.replace('Guards! Guards!', 'Mort'));
-  assert.equal((await save(rename('X'))).ok, true);
-});
-test('with .bak off, no .bak is written', async () => {
-  const { log, save } = setup(lib, { keepBackup: false });
+test('old settings that turned the .bak and the conflict check off are ignored', async () => {
+  const { app, log, save } = setup(lib, { warnOnConflict: false, keepBackup: false });
   await save(rename('X'));
-  assert.deepEqual(plain(log), [`modify:${P}`]);
+  assert.deepEqual(plain(log), [`write:${P}.bak`, `modify:${P}`]);
+  app.vault.set(P, lib.replace('Guards! Guards!', 'Mort'));
+  assert.equal((await save(rename('Y'))).reason, 'conflict');
 });
 test('two saves started together both apply, in order', async () => {
   const { app, save } = setup();
@@ -105,7 +102,7 @@ test('adding past the row limit is refused', async () => {
 });
 test('adding past the field limit is refused', async () => {
   const r = await setup(many(1)).save(addFields(14)); // 2 + 14 = 16
-  assert.deepEqual(plain([r.reason, r.message]), ['limit', "books can't have more than 15 fields"]);
+  assert.deepEqual(plain([r.reason, r.message]), ['limit', "books can't have more than 15 columns"]);
   assert.equal((await setup(many(1)).save(addFields(13))).ok, true);
 });
 test('a file already over the row limit can still be edited', async () => {

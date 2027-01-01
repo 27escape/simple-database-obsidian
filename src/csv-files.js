@@ -41,7 +41,7 @@ async function sdbExportTable(plugin, dbName, tableName) {
 
 /**
  * Export CSV from a block: its columns (fields order if set) and every row in the order it shows them. Next to the
- * note; Browse table, with no note, writes next to the database as Export table to CSV does.
+ * note; a database's tab, with no note, writes next to the database as Export table to CSV does.
  */
 async function sdbExportBlock(plugin, block) {
   const data = block.exportData;

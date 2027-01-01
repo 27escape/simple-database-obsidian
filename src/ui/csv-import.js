@@ -12,14 +12,19 @@ class SdbCsvImportModal extends Modal {
     this.plugin = plugin;
     this.opts = opts;
     this.preview = null;
+    this.label = opts.tableName; // the table's name on screen, once the database is read
     this.saving = Promise.resolve();
     this.ready = Promise.resolve();
   }
 
   onOpen() {
     this.modalEl.addClass('sdb-modal', 'sdb-csv');
-    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.opts.tableName}`);
+    this.drawTitle();
     this.ready = this.draw().catch((e) => this.fail(`Simple DB couldn't preview this import: ${e && e.message ? e.message : e}`));
+  }
+
+  drawTitle() {
+    this.titleEl.setText(`Import ${this.opts.file.name} into ${this.label}`);
   }
 
   onClose() {
@@ -38,6 +43,10 @@ class SdbCsvImportModal extends Modal {
     const { dbName, tableName, rows } = this.opts;
     const got = await this.plugin.registry.get(dbName);
     if (!got.ok) return this.fail(got.message);
+    const t = got.db.tables.get(tableName);
+    if (t) this.label = sdbTableLabel(t);
+    this.drawTitle();
+    const nameOf = (field) => sdbColumnLabel(t.fields.find((f) => f.name === field));
     this.now = new Date();
     const pv = sdbCsvPreview(got.db, tableName, rows, this.now);
     this.preview = pv;
@@ -47,7 +56,7 @@ class SdbCsvImportModal extends Modal {
     const word = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     el.createDiv({ cls: 'sdb-csv-summary', text: `${word(pv.valid, 'row', 'rows')} ready, ${pv.failed} ${pv.failed === 1 ? 'fails' : 'fail'}` });
     const map = el.createDiv({ cls: 'sdb-csv-mapping' });
-    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${m.field} ← ${m.column}` });
+    for (const m of pv.mapping) if (m.field) map.createDiv({ text: `${nameOf(m.field)} ← ${m.column}` });
     const ignored = pv.mapping.filter((m) => !m.field).map((m) => m.column || '(no name)');
     if (ignored.length) map.createDiv({ cls: 'sdb-muted', text: `Ignored: ${ignored.join(', ')}` });
     for (const w of pv.warnings) el.createDiv({ cls: 'sdb-csv-warning', text: w });
@@ -62,8 +71,7 @@ class SdbCsvImportModal extends Modal {
     const ok = pv.rows.filter((r) => r.ok);
     section('sdb-csv-failed', 'Rows that fail', bad.map((r) => `Row ${r.line}: ${r.errors.join('; ')}`));
     section('sdb-csv-notes', 'Renumbered', ok.filter((r) => r.note).map((r) => r.note));
-    const t = got.db.tables.get(tableName);
-    const keyName = t && t.primaryKey ? t.primaryKey : 'key';
+    const keyName = t.primaryKey ? nameOf(t.primaryKey) : 'key';
     section('sdb-csv-ready', 'Rows to import', ok.map((r) => `Row ${r.line}, ${keyName} ${r.key}${r.resolved.length ? `: ${r.resolved.join('; ')}` : ''}`));
     this.buttons(pv);
     return undefined;
@@ -91,7 +99,7 @@ class SdbCsvImportModal extends Modal {
       if (!sdbCsvSameOutcome(r, preview)) throw new Error(SDB_CSV_CHANGED);
     });
     if (res.ok) {
-      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${tableName}`);
+      new Notice(`Imported ${sdbCountWord(preview.valid, 'row')} into ${this.label}`);
       this.close();
       return;
     }
@@ -106,39 +114,51 @@ class SdbCsvImportModal extends Modal {
   }
 }
 
-/** Import CSV into table: a .csv (newest first), then a database, then a table, then the preview. */
-function sdbImportCsvCommand(plugin) {
-  const files = plugin.app.vault.getFiles().filter((f) => f.extension === 'csv');
+/** The vault's .csv files, newest first: their paths. */
+function sdbCsvFiles(plugin) {
   const mtime = (f) => (f.stat && f.stat.mtime) || 0;
-  files.sort((a, b) => mtime(b) - mtime(a) || sdbCompareCodePoints(a.path, b.path));
+  return plugin.app.vault.getFiles().filter((f) => f.extension.toLowerCase() === 'csv')
+    .sort((a, b) => mtime(b) - mtime(a) || sdbCompareCodePoints(a.path, b.path)).map((f) => f.path);
+}
+
+/** A CSV file's rows, its headings first: { ok, file, rows } or { ok: false, message }. */
+async function sdbReadCsvFile(plugin, path) {
+  const fail = (message) => ({ ok: false, message });
+  const file = plugin.app.vault.getAbstractFileByPath(path);
+  if (!file) return fail(`${path} no longer exists`);
+  if (file.stat && file.stat.size > SDB_CSV_MAX_BYTES) return fail(`${file.name} is over 5 MB`);
+  let text;
+  try {
+    text = await plugin.app.vault.read(file);
+  } catch (e) {
+    return fail(`${file.name} couldn't be read: ${e && e.message ? e.message : e}`);
+  }
+  if (text.length > SDB_CSV_MAX_BYTES) return fail(`${file.name} is over 5 MB`);
+  const parsed = sdbParseCsv(text);
+  return parsed.ok ? { ok: true, file, rows: parsed.rows } : fail(parsed.message);
+}
+
+/** Import CSV into table: a .csv (newest first), then a database and a table unless into names them, then the preview. */
+function sdbImportCsvCommand(plugin, into) {
   new SdbPickModal(plugin.app, {
-    title: 'Import CSV into table',
+    title: into ? 'Import a CSV file' : 'Import CSV into table',
     placeholder: 'CSV file',
-    items: files.map((f) => ({ label: f.path, value: f.path })),
-    actions: { primary: (path) => sdbImportCsvFrom(plugin, path) },
+    items: sdbCsvFiles(plugin).map((path) => ({ label: path, value: path })),
+    actions: { primary: (path) => sdbImportCsvFrom(plugin, path, into) },
     primaryHint: 'choose',
     empty: 'No CSV files in the vault',
   }).open();
 }
 
-async function sdbImportCsvFrom(plugin, path) {
-  const file = plugin.app.vault.getAbstractFileByPath(path);
-  if (!file) {
-    new Notice(`${path} no longer exists`);
+async function sdbImportCsvFrom(plugin, path, into) {
+  const read = await sdbReadCsvFile(plugin, path);
+  if (!read.ok) {
+    new Notice(read.message);
     return;
   }
-  if (file.stat && file.stat.size > SDB_CSV_MAX_BYTES) {
-    new Notice(`${file.name} is over 5 MB`);
-    return;
-  }
-  const text = await plugin.app.vault.read(file);
-  if (text.length > SDB_CSV_MAX_BYTES) {
-    new Notice(`${file.name} is over 5 MB`);
-    return;
-  }
-  const parsed = sdbParseCsv(text);
-  if (!parsed.ok) {
-    new Notice(parsed.message);
+  const { file, rows } = read;
+  if (into) {
+    new SdbCsvImportModal(plugin, { file, ...into, rows }).open();
     return;
   }
   sdbChooseDatabase(plugin, {
@@ -153,7 +173,7 @@ async function sdbImportCsvFrom(plugin, path) {
         return;
       }
       sdbWithTable(plugin, dbName, { preferDefault: false }, (tableName) => {
-        new SdbCsvImportModal(plugin, { file, dbName, tableName, rows: parsed.rows }).open();
+        new SdbCsvImportModal(plugin, { file, dbName, tableName, rows }).open();
       });
     },
   });

@@ -89,7 +89,7 @@ test('limit disables import', async () => {
 test('a header problem shows only the message', async () => {
   const { p } = await setup();
   const m = await open(p, 'foo,bar\n1,2\n');
-  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), 'No columns match the fields of books');
+  assert.equal(textOf(find(m.contentEl, '.sdb-form-error')), 'No columns match the columns of books');
   assert.equal(importButton(m), undefined);
 });
 
@@ -137,4 +137,15 @@ test('command: read-only database and big files', async () => {
   choose(app, 'Imports/big.csv');
   await settle();
   assert.deepEqual(notices, ['big.csv is over 5 MB']);
+});
+
+test('the preview uses the labels on screen', async () => {
+  const { p } = await setup({}, lib.replace('  books:\n', '  books:\n    label: My books\n').replace('      year:\n', '      year:\n        label: Published\n'));
+  const m = await open(p);
+  await m.ready;
+  assert.equal(textOf(m.titleEl), 'Import books.csv into My books');
+  assert.ok(textOf(find(m.contentEl, '.sdb-csv-mapping')).includes('Published ← year'));
+  click(importButton(m));
+  await m.saving;
+  assert.deepEqual(notices, ['Imported 3 rows into My books']);
 });

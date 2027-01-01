@@ -9,8 +9,8 @@ another app.
   `Databases/library-books.csv` next to the database: a header of field names, then one line per row. Values are
   written as stored: tags joined with `;`, booleans as `true`/`false`, an author as its id. Export again and you get
   `library-books-2.csv`; nothing is overwritten.
-- **Export CSV** (the download button in a block's bar): writes the block's whole result, every page, with the
-  block's columns and sort, to `Examples/CSV-library.csv` next to this note. Try it here: click the year header to sort
+- **Export CSV** (in a block's `⋯` menu): writes the block's whole result, every page, with the
+  block's columns and sort, to `Advanced/CSV-library.csv` next to this note. Try it here: click the year header to sort
   first, and the file follows.
 
 ```sdb

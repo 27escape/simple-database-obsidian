@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, plain } from './load.mjs';
 
-const { sdbFieldTypes } = load(['sdbFieldTypes']);
+const { sdbFieldTypes, sdbLoadDatabase, sdbSerialize } = load(['sdbFieldTypes', 'sdbLoadDatabase', 'sdbSerialize']);
 const T = sdbFieldTypes.text;
 const def = (options) => ({ name: 'f', type: 'text', options });
 const ok = (raw, d) => plain(T.check(raw, d, null));
@@ -30,4 +30,15 @@ test('text definitions', () => {
   assert.match(T.checkDef(def({ patterns: ['email', { regex: '(' }] }), null)[0], /^Pattern 2 isn't a valid regular expression: /);
   assert.deepEqual(plain(T.checkDef(def({ max_length: 0 }), null)), ['max_length must be a whole number above 0']);
   assert.deepEqual(plain(T.checkDef(def({ max_length: 80, patterns: ['email'] }), null)), []);
+});
+
+test('multiline is a yes or no option', () => {
+  assert.deepEqual(plain(T.checkDef(def({ multiline: true }))), []);
+  assert.deepEqual(plain(T.checkDef(def({ multiline: 1 }))), ['multiline must be true or false']);
+  const text = 'version: 1\n\ntables:\n  t:\n    next_id: 2\n    fields:\n      id:\n        type: autoindex\n      n:\n        type: text\n        multiline: true\n    rows:\n      - { id: 1, n: "a\\nb: #c" }\n';
+  const d = sdbLoadDatabase(text, 't', 't.sdb');
+  assert.deepEqual(plain(d.problems), []);
+  assert.equal(d.tables.get('t').rows[0].values.n, 'a\nb: #c');
+  assert.match(sdbSerialize(d), /multiline: true/);
+  assert.equal(sdbLoadDatabase(sdbSerialize(d), 't', 't.sdb').tables.get('t').rows[0].values.n, 'a\nb: #c');
 });

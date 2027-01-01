@@ -63,6 +63,13 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
   });
   draw();
   api.getValue = () => list.slice();
+  api.finish = () => {
+    add(input.value);
+    input.value = '';
+  };
+  api.typeOver = (text) => {
+    input.value = text;
+  };
   api.setValue = (v) => {
     list = Array.isArray(v) ? v.slice() : [];
     draw();
