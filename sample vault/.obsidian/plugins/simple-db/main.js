@@ -8002,7 +8002,8 @@ function sdbPlanDelete(db, tableName, pk) {
 
 /**
  * Delete the row with key pk; refused while other rows refer to it. Returns what sdbRestoreRow needs to put it back:
- * { row, index, errors } (errors: the problems the row already had, which don't stop an undo).
+ * { row, index, errors, fields } (errors: the problems the row already had, which don't stop an undo; fields: the columns
+ * as they were).
  */
 function sdbDeleteRow(db, tableName, pk) {
   const t = sdbTableOrThrow(db, tableName);
@@ -8012,19 +8013,38 @@ function sdbDeleteRow(db, tableName, pk) {
   const { errors } = sdbCheckRowValues(db, tableName, plan.row.values, pk);
   const index = t.rows.indexOf(plan.row);
   t.rows.splice(index, 1);
-  return { row: plan.row, index, errors };
+  return { row: plan.row, index, errors, fields: t.fields.map(({ name, label, type }) => ({ name, label, type })) };
 }
 
-/** Put a deleted row back where it was, with its key. Throws when it no longer fits (SPEC §14.7). */
-function sdbRestoreRow(db, tableName, { row, index, errors }) {
+/**
+ * Put a deleted row back where it was, with its key. The columns may have changed since: a value is converted as a
+ * change of type would convert it, a new column gets its default, and a column that has gone is left out. Returns the
+ * labels of the columns left out that had a value. Throws when the row no longer fits (SPEC §14.7).
+ */
+function sdbRestoreRow(db, tableName, { row, index, errors, fields }) {
   const t = sdbTableOrThrow(db, tableName);
   if (t.rows.length >= SDB_MAX_ROWS) throw new Error(`${sdbTableLabel(t)} has ${SDB_MAX_ROWS} rows, the limit`);
   if (t.primaryKey && sdbFindRow(t, row.values[t.primaryKey])) throw new Error('another row now has its place');
-  const now = sdbCheckRowValues(db, tableName, row.values, null).errors;
+  const values = Object.assign({}, row.values);
+  const same = new Set();
   for (const f of t.fields) {
-    if (now[f.name] && now[f.name] !== errors[f.name]) throw new Error(`${sdbColumnLabel(f)}: ${now[f.name]}`);
+    const old = fields.find((x) => x.name === f.name);
+    if (old && old.type === f.type) same.add(f.name);
+    else if (!old && f.default !== undefined && f.default !== null) values[f.name] = sdbDefaultFor(f, new Date());
+    else if (old) {
+      const r = sdbConvertValue(values[f.name], f, db);
+      if (r.ok) values[f.name] = r.value;
+    }
   }
-  t.rows.splice(Math.min(index, t.rows.length), 0, row);
+  const gone = fields.filter((x) => !t.fields.some((f) => f.name === x.name));
+  const lost = gone.filter((x) => !sdbIsEmpty(values[x.name])).map(sdbColumnLabel);
+  for (const x of gone) delete values[x.name];
+  const now = sdbCheckRowValues(db, tableName, values, null).errors;
+  for (const f of t.fields) {
+    if (same.has(f.name) && now[f.name] && now[f.name] !== errors[f.name]) throw new Error(`${sdbColumnLabel(f)}: ${now[f.name]}`);
+  }
+  t.rows.splice(Math.min(index, t.rows.length), 0, Object.assign({}, row, { values }));
+  return lost;
 }
 /* @src src/core/row-check.js */
 // Checking one row before it is saved (SPEC §4 "Validation on save", §5 integrity): the same rules as load-time
@@ -12343,9 +12363,63 @@ function sdbThrowRowErrors(check, names, table) {
     if (check.errors[n]) throw new Error(`${sdbColumnLabel(table.fields.find((f) => f.name === n) || { name: n })}: ${check.errors[n]}`);
   }
 }
+/* @src src/undo-delete.js */
+// Undoing deletes (SPEC §14.7, DESIGN §9.2): the rows deleted since Obsidian started, kept in memory, so each can be put
+// back long after its notice has gone. They are never written anywhere.
+
+/** Remember a deleted row: { path (its file), tableName, title, removed (from sdbDeleteRow) }. */
+function sdbKeepDeleted(plugin, item) {
+  (plugin.deleted = plugin.deleted || []).push(item);
+}
+
+/** The row deleted last from the database in the file at path, or null. */
+function sdbLastDeleted(plugin, path) {
+  return (plugin.deleted || []).filter((x) => x.path === path).pop() || null;
+}
+
+/** Deleted rows follow their file to its new name. */
+function sdbDeletedFollow(plugin, oldPath, path) {
+  for (const x of plugin.deleted || []) if (x.path === oldPath) x.path = path;
+}
+
+/**
+ * Put a deleted row back in one save. True when it was. A row that can't go back says why and goes behind the others,
+ * so it doesn't keep them from being put back. say: tell the person it worked, when that isn't plain from the notice.
+ */
+async function sdbUndoDelete(plugin, item, say) {
+  const at = plugin.deleted.indexOf(item);
+  if (at < 0) return false; // already put back, or on its way
+  plugin.deleted.splice(at, 1);
+  const name = [...plugin.registry.names].find(([, paths]) => paths.includes(item.path));
+  let lost = [];
+  const res = name
+    ? await sdbSaveOrAsk(plugin, name[0], (d) => {
+      lost = sdbRestoreRow(d, item.tableName, item.removed);
+    })
+    : { ok: false, message: 'its database is no longer there' };
+  if (!res.ok) {
+    plugin.deleted.unshift(item);
+    new Notice(`Couldn't undo: ${res.message.replace(/^The change wasn't saved: /, '')}`);
+    return false;
+  }
+  if (lost.length) new Notice(`Put back ${item.title}, without ${lost.join(', ')}: deleted or renamed since`);
+  else if (say) new Notice(`Put back ${item.title}`);
+  return true;
+}
+
+/** Add "Undo delete: <row>" to a menu, when a row has been deleted from the database. before: run first, if given. */
+function sdbAddUndoItem(menu, plugin, dbName, before) {
+  const paths = plugin.registry.names.get(dbName) || [];
+  const item = paths.length === 1 ? sdbLastDeleted(plugin, paths[0]) : null;
+  if (!item) return;
+  menu.addItem((i) => i.setTitle(`Undo delete: ${item.title}`).setIcon('undo-2').onClick(async () => {
+    if (before) await before();
+    await sdbUndoDelete(plugin, item, true);
+  }));
+}
 /* @src src/ui/delete-modal.js */
-// Deleting a row (SPEC §14.7, DESIGN §9.2): at once, in one save, with a notice offering Undo for a few seconds. It is
-// refused while other rows refer to the row (on_delete: restrict, the only rule in v1), with those rows listed.
+// Deleting a row (SPEC §14.7, DESIGN §9.2): at once, in one save, with a notice offering Undo, which the ⋯ menus go on
+// offering (undo-delete.js). It is refused while other rows refer to the row (on_delete: restrict, the only rule in v1), with those rows listed.
 
 const SDB_UNDO_MS = 8000;
 
@@ -12372,14 +12446,15 @@ async function sdbDeleteRowWithUndo(plugin, dbName, tableName, pk) {
     removed = sdbDeleteRow(d, tableName, pk);
   });
   if (!res.ok) return refuse(res.message);
+  const item = { path: got.path, tableName, title, removed };
+  sdbKeepDeleted(plugin, item);
   const notice = new Notice(`Deleted ${title}`, SDB_UNDO_MS);
   const undo = notice.noticeEl.createEl('button', { cls: 'sdb-undo', text: 'Undo' });
   undo.addEventListener('click', async () => {
     if (undo.disabled) return;
     undo.disabled = true;
     notice.hide();
-    const back = await sdbSaveOrAsk(plugin, dbName, (d) => sdbRestoreRow(d, tableName, removed));
-    if (!back.ok) new Notice(`Couldn't undo: ${back.message.replace(/^The change wasn't saved: /, '')}`);
+    await sdbUndoDelete(plugin, item, false);
   });
   return true;
 }
@@ -14550,7 +14625,7 @@ function sdbDrawDatabaseBar(parent, view, db) {
   return { search };
 }
 
-/** The ⋯ menu: Import CSV, Export CSV, and Edit schema with advanced features on. */
+/** The ⋯ menu: Import CSV, Export CSV, Undo delete when there is one, and Edit schema with advanced features on. */
 function sdbOpenDatabaseMenu(e, view, db) {
   const { plugin, dbName, table } = view;
   const menu = new Menu();
@@ -14561,6 +14636,7 @@ function sdbOpenDatabaseMenu(e, view, db) {
   }));
   if (db.status === 'ok') add('Import CSV', 'upload', () => sdbImportCsvCommand(plugin, { dbName, tableName: table }));
   add('Export CSV', 'download', () => sdbExportTable(plugin, dbName, table));
+  if (db.status === 'ok') sdbAddUndoItem(menu, plugin, dbName, () => view.flush());
   if (sdbAdvanced(plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => plugin.openSchema(dbName, table));
   menu.showAtMouseEvent(e);
   return menu;
@@ -16387,13 +16463,14 @@ class SdbBlock extends MarkdownRenderChild {
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
   }
 
-  // Open database, Export CSV, and Edit schema with advanced features on, unless the database is read-only (its
+  // Open database, Export CSV, Undo delete when there is one, and Edit schema with advanced features on, unless the database is read-only (its
   // problems are fixed in the file). A block drawn in the database's own tab has no need of Open database.
   openMenu(e, db, table) {
     const menu = new Menu();
     const add = (title, icon, run) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
     if (this.ctx.sourcePath) add('Open database', 'database', () => sdbOpenDatabase(this.plugin, this.dbName));
     add('Export CSV', 'download', () => sdbExportBlock(this.plugin, this));
+    if (db.status === 'ok') sdbAddUndoItem(menu, this.plugin, this.dbName);
     if (sdbAdvanced(this.plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => this.plugin.openSchema(this.dbName, table));
     menu.showAtMouseEvent(e);
   }
@@ -16450,7 +16527,10 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       this.registry.listen(this);
       // After the registry's own handlers, so the index is already up to date.
-      this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.followRename(f, oldPath)));
+      this.registerEvent(this.app.vault.on('rename', (f, oldPath) => {
+        sdbDeletedFollow(this, oldPath, f.path);
+        return this.followRename(f, oldPath);
+      }));
       this.registerEvent(this.app.vault.on('delete', () => this.followDelete()));
       sdbFollowNotes(this);
       sdbSyncQuickEntry(this);

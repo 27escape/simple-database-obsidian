@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { libWithCovers } from './covers.mjs';
 import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus, noticeObjects, TFile } from './load.mjs';
 
-const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
+const { SimpleDbPlugin, SdbRowFormModal, sdbAddUndoItem } = load(['SimpleDbPlugin', 'SdbRowFormModal', 'sdbAddUndoItem']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const P = 'Databases/library.sdb';
 const start = async (files = {}) => {
@@ -171,6 +171,42 @@ test("an Undo that can't be done says why", async () => {
   click(find(n.noticeEl, 'button'));
   await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(plain(notices), ["Couldn't undo: author_id: no row in authors has this key"]);
+});
+const undoItem = (p, db = 'library') => {
+  const menu = { items: [], addItem(cb) { const i = { setTitle(t) { this.title = t; return this; }, setIcon() { return this; }, onClick(f) { this.run = f; return this; } }; cb(i); this.items.push(i); } };
+  sdbAddUndoItem(menu, p, db);
+  return menu.items[0];
+};
+test('Undo delete goes on, row after row, and follows a renamed file', async () => {
+  const { app, p } = await start();
+  const before = app.vault.text(P);
+  assert.equal(undoItem(p), undefined);
+  await p.deleteRow('library', 'books', 5);
+  await p.deleteRow('library', 'books', 1);
+  await app.vault.rename(P, 'Databases/shelf.sdb');
+  assert.equal(undoItem(p), undefined);
+  assert.equal(undoItem(p, 'shelf').title, 'Undo delete: A Wizard of Earthsea');
+  const first = undoItem(p, 'shelf');
+  notices.length = 0;
+  await first.run();
+  await first.run();
+  assert.deepEqual(plain(notices), ['Put back A Wizard of Earthsea']);
+  assert.equal(undoItem(p, 'shelf').title, 'Undo delete: Normal People');
+  await undoItem(p, 'shelf').run();
+  assert.equal(app.vault.text('Databases/shelf.sdb'), before);
+  assert.equal(undoItem(p, 'shelf'), undefined);
+});
+test("a row that can't go back doesn't keep the others", async () => {
+  const { p } = await start();
+  await p.deleteRow('library', 'books', 1);
+  await p.deleteRow('library', 'books', 5);
+  await p.save('library', (d) => { d.tables.get('authors').rows = d.tables.get('authors').rows.filter((r) => r.values.id !== 3); });
+  notices.length = 0;
+  await undoItem(p).run();
+  assert.match(notices[0], /^Couldn't undo: /);
+  assert.equal(undoItem(p).title, 'Undo delete: A Wizard of Earthsea');
+  await undoItem(p).run();
+  assert.equal(undoItem(p).title, 'Undo delete: Normal People');
 });
 test('a delete that cannot happen says why', async () => {
   const { p } = await start();

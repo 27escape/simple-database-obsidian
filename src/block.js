@@ -190,13 +190,14 @@ class SdbBlock extends MarkdownRenderChild {
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
   }
 
-  // Open database, Export CSV, and Edit schema with advanced features on, unless the database is read-only (its
+  // Open database, Export CSV, Undo delete when there is one, and Edit schema with advanced features on, unless the database is read-only (its
   // problems are fixed in the file). A block drawn in the database's own tab has no need of Open database.
   openMenu(e, db, table) {
     const menu = new Menu();
     const add = (title, icon, run) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
     if (this.ctx.sourcePath) add('Open database', 'database', () => sdbOpenDatabase(this.plugin, this.dbName));
     add('Export CSV', 'download', () => sdbExportBlock(this.plugin, this));
+    if (db.status === 'ok') sdbAddUndoItem(menu, this.plugin, this.dbName);
     if (sdbAdvanced(this.plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => this.plugin.openSchema(this.dbName, table));
     menu.showAtMouseEvent(e);
   }

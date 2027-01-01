@@ -16,7 +16,10 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       this.registry.listen(this);
       // After the registry's own handlers, so the index is already up to date.
-      this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.followRename(f, oldPath)));
+      this.registerEvent(this.app.vault.on('rename', (f, oldPath) => {
+        sdbDeletedFollow(this, oldPath, f.path);
+        return this.followRename(f, oldPath);
+      }));
       this.registerEvent(this.app.vault.on('delete', () => this.followDelete()));
       sdbFollowNotes(this);
       sdbSyncQuickEntry(this);

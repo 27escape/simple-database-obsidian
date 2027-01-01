@@ -16,7 +16,8 @@ the last.
 - [ ] 4. Edit one cell of each kind: text, a number, yes or no, a date, pick one, tags, an image, a link to a note
       (add a column for any kind the database hasn't got).
 - [ ] 5. Type 9 as a rating: it stays in the cell, marked, with the reason. Put it right and it saves.
-- [ ] 6. Delete a row, then press Undo: it comes back in its place.
+- [ ] 6. Delete a row, then press Undo: it comes back in its place. Delete two more, wait for the notices to go, and use Undo
+      delete in the ⋯ menu twice.
 - [ ] 7. Add a column, rename it, change what it holds from Text to Number with a word in it (it says so first), and
       delete it.
 - [ ] 8. Sort by a heading, both ways. Search. Switch to the list and the cards: the search stays.
@@ -78,7 +79,7 @@ Open [[Editing]].
 - [ ] Tap a title in the table: edit, Enter saves; Esc cancels; clicking away saves; an invalid value keeps the editor
       with the message.
 - [ ] Tick "owned": it saves at once.
-- [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book deletes it at once, with Undo for 8 seconds.
+- [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book deletes it at once, with Undo.
 - [ ] Delete an author who has books: refused, with the books listed, and nothing written.
 - [ ] Tap an author in the list: the form opens. The pencil in the template opens that book's form.
 - [ ] Open a form, edit `library.sdb` by hand and save it, then Save the form: the prompt offers Reload and

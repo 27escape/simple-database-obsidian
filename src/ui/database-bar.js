@@ -51,7 +51,7 @@ function sdbDrawDatabaseBar(parent, view, db) {
   return { search };
 }
 
-/** The ⋯ menu: Import CSV, Export CSV, and Edit schema with advanced features on. */
+/** The ⋯ menu: Import CSV, Export CSV, Undo delete when there is one, and Edit schema with advanced features on. */
 function sdbOpenDatabaseMenu(e, view, db) {
   const { plugin, dbName, table } = view;
   const menu = new Menu();
@@ -62,6 +62,7 @@ function sdbOpenDatabaseMenu(e, view, db) {
   }));
   if (db.status === 'ok') add('Import CSV', 'upload', () => sdbImportCsvCommand(plugin, { dbName, tableName: table }));
   add('Export CSV', 'download', () => sdbExportTable(plugin, dbName, table));
+  if (db.status === 'ok') sdbAddUndoItem(menu, plugin, dbName, () => view.flush());
   if (sdbAdvanced(plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => plugin.openSchema(dbName, table));
   menu.showAtMouseEvent(e);
   return menu;

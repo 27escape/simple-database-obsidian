@@ -1,5 +1,5 @@
-// Deleting a row (SPEC §14.7, DESIGN §9.2): at once, in one save, with a notice offering Undo for a few seconds. It is
-// refused while other rows refer to the row (on_delete: restrict, the only rule in v1), with those rows listed.
+// Deleting a row (SPEC §14.7, DESIGN §9.2): at once, in one save, with a notice offering Undo, which the ⋯ menus go on
+// offering (undo-delete.js). It is refused while other rows refer to the row (on_delete: restrict, the only rule in v1), with those rows listed.
 
 const SDB_UNDO_MS = 8000;
 
@@ -26,14 +26,15 @@ async function sdbDeleteRowWithUndo(plugin, dbName, tableName, pk) {
     removed = sdbDeleteRow(d, tableName, pk);
   });
   if (!res.ok) return refuse(res.message);
+  const item = { path: got.path, tableName, title, removed };
+  sdbKeepDeleted(plugin, item);
   const notice = new Notice(`Deleted ${title}`, SDB_UNDO_MS);
   const undo = notice.noticeEl.createEl('button', { cls: 'sdb-undo', text: 'Undo' });
   undo.addEventListener('click', async () => {
     if (undo.disabled) return;
     undo.disabled = true;
     notice.hide();
-    const back = await sdbSaveOrAsk(plugin, dbName, (d) => sdbRestoreRow(d, tableName, removed));
-    if (!back.ok) new Notice(`Couldn't undo: ${back.message.replace(/^The change wasn't saved: /, '')}`);
+    await sdbUndoDelete(plugin, item, false);
   });
   return true;
 }

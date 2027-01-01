@@ -163,6 +163,17 @@ test('the menu', async () => {
   await wait();
   assert.deepEqual(more(view).map((i) => i.title), ['Import CSV', 'Export CSV', 'Edit schema']);
 });
+test('Undo delete is in the menu after a delete', async () => {
+  const { app, p } = await setup({ 'Databases/library.sdb': books });
+  const view = await openFile(app, 'Databases/library.sdb');
+  await p.deleteRow('library', 'books', 5);
+  await wait();
+  const item = more(view).find((i) => i.title === 'Undo delete: Normal People');
+  await item.click();
+  await wait();
+  assert.match(textOf(view.contentEl), /Normal People/);
+  assert.deepEqual(more(view).map((i) => i.title), ['Import CSV', 'Export CSV']);
+});
 test('a read-only file says why, and shows its rows', async () => {
   const { app } = await setup({ 'Databases/library.sdb': books.replace('on_delete: restrict', 'on_delete: cascade') });
   const view = await openFile(app, 'Databases/library.sdb');

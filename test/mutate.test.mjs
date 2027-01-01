@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
-const M = load(['sdbFindRow', 'sdbKeyIsReferenced', 'sdbDefaultValues', 'sdbInsertRow', 'sdbUpdateRow', 'sdbPlanDelete', 'sdbDeleteRow', 'sdbRestoreRow', 'sdbLoadDatabase', 'sdbSerialize']);
+const M = load(['sdbFindRow', 'sdbKeyIsReferenced', 'sdbDefaultValues', 'sdbInsertRow', 'sdbUpdateRow', 'sdbPlanDelete', 'sdbDeleteRow', 'sdbRestoreRow', 'sdbApplySchemaOps', 'sdbLoadDatabase', 'sdbSerialize']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const L = (t = lib) => M.sdbLoadDatabase(t, 'library', 'l.sdb');
 const books = (db) => db.tables.get('books');
@@ -67,13 +67,27 @@ test('a deleted row can be put back exactly where it was', () => {
   assert.notEqual(M.sdbSerialize(db), before);
   M.sdbRestoreRow(db, 'books', removed);
   assert.equal(M.sdbSerialize(db), before);
-  assert.equal(books(db).rows.indexOf(removed.row), removed.index);
+  assert.equal(books(db).rows[removed.index].values.id, 2);
 });
 test('a row with a bad value from the file can still be put back', () => {
   const db = L(lib.replace('status: unread, owned: true }', 'status: finished, owned: "yes" }'));
   const before = M.sdbSerialize(db);
   M.sdbRestoreRow(db, 'books', M.sdbDeleteRow(db, 'books', 5));
   assert.equal(M.sdbSerialize(db), before);
+});
+test('a row goes back after the columns have changed', () => {
+  const t = 'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      a: { type: text, label: A }\n      b: { type: text, label: B }\n      c: { type: text }\n    rows:\n      - { id: 1, a: "5", b: lots, c: x }\n';
+  const change = (ops) => {
+    const db = L(t);
+    const removed = M.sdbDeleteRow(db, 't', 1);
+    M.sdbApplySchemaOps(db, ops);
+    const lost = plain(M.sdbRestoreRow(db, 't', removed));
+    return { lost, values: plain(db.tables.get('t').rows[0].values) };
+  };
+  const number = (field) => ({ op: 'changeType', table: 't', field, type: 'number', options: {} });
+  assert.deepEqual(change([number('a'), number('b')]), { lost: [], values: { id: 1, a: 5, b: 'lots', c: 'x' } });
+  assert.deepEqual(change([{ op: 'removeField', table: 't', field: 'b' }]), { lost: ['B'], values: { id: 1, a: '5', c: 'x' } });
+  assert.deepEqual(change([{ op: 'addField', table: 't', field: { name: 'd', type: 'text', default: 'new', options: {} } }]).values, { id: 1, a: '5', b: 'lots', c: 'x', d: 'new' });
 });
 test('a row that no longer fits is not put back', () => {
   const t = 'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      code: { type: text, label: Code, unique: true }\n    rows:\n      - { id: 1, code: a }\n      - { id: 2, code: b }\n';

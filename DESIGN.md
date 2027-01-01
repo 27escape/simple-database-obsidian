@@ -577,7 +577,10 @@ rows). If any blocker exists the delete is refused and the modal lists the
 blocking rows with links ("3 books refer to this author. Delete or reassign
 them first."). Otherwise the row is deleted at once, in one save, and a notice
 offers Undo for `SDB_UNDO_MS` (changed 1 Jan 2027, SPEC §14.7): `sdbRestoreRow`
-puts the row back at its index with its id, through the same save.
+puts the row back at its index with its id, through the same save. `src/undo-delete.js`
+keeps the deleted rows in memory, by file path, for Undo delete in the ⋯ menus;
+`sdbDeleteRow` also returns the columns as they were, so that a row can go back
+after they have changed.
 
 v1 supports only `restrict` (SPEC §5): `cascade` and `set_null` never reach
 the planner, because validation makes such a file read-only. The plan's shape
