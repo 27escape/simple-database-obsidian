@@ -10518,6 +10518,7 @@ class SdbGridModel {
     this.full = false;
     this.canAdd = false;
     this.byKey = new Map(); // key → row
+    this.renamed = new Map(); // new key → the key a row had, while a change to its key is being saved
     this.gone = new Map(); // key → where it was shown, for a row that comes back (Undo)
     this.typed = new Map(); // key → Map(field → { value } on its way to the file, or { raw, message } refused)
     this.draft = new Map(); // field → checked value
@@ -10552,6 +10553,15 @@ class SdbGridModel {
 
   // Rows that have gone leave; new ones go at the end, and one that comes back goes where it was.
   follow(before) {
+    for (const [to, from] of this.renamed) {
+      if (!this.byKey.has(to) || this.byKey.has(from) || !before.has(from)) continue;
+      this.rows = this.rows.map((pk) => (pk === from ? to : pk));
+      if (this.typed.has(from)) this.typed.set(to, this.typed.get(from));
+      this.typed.delete(from);
+      if (this.cell && this.cell.pk === from) this.cell.pk = to;
+      before.set(to, null);
+      this.renamed.delete(to);
+    }
     this.rows.forEach((pk, i) => {
       if (!this.byKey.has(pk)) this.gone.set(pk, i);
     });
@@ -10596,7 +10606,7 @@ class SdbGridModel {
     const lost = [];
     for (const [pk, cells] of this.typed) {
       for (const [field, e] of cells) {
-        if ((pk === SDB_DRAFT || this.byKey.has(pk)) && this.info.has(field)) continue;
+        if (!e.done && (pk === SDB_DRAFT || this.byKey.has(pk)) && this.info.has(field)) continue;
         cells.delete(field);
         if (e.message) lost.push({ pk, field });
       }
@@ -10691,9 +10701,13 @@ class SdbGridModel {
     if (pk === SDB_DRAFT) return this.draft.has(field) ? this.draft.get(field) : null;
     const e = this.entry(pk, field);
     if (e && !e.message) return e.value;
+    return this.storedAt(pk, field);
+  }
+
+  /** What the file holds for a cell, as last loaded. */
+  storedAt(pk, field) {
     const row = this.byKey.get(pk);
-    const v = row ? row.values[field] : null;
-    return v === undefined ? null : v;
+    return row && row.values[field] !== undefined ? row.values[field] : null;
   }
 
   /** What was typed in a cell and refused, with the reason; null when nothing was. */
@@ -10726,6 +10740,11 @@ class SdbGridModel {
     return { ok: true, value };
   }
 
+  /** Keep something typed that can't even be read, such as half a date, as refused. */
+  refuse(pk, field, raw, message) {
+    this.put(pk, field, { raw, message: `${this.say(field, message, false)}. ${SDB_NOT_SAVED}` });
+  }
+
   say(field, message, empty) {
     const label = this.info.get(field).label;
     return empty ? `${label} must be filled in` : `${label}: ${message}`;
@@ -10742,7 +10761,22 @@ class SdbGridModel {
   /** value has reached the file: the cell reads from there again, unless something newer was typed. */
   saved(pk, field, value) {
     const e = this.entry(pk, field);
+    if (!e || e.message || e.value !== value) return;
+    // Until the file as it is now has been loaded here, the cell keeps showing the value.
+    if (JSON.stringify(sdbNullish(this.storedAt(pk, field))) === JSON.stringify(sdbNullish(value))) this.discard(pk, field);
+    else e.done = true;
+  }
+
+  /** value won't be saved: the cell shows the file again, unless something newer was typed. */
+  discardValue(pk, field, value) {
+    const e = this.entry(pk, field);
     if (e && !e.message && e.value === value) this.discard(pk, field);
+  }
+
+  /** Why a cell of a row isn't saved yet, for the first such cell; null when there is none. */
+  unsaved() {
+    for (const cells of this.typed.values()) for (const e of cells.values()) if (e.message) return e.message;
+    return null;
   }
 
   /** value couldn't be saved: it stays in the cell, marked, unless something newer was typed. */
@@ -11322,6 +11356,10 @@ function sdbCreateControl(parent, field, value, ctx) {
     // A problem the value can't show, such as a half-typed date; null when there is none.
     problem: () => null,
     setValue: () => {},
+    // Start again with text, as typing on a selected grid cell does; null for a control with nothing to type in.
+    typeOver: null,
+    // Take in what is typed but not entered yet, such as a tag without its Enter, before the value is read.
+    finish: () => {},
     focus: () => {},
     // Called when the control goes away (its form closes, its inline editor ends): lets go of anything it holds.
     dispose: () => {},
@@ -11389,6 +11427,7 @@ function sdbTextControl(wrap, field, value, ctx, api) {
     input.value = sdbAsText(v);
     grow();
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -11412,6 +11451,7 @@ function sdbNumberControl(wrap, field, value, ctx, api) {
   api.setValue = (v) => {
     input.value = sdbAsText(v);
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -11564,6 +11604,10 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
     input.value = shown(v);
     close();
   };
+  api.typeOver = (text) => {
+    input.value = text;
+    draw();
+  };
   api.focus = () => input.focus();
 }
 
@@ -11650,6 +11694,13 @@ sdbControlFactories.tags = (wrap, field, value, ctx, api) => {
   });
   draw();
   api.getValue = () => list.slice();
+  api.finish = () => {
+    add(input.value);
+    input.value = '';
+  };
+  api.typeOver = (text) => {
+    input.value = text;
+  };
   api.setValue = (v) => {
     list = Array.isArray(v) ? v.slice() : [];
     draw();
@@ -11705,6 +11756,9 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   let selected = value === null || value === undefined ? '' : value;
   // The highlighted option, moved with Up and Down while typing in the box; -1 is none, so Enter saves the form.
   let active = -1;
+  // Whether the text in the box still has to lead to a choice, and whether leaving with it was tried.
+  let typing = false;
+  let unmatched = false;
   let options = [];
   const search = wrap.createEl('input', { cls: 'sdb-ref-search sdb-input', attr: { type: 'text', placeholder: 'Search' } });
   const list = wrap.createDiv({ cls: 'sdb-ref-list', attr: { id: sdbNextId('sdb-ref-list'), role: 'listbox', 'aria-label': field.name } });
@@ -11730,6 +11784,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
       const item = option(e.text, 'sdb-ref-option', () => {
+        typing = false;
         selected = e.key;
         draw();
         api.fire('change');
@@ -11749,7 +11804,11 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     search.setAttr('aria-expanded', options.length > 0 ? 'true' : 'false');
     mark();
   };
-  search.addEventListener('input', draw);
+  search.addEventListener('input', () => {
+    typing = true;
+    unmatched = false;
+    draw();
+  });
   search.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length > 0) {
@@ -11772,6 +11831,24 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     selected = v === null || v === undefined ? '' : v;
     draw();
   };
+  api.typeOver = (text) => {
+    search.value = text;
+    typing = true;
+    draw();
+  };
+  // Leaving a cell with text in the box: the one row it matches is the choice; otherwise one has to be picked.
+  api.finish = () => {
+    const q = search.value.trim().toLowerCase();
+    if (!typing || q === '') return;
+    const all = sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined).filter((e) => e.text.toLowerCase().includes(q));
+    const exact = all.filter((e) => e.text.toLowerCase() === q);
+    const hit = exact.length === 1 ? exact[0] : all.length === 1 ? all[0] : null;
+    if (hit) {
+      selected = hit.key;
+      typing = false;
+    } else unmatched = true;
+  };
+  api.problem = () => (unmatched && typing ? 'choose one from the list' : null);
   api.refresh = (db) => {
     ctx.db = db;
     draw();
@@ -11881,7 +11958,7 @@ async function sdbSaveOrAsk(plugin, name, mutate) {
 // opens a nested form (one level) that saves at once.
 
 class SdbRowFormModal extends Modal {
-  /** pk: the row to edit, or null for a new row. options: { nested, onSaved(pk) }. */
+  /** pk: the row to edit, or null for a new row. options: { nested, values (to start a new row with), onSaved(pk) }. */
   constructor(plugin, dbName, tableName, pk, options = {}) {
     super(plugin.app);
     this.plugin = plugin;
@@ -11930,7 +12007,7 @@ class SdbRowFormModal extends Modal {
     let values;
     let title = `New row in ${sdbTableLabel(this.table)}`;
     if (this.pk === null) {
-      values = sdbDefaultValues(this.db, this.tableName, new Date());
+      values = Object.assign(sdbDefaultValues(this.db, this.tableName, new Date()), this.options.values);
     } else {
       const row = sdbFindRow(this.table, this.pk);
       if (!row) return this.showOnly('That row no longer exists');
@@ -12423,6 +12500,664 @@ function sdbRenderViewCell(parent, rs, info, row, c, env) {
   }
   sdbRenderCell(parent, info[c], value, env);
 }
+/* @src src/ui/grid-save.js */
+// Saving from the grid (SPEC §14.3, DESIGN §8.5): one save per cell and one per new row, in the order they were made,
+// each finding its row again by key in the file as it is then. Typing never waits for them.
+
+const SDB_ROW_GONE = "That row was deleted elsewhere, so the change wasn't saved";
+
+class SdbGridSaver {
+  /** onSettled() is called after every save, to draw what it changed. */
+  constructor(plugin, dbName, model, onSettled) {
+    this.plugin = plugin;
+    this.dbName = dbName;
+    this.model = model;
+    this.onSettled = onSettled;
+    this.queue = Promise.resolve();
+    this.moved = new Map(); // a key changed by an earlier save → what it became
+  }
+
+  add(job) {
+    this.queue = this.queue.then(job).catch((e) => {
+      new Notice(`The change wasn't saved: ${e && e.message ? e.message : e}`);
+    }).then(() => this.onSettled());
+    return this.queue;
+  }
+
+  /** Resolves when every save so far has finished. */
+  idle() {
+    return this.queue;
+  }
+
+  // The reason a save failed, without the words the grid adds itself.
+  reason(res) {
+    return String(res.message).replace(/^The change wasn't saved: /, '');
+  }
+
+  /**
+   * Save a checked value. expected: what the cell may hold in the file for this to be an ordinary change (what it held
+   * when it was edited, or a value typed just before); anything else was written by someone else, so ask first.
+   */
+  cell(pk, field, value, expected) {
+    const model = this.model;
+    const same = (a, b) => JSON.stringify(sdbNullish(a)) === JSON.stringify(sdbNullish(b));
+    return this.add(async () => {
+      const { tableName } = model;
+      let key = pk;
+      while (this.moved.has(key)) key = this.moved.get(key);
+      const label = model.info.has(field) ? model.info.get(field).label : field;
+      const isKey = model.table.primaryKey === field;
+      if (isKey && !same(value, key)) model.renamed.set(value, key);
+      let why = null;
+      const save = (force) => sdbSaveOrAsk(this.plugin, this.dbName, (d) => {
+        why = null;
+        const t = d.tables.get(tableName);
+        const row = t ? sdbFindRow(t, key) : null;
+        if (!row) {
+          why = 'gone';
+          throw new Error(SDB_ROW_GONE);
+        }
+        if (!force && !same(row.values[field], value) && !expected.some((v) => same(row.values[field], v))) {
+          why = 'changed';
+          throw new Error(`Someone else changed ${label} in this row`);
+        }
+        const r = sdbCheckRowValues(d, tableName, Object.assign({}, row.values, { [field]: value }), key);
+        if (r.errors[field]) throw new Error(`${label}: ${r.errors[field]}`);
+        sdbUpdateRow(d, tableName, key, { [field]: r.values[field] });
+      });
+      let res = await save(false);
+      if (!res.ok && why === 'changed' && res.reason === 'error') {
+        const choice = await new Promise((resolve) => new SdbConflictModal(this.plugin.app, this.reason(res), resolve).open());
+        if (choice === 'overwrite') res = await save(true);
+        else if (choice === 'reload') res = { ok: false, reason: 'reloaded', message: "Reloaded the cell; your change wasn't saved" };
+      }
+      if (res.ok) {
+        if (isKey && !same(value, key)) this.moved.set(key, value);
+        model.saved(pk, field, value);
+        return;
+      }
+      model.renamed.delete(value);
+      if (why === 'gone' || res.reason === 'reloaded') {
+        model.discardValue(pk, field, value);
+        new Notice(why === 'gone' ? SDB_ROW_GONE : res.message);
+        return;
+      }
+      model.failed(pk, field, value, `${this.reason(res)}. ${SDB_NOT_SAVED}`);
+    });
+  }
+
+  /** Save a new row. onFailed(message) when it couldn't be. */
+  row(values, onFailed) {
+    const { model } = this;
+    return this.add(async () => {
+      const res = await sdbSaveOrAsk(this.plugin, this.dbName, (d) => {
+        const { tableName } = model;
+        const t = sdbTableOrThrow(d, tableName);
+        sdbThrowRowErrors(sdbCheckRowValues(d, tableName, values, null), t.fields.map((f) => f.name), t);
+        sdbInsertRow(d, tableName, values);
+      });
+      if (!res.ok) onFailed(this.reason(res));
+    });
+  }
+}
+/* @src src/ui/grid.js */
+// The grid (SPEC §14.3, DESIGN §8.5): every row of a table as cells to type in, with an empty last row for a new one.
+// SdbGridModel holds what is shown and selected, SdbGridSaver saves; grid-edit.js has the open editor and
+// this file draws and handles keys and taps. Drawing touches only the rows that changed, so the scroll position and the editor survive a save.
+
+class SdbGrid extends Component {
+  /** opts: { dbName, tableName, onHeading(field, event)?, onAddColumn(event)? }. Set onLeave for Escape on a cell. */
+  constructor(plugin, el, opts) {
+    super();
+    this.plugin = plugin;
+    this.el = el;
+    this.opts = opts;
+    this.dbName = opts.dbName;
+    this.tableName = opts.tableName;
+    this.model = new SdbGridModel(opts.tableName, { dateFormat: plugin.settings.dateFormat });
+    this.saver = new SdbGridSaver(plugin, opts.dbName, this.model, () => this.settled());
+    this.editor = null;
+    this.stale = null;
+    this.draftNote = null; // { field, message }: why the new row can't be saved yet
+    this.drawn = new Map(); // key → { tr, cells: Map(field → { td, sign }) }
+    this.onLeave = null;
+  }
+
+  onload() {
+    this.register(this.plugin.registry.onChange((name) => {
+      if (name === this.dbName) this.refresh();
+    }));
+  }
+
+  onunload() {
+    this.flush();
+    const why = this.model.unsaved() || (this.draftNote && this.draftNote.message);
+    if (why) new Notice(`Not everything typed in ${sdbTableLabel(this.model.table)} was saved. ${why}`);
+  }
+
+  /** Draw the database as it is now in the registry. Resolves when drawn. */
+  async refresh() {
+    const got = await this.plugin.registry.get(this.dbName);
+    if (got.ok && got.db.tables.has(this.tableName)) this.draw(got.db);
+  }
+
+  /** Draw db. While a cell is being edited it waits until the editor closes. */
+  draw(db) {
+    if (this.editor) {
+      this.stale = db;
+      return;
+    }
+    this.stale = null;
+    const { lost } = this.model.load(db);
+    if (lost.length) new Notice("Something typed here wasn't saved: its row or column was deleted");
+    this.render();
+  }
+
+  // A save finished: show what it did. The registry's own change event usually has already.
+  settled() {
+    if (this.editor || !this.table) return;
+    this.render();
+  }
+
+  // ---- Drawing
+
+  render() {
+    const m = this.model;
+    const had = this.hasFocus();
+    const columns = JSON.stringify([m.canAdd, m.db.status, m.columns.map((f) => [f.name, f.type, sdbColumnLabel(f), f.required === true])]);
+    if (columns !== this.columnSign) {
+      this.columnSign = columns;
+      this.build();
+    }
+    this.markSort();
+    const keep = new Set(m.allRows());
+    for (const [pk, r] of [...this.drawn]) {
+      if (keep.has(pk)) continue;
+      r.tr.remove();
+      this.drawn.delete(pk);
+    }
+    let i = 0;
+    for (const pk of keep) {
+      const tr = this.renderRow(pk);
+      if (this.body.childNodes[i] !== tr) this.body.insertBefore(tr, this.body.childNodes[i] || null);
+      i++;
+    }
+    this.foot.empty();
+    if (m.search !== '' && m.rows.length === 0) this.foot.createDiv({ cls: 'sdb-grid-none sdb-muted', text: 'No rows match the search' });
+    if (m.full) this.foot.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${sdbTableLabel(m.table)} has ${SDB_MAX_ROWS} rows, the limit` });
+    this.markSelected();
+    if (had) this.focusCell();
+  }
+
+  // The table and its headings; the rows are added by render.
+  build() {
+    const m = this.model;
+    this.el.empty();
+    this.drawn.clear();
+    this.canEdit = m.db.status === 'ok';
+    const wrap = this.el.createDiv({ cls: 'sdb-grid-wrap' });
+    this.table = wrap.createEl('table', { cls: 'sdb-grid', attr: { role: 'grid', 'aria-label': sdbTableLabel(m.table) } });
+    const tr = this.table.createEl('thead').createEl('tr', { attr: { role: 'row' } });
+    this.headings = new Map();
+    m.columns.forEach((f, i) => {
+      const th = tr.createEl('th', { attr: { role: 'columnheader', scope: 'col' } });
+      const b = th.createEl('button', { cls: 'sdb-grid-heading', attr: { tabindex: i === 0 ? '0' : '-1' } });
+      const open = (e) => this.opts.onHeading && this.opts.onHeading(f.name, e);
+      b.addEventListener('click', open);
+      b.addEventListener('keydown', (e) => this.onHeadingKey(e, f.name));
+      this.headings.set(f.name, { th, b });
+    });
+    const end = tr.createEl('th', { cls: 'sdb-grid-end' });
+    if (this.canEdit && this.opts.onAddColumn) {
+      const full = m.table.fields.length >= SDB_MAX_FIELDS;
+      const add = end.createEl('button', { cls: 'sdb-grid-add', text: '+', attr: { 'aria-label': 'Add a column', title: full ? `A table can have ${SDB_MAX_FIELDS} columns, counting its hidden id` : 'Add a column' } });
+      add.disabled = full;
+      add.addEventListener('click', (e) => this.opts.onAddColumn(e));
+      if (full) end.createDiv({ cls: 'sdb-grid-limit sdb-muted', text: `${SDB_MAX_FIELDS} columns, the limit` });
+    }
+    this.body = this.table.createEl('tbody');
+    this.foot = this.el.createDiv({ cls: 'sdb-grid-foot' });
+  }
+
+  markSort() {
+    const s = this.model.sort;
+    for (const [field, { th, b }] of this.headings) {
+      const on = s && s.field === field;
+      b.setText(this.model.info.get(field).label + (on ? (s.desc ? ' ▼' : ' ▲') : ''));
+      th.setAttr('aria-sort', on ? (s.desc ? 'descending' : 'ascending') : null);
+    }
+  }
+
+  renderRow(pk) {
+    let r = this.drawn.get(pk);
+    if (!r) {
+      const draft = pk === SDB_DRAFT;
+      const tr = this.el.ownerDocument.createElement('tr');
+      tr.setAttr('role', 'row');
+      tr.addClass(draft ? 'sdb-grid-new' : 'sdb-grid-row');
+      r = { tr, cells: new Map() };
+      for (const f of this.model.columns) {
+        const td = tr.createEl('td', { attr: { role: 'gridcell', tabindex: '-1' } });
+        td.addEventListener('click', (e) => this.onClick(e, pk, f.name));
+        td.addEventListener('keydown', (e) => this.onKey(e, pk, f.name));
+        r.cells.set(f.name, { td, sign: null });
+      }
+      r.end = tr.createEl('td', { cls: 'sdb-grid-end' });
+      if (this.canEdit && !draft) {
+        const b = r.end.createEl('button', { cls: 'sdb-grid-menu', text: '⋯', attr: { 'aria-label': 'Row menu', tabindex: '-1' } });
+        b.addEventListener('click', (e) => this.openMenu(e, pk));
+        tr.addEventListener('contextmenu', (e) => {
+          if (this.editor) return;
+          e.preventDefault();
+          this.openMenu(e, pk);
+        });
+      }
+      this.drawn.set(pk, r);
+    }
+    for (const f of this.model.columns) this.renderCell(pk, f.name);
+    if (pk === SDB_DRAFT) this.renderClear(r);
+    return r.tr;
+  }
+
+  // The button that empties a new row someone has started, for changing their mind.
+  renderClear(r) {
+    const started = this.model.draftReady().state !== 'empty';
+    if (started === !!r.end.childNodes.length) return;
+    r.end.empty();
+    if (!started) return;
+    r.end.createEl('button', { cls: 'sdb-grid-menu', text: '×', attr: { 'aria-label': 'Clear the new row', title: 'Clear the new row', tabindex: '-1' } })
+      .addEventListener('click', () => {
+        this.closeEditor();
+        this.draftNote = null;
+        this.model.clearDraft();
+        this.render();
+      });
+  }
+
+  // One cell, when what it shows has changed.
+  renderCell(pk, field) {
+    const m = this.model;
+    const cell = this.drawn.get(pk).cells.get(field);
+    const info = m.info.get(field);
+    const waiting = m.pendingAt(pk, field);
+    const note = pk === SDB_DRAFT && this.draftNote && this.draftNote.field === field ? this.draftNote.message : null;
+    const message = waiting ? waiting.message : note;
+    const value = waiting ? waiting.raw : m.valueAt(pk, field);
+    const hint = pk === SDB_DRAFT && field === m.columns[0].name && m.draftReady().state === 'empty';
+    const shown = sdbCellText(info, value, m.dateFormat);
+    const sign = JSON.stringify([value, shown, message, hint]);
+    if (sign === cell.sign) return;
+    cell.sign = sign;
+    const { td } = cell;
+    td.empty();
+    td.setAttr('aria-invalid', message ? 'true' : null);
+    td.setAttr('aria-describedby', null);
+    if (waiting) td.createSpan({ cls: 'sdb-bad', text: Array.isArray(value) ? value.join(', ') : sdbAsText(value) });
+    else if (info.kind === 'bool' && (value === null || typeof value === 'boolean')) {
+      const box = td.createEl('input', { cls: 'sdb-check', type: 'checkbox', attr: { tabindex: '-1', 'aria-label': info.label } });
+      box.checked = value === true;
+      box.disabled = !this.canEdit;
+    } else {
+      sdbRenderCell(td, info, value, { app: this.plugin.app, sourcePath: '', settings: this.plugin.settings, imageSize: 'small' });
+      for (const a of td.querySelectorAll('a')) a.setAttr('tabindex', '-1');
+    }
+    if (hint) td.createSpan({ cls: 'sdb-grid-hint sdb-muted', text: 'New row' });
+    if (message) this.showError(td, message);
+  }
+
+  showError(td, message) {
+    const old = td.querySelector('.sdb-cell-error');
+    if (old) old.remove();
+    const id = sdbNextId('sdb-grid-error');
+    td.createDiv({ cls: 'sdb-cell-error', text: message, attr: { id, role: 'alert' } });
+    td.setAttr('aria-invalid', 'true');
+    td.setAttr('aria-describedby', id);
+  }
+
+  // ---- Selection and focus
+
+  tdOf(cell) {
+    const r = cell ? this.drawn.get(cell.pk) : null;
+    return r && r.cells.has(cell.field) ? r.cells.get(cell.field).td : null;
+  }
+
+  hasFocus() {
+    return !!this.body && sdbInside(this.body, this.el.ownerDocument.activeElement);
+  }
+
+  markSelected() {
+    const td = this.tdOf(this.model.cell);
+    if (this.selectedTd && this.selectedTd !== td) {
+      this.selectedTd.setAttr('tabindex', '-1');
+      this.selectedTd.removeClass('is-selected');
+    }
+    this.selectedTd = td;
+    if (!td) return;
+    td.setAttr('tabindex', '0');
+    td.addClass('is-selected');
+  }
+
+  focusCell() {
+    const td = this.tdOf(this.model.cell);
+    if (td) td.focus();
+  }
+
+  select(pk, field) {
+    this.model.select(pk, field);
+    this.markSelected();
+  }
+
+  /** Select the first row's cell in a column and go there. */
+  selectColumn(field) {
+    const pk = this.model.allRows()[0];
+    if (pk === undefined || !this.model.info.has(field)) return;
+    this.select(pk, field);
+    this.focusCell();
+  }
+
+  /** Go to the selected cell, from the search box for instance. */
+  focus() {
+    this.focusCell();
+  }
+
+  setSearch(text) {
+    this.commit(false);
+    this.model.setSearch(text);
+    this.render();
+  }
+
+  setSort(field, desc) {
+    this.commit(false);
+    this.model.setSort(field, desc);
+    this.render();
+  }
+
+  clearSort() {
+    this.commit(false);
+    this.model.clearSort();
+    this.render();
+  }
+
+  // ---- Keys and taps
+
+  onHeadingKey(e, field) {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    const names = [...this.headings.keys()];
+    if (step) {
+      const to = names[names.indexOf(field) + step];
+      if (to === undefined) return;
+      e.preventDefault();
+      this.focusHeading(to);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      this.selectColumn(field);
+    }
+  }
+
+  focusHeading(field) {
+    for (const [name, { b }] of this.headings) b.setAttr('tabindex', name === field ? '0' : '-1');
+    this.headings.get(field).b.focus();
+  }
+
+  onClick(e, pk, field) {
+    const ed = this.editor;
+    if (ed && ed.pk === pk && ed.field === field) return;
+    this.commit(false);
+    if (!this.tdOf({ pk, field })) return; // what was being edited elsewhere took this row away
+    this.goTo(pk, field);
+    if (!this.canEdit) return;
+    if (this.kindOf(field) === 'bool') this.toggle(pk, field);
+    else this.edit(pk, field);
+  }
+
+  kindOf(field) {
+    const { type } = this.model.info.get(field).field;
+    return type === 'boolean' ? 'bool' : type === 'image' ? 'image' : 'cell';
+  }
+
+  onKey(e, pk, field) {
+    if (sdbComposing(e) || e.altKey) return;
+    if (this.editor) {
+      if (e.key !== 'Tab') return; // the control's own keys; it reports Enter and Escape itself
+      e.preventDefault();
+      if (this.commit(true)) this.go(e.shiftKey ? 'previous' : 'next');
+      return;
+    }
+    // A key that has just closed the editor (Enter, Escape) still passes through its cell; it isn't for the grid too.
+    if (e.target !== this.tdOf({ pk, field })) return;
+    const { key } = e;
+    const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[key];
+    if (key === 'Tab') {
+      if (this.go(e.shiftKey ? 'previous' : 'next')) e.preventDefault();
+    } else if (e.ctrlKey || e.metaKey) {
+      // Obsidian's shortcuts, and the system's.
+    } else if (arrow) {
+      e.preventDefault();
+      if (arrow === 'up' && pk === this.model.allRows()[0]) this.focusHeading(field);
+      else this.go(arrow);
+    } else if (key === 'Escape') {
+      e.preventDefault();
+      if (this.onLeave) this.onLeave();
+    } else if (!this.canEdit) {
+      // Nothing to type in.
+    } else if (key === ' ' || key === 'Enter') {
+      e.preventDefault();
+      if (this.kindOf(field) === 'bool') this.toggle(pk, field);
+      else if (key === 'Enter') this.edit(pk, field);
+    } else if (key.length === 1 && this.kindOf(field) !== 'bool') {
+      this.edit(pk, field, key, e);
+    }
+  }
+
+  /** Move the selection; false when that leaves the grid. */
+  go(move) {
+    const from = this.model.cell;
+    const wrapped = move === 'next' && from && from.pk === SDB_DRAFT && from.field === this.model.columns[this.model.columns.length - 1].name;
+    if (wrapped) this.leaveDraft();
+    const to = this.model.move(move);
+    if (!to) {
+      this.leaveDraft();
+      return false;
+    }
+    if (from.pk === SDB_DRAFT && to.pk !== SDB_DRAFT) this.leaveDraft();
+    // A new row that can't be saved yet, with Tab at its end: go to the cell that needs filling in.
+    if (wrapped && this.draftNote) this.model.select(SDB_DRAFT, this.draftNote.field);
+    this.markSelected();
+    this.focusCell();
+    return true;
+  }
+
+  goTo(pk, field) {
+    const from = this.model.cell;
+    this.select(pk, field);
+    if (from && from.pk === SDB_DRAFT && pk !== SDB_DRAFT) this.leaveDraft();
+    this.focusCell();
+  }
+
+  openMenu(e, pk) {
+    this.commit(false);
+    const row = this.model.byKey.get(pk);
+    if (!row) return;
+    this.goTo(pk, this.model.cell.field);
+    const menu = new Menu();
+    menu.addItem((i) => i.setTitle('Open as form').setIcon('pencil').onClick(() => this.plugin.openRowForm(this.dbName, this.tableName, pk)));
+    menu.addItem((i) => i.setTitle('Delete row').setIcon('trash').setWarning(true).onClick(async () => {
+      await this.saver.idle();
+      await this.plugin.deleteRow(this.dbName, this.tableName, pk);
+    }));
+    menu.showAtMouseEvent(e);
+  }
+}
+/* @src src/ui/grid-edit.js */
+// Editing in the grid (SPEC §14.3, DESIGN §8.5): the open cell editor, the new row, and what Enter, Tab and leaving do.
+// The rest of SdbGrid is in grid.js.
+
+Object.assign(SdbGrid.prototype, {
+  toggle(pk, field) {
+    this.accept(pk, field, this.model.valueAt(pk, field) !== true);
+    this.renderRow(pk);
+  },
+
+  // Check a value, and save it if it is right. Returns the model's answer.
+  accept(pk, field, raw) {
+    const expected = pk === SDB_DRAFT ? [] : [this.model.storedAt(pk, field), this.model.valueAt(pk, field)];
+    const r = this.model.edit(pk, field, raw);
+    if (pk === SDB_DRAFT) this.draftNote = null;
+    else if (r.ok) this.saver.cell(pk, field, r.value, expected);
+    return r;
+  },
+
+  /** Open a cell's editor. With a typed character, it starts with that instead of the value. */
+  edit(pk, field, typed, e) {
+    if (this.kindOf(field) === 'image') {
+      if (e) e.preventDefault();
+      this.openForm(pk);
+      return;
+    }
+    const m = this.model;
+    const { td } = this.drawn.get(pk).cells.get(field);
+    const waiting = m.pendingAt(pk, field);
+    const info = m.info.get(field);
+    td.empty();
+    td.addClass('is-editing');
+    const control = sdbCreateControl(td, info.field, waiting ? waiting.raw : m.valueAt(pk, field), { db: m.db, app: this.plugin.app, settings: this.plugin.settings, inline: true });
+    const ed = { pk, field, td, control, waiting: !!waiting, start: JSON.stringify(control.getValue()) };
+    this.editor = ed;
+    if (waiting) this.showError(td, waiting.message);
+    control.onSubmit(() => {
+      if (this.editor === ed && this.commit(true)) this.afterEnter(pk);
+    });
+    control.onCancel(() => {
+      if (this.editor !== ed) return;
+      m.discard(pk, field);
+      this.finishEditing();
+      this.focusCell();
+    });
+    for (const input of ['input', 'select', 'textarea'].flatMap((t) => [...control.el.querySelectorAll(t)])) {
+      if (!input.getAttr('aria-label')) input.setAttr('aria-label', info.label);
+      // Checked a moment later, so a tap inside the editor (a tag's remove button, a date picker) doesn't count.
+      input.addEventListener('blur', () => setTimeout(() => {
+        if (this.editor !== ed || sdbInside(td, td.ownerDocument.activeElement)) return;
+        this.commit(false);
+        if (!this.hasFocus()) this.leaveDraft();
+      }, 150));
+    }
+    control.focus();
+    if (typed !== undefined && control.typeOver) {
+      e.preventDefault();
+      control.typeOver(typed);
+    }
+  },
+
+  // Enter saves and moves down; in the new row it finishes that row and starts another.
+  afterEnter(pk) {
+    if (pk !== SDB_DRAFT) {
+      this.go('down');
+      return;
+    }
+    this.leaveDraft();
+    this.select(SDB_DRAFT, this.draftNote ? this.draftNote.field : this.model.columns[0].name);
+    this.focusCell();
+  },
+
+  openForm(pk) {
+    if (pk !== SDB_DRAFT) {
+      this.plugin.openRowForm(this.dbName, this.tableName, pk);
+      return;
+    }
+    const values = this.model.draftValues();
+    this.plugin.openRowForm(this.dbName, this.tableName, null, {
+      values,
+      onSaved: () => {
+        this.draftNote = null;
+        this.model.clearDraft();
+        this.render();
+      },
+    });
+  },
+
+  /**
+   * Finish the open editor: an accepted value is saved and shown. A refused one keeps the editor open with the reason
+   * when stay is true (Enter, Tab), and otherwise waits in its cell, marked. True when the editor has closed.
+   */
+  commit(stay) {
+    const ed = this.editor;
+    if (!ed) return true;
+    const { pk, field, control } = ed;
+    control.finish();
+    const problem = control.problem();
+    const raw = control.getValue();
+    let message = null;
+    if (problem) {
+      this.model.refuse(pk, field, raw, problem);
+      message = this.model.pendingAt(pk, field).message;
+    } else if (ed.waiting || JSON.stringify(raw) !== ed.start) {
+      const r = this.accept(pk, field, raw);
+      if (!r.ok) message = r.message;
+    }
+    if (message && stay) {
+      ed.waiting = true;
+      this.showError(ed.td, message);
+      return false;
+    }
+    this.finishEditing();
+    return true;
+  },
+
+  // Put the cell back in place of its editor, without checking what was typed.
+  closeEditor() {
+    const ed = this.editor;
+    if (!ed) return;
+    this.editor = null;
+    ed.control.dispose();
+    ed.td.empty();
+    ed.td.removeClass('is-editing');
+    const r = this.drawn.get(ed.pk);
+    if (r && r.cells.has(ed.field)) r.cells.get(ed.field).sign = null;
+  },
+
+  // Close the editor and draw: the row, or everything when the database changed while it was open.
+  finishEditing() {
+    const { pk } = this.editor;
+    const had = this.hasFocus();
+    this.closeEditor();
+    if (this.stale) this.draw(this.stale);
+    else this.renderRow(pk);
+    if (had) this.focusCell();
+  },
+
+  /** Save the new row if it is ready. If a cell is missing or wrong, the row stays and that cell says so. */
+  leaveDraft() {
+    const ready = this.model.draftReady();
+    this.draftNote = null;
+    if (ready.state === 'blocked') this.draftNote = { field: ready.field, message: ready.message };
+    if (ready.state === 'ready') {
+      const typed = this.model.draftValues();
+      this.model.clearDraft();
+      this.saver.row(ready.values, (message) => this.rowFailed(typed, message));
+    }
+    if (this.drawn.has(SDB_DRAFT)) this.renderRow(SDB_DRAFT);
+    return ready.state;
+  },
+
+  // A new row that couldn't be saved goes back into the empty row, unless another has been started there.
+  rowFailed(typed, message) {
+    if (!this.model.canAdd || this.model.draftReady().state !== 'empty') {
+      new Notice(`The new row wasn't saved: ${message}`);
+      return;
+    }
+    for (const [field, value] of Object.entries(typed)) this.model.draft.set(field, value);
+    this.draftNote = { field: this.model.columns[0].name, message: `${message}. This row isn't saved yet.` };
+  },
+
+  /** Finish what is being typed, save a new row that is ready, and wait for every save. */
+  flush() {
+    if (!this.model.db) return Promise.resolve();
+    this.commit(false);
+    this.leaveDraft();
+    return this.saver.idle();
+  },
+});
 /* @src src/ui/validate-panel.js */
 // "Validate database" (SPEC §9): every problem in the file with its line, errors first, in a modal (a side panel in
 // DESIGN §4; a modal works the same on phones). Recheck loads the file again.

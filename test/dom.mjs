@@ -219,13 +219,24 @@ export const fakeDocument = {
 export const findAll = (el, sel) => [...el.querySelectorAll(sel)];
 export const find = (el, sel) => el.querySelector(sel);
 export const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+// Run listeners on el and then on each element around it, as a browser does, until one stops the event.
+function bubble(el, type, e) {
+  let stopped = false;
+  const stop = e.stopPropagation;
+  e.stopPropagation = () => { stopped = true; stop(); };
+  const prevent = e.preventDefault;
+  e.preventDefault = () => { e.defaultPrevented = true; prevent(); };
+  // The path is fixed when the event starts, so an element that removes itself on the way doesn't end it.
+  const path = [];
+  for (let n = el; n; n = n.parentNode) path.push(n);
+  for (const n of path) if (!stopped) for (const fn of [...((n.listeners || {})[type] || [])]) fn(e);
+  return e;
+}
 export function click(el) {
-  for (const fn of el.listeners.click || []) fn({ preventDefault() {}, stopPropagation() {}, target: el });
+  bubble(el, 'click', { preventDefault() {}, stopPropagation() {}, target: el });
 }
 
-/** Run el's `type` listeners with an event made of props (such as { key: 'Enter' }). */
+/** Run el's `type` listeners, and those around it, with an event made of props (such as { key: 'Enter' }). */
 export function dispatch(el, type, props = {}) {
-  const e = { preventDefault() {}, stopPropagation() {}, target: el, ...props };
-  for (const fn of el.listeners[type] || []) fn(e);
-  return e;
+  return bubble(el, type, { preventDefault() {}, stopPropagation() {}, target: el, ...props });
 }

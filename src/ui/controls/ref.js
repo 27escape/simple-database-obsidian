@@ -27,6 +27,9 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
   let selected = value === null || value === undefined ? '' : value;
   // The highlighted option, moved with Up and Down while typing in the box; -1 is none, so Enter saves the form.
   let active = -1;
+  // Whether the text in the box still has to lead to a choice, and whether leaving with it was tried.
+  let typing = false;
+  let unmatched = false;
   let options = [];
   const search = wrap.createEl('input', { cls: 'sdb-ref-search sdb-input', attr: { type: 'text', placeholder: 'Search' } });
   const list = wrap.createDiv({ cls: 'sdb-ref-list', attr: { id: sdbNextId('sdb-ref-list'), role: 'listbox', 'aria-label': field.name } });
@@ -52,6 +55,7 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     for (const e of sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined)) {
       if (q && !e.text.toLowerCase().includes(q)) continue;
       const item = option(e.text, 'sdb-ref-option', () => {
+        typing = false;
         selected = e.key;
         draw();
         api.fire('change');
@@ -71,7 +75,11 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     search.setAttr('aria-expanded', options.length > 0 ? 'true' : 'false');
     mark();
   };
-  search.addEventListener('input', draw);
+  search.addEventListener('input', () => {
+    typing = true;
+    unmatched = false;
+    draw();
+  });
   search.addEventListener('keydown', (e) => {
     if (sdbComposing(e)) return;
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && options.length > 0) {
@@ -94,6 +102,24 @@ sdbControlFactories.ref = (wrap, field, value, ctx, api) => {
     selected = v === null || v === undefined ? '' : v;
     draw();
   };
+  api.typeOver = (text) => {
+    search.value = text;
+    typing = true;
+    draw();
+  };
+  // Leaving a cell with text in the box: the one row it matches is the choice; otherwise one has to be picked.
+  api.finish = () => {
+    const q = search.value.trim().toLowerCase();
+    if (!typing || q === '') return;
+    const all = sdbRefEntries(ctx.db, field, (ctx.settings && ctx.settings.dateFormat) || undefined).filter((e) => e.text.toLowerCase().includes(q));
+    const exact = all.filter((e) => e.text.toLowerCase() === q);
+    const hit = exact.length === 1 ? exact[0] : all.length === 1 ? all[0] : null;
+    if (hit) {
+      selected = hit.key;
+      typing = false;
+    } else unmatched = true;
+  };
+  api.problem = () => (unmatched && typing ? 'choose one from the list' : null);
   api.refresh = (db) => {
     ctx.db = db;
     draw();

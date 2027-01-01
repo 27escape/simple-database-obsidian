@@ -5,7 +5,7 @@
 // opens a nested form (one level) that saves at once.
 
 class SdbRowFormModal extends Modal {
-  /** pk: the row to edit, or null for a new row. options: { nested, onSaved(pk) }. */
+  /** pk: the row to edit, or null for a new row. options: { nested, values (to start a new row with), onSaved(pk) }. */
   constructor(plugin, dbName, tableName, pk, options = {}) {
     super(plugin.app);
     this.plugin = plugin;
@@ -54,7 +54,7 @@ class SdbRowFormModal extends Modal {
     let values;
     let title = `New row in ${sdbTableLabel(this.table)}`;
     if (this.pk === null) {
-      values = sdbDefaultValues(this.db, this.tableName, new Date());
+      values = Object.assign(sdbDefaultValues(this.db, this.tableName, new Date()), this.options.values);
     } else {
       const row = sdbFindRow(this.table, this.pk);
       if (!row) return this.showOnly('That row no longer exists');

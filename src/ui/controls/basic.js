@@ -15,6 +15,10 @@ function sdbCreateControl(parent, field, value, ctx) {
     // A problem the value can't show, such as a half-typed date; null when there is none.
     problem: () => null,
     setValue: () => {},
+    // Start again with text, as typing on a selected grid cell does; null for a control with nothing to type in.
+    typeOver: null,
+    // Take in what is typed but not entered yet, such as a tag without its Enter, before the value is read.
+    finish: () => {},
     focus: () => {},
     // Called when the control goes away (its form closes, its inline editor ends): lets go of anything it holds.
     dispose: () => {},
@@ -82,6 +86,7 @@ function sdbTextControl(wrap, field, value, ctx, api) {
     input.value = sdbAsText(v);
     grow();
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -105,6 +110,7 @@ function sdbNumberControl(wrap, field, value, ctx, api) {
   api.setValue = (v) => {
     input.value = sdbAsText(v);
   };
+  api.typeOver = api.setValue;
   api.focus = () => input.focus();
 }
 
@@ -256,6 +262,10 @@ function sdbLinkControl(wrap, field, value, ctx, api) {
   api.setValue = (v) => {
     input.value = shown(v);
     close();
+  };
+  api.typeOver = (text) => {
+    input.value = text;
+    draw();
   };
   api.focus = () => input.focus();
 }

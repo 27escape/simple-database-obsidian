@@ -20,6 +20,7 @@ class SdbGridModel {
     this.full = false;
     this.canAdd = false;
     this.byKey = new Map(); // key → row
+    this.renamed = new Map(); // new key → the key a row had, while a change to its key is being saved
     this.gone = new Map(); // key → where it was shown, for a row that comes back (Undo)
     this.typed = new Map(); // key → Map(field → { value } on its way to the file, or { raw, message } refused)
     this.draft = new Map(); // field → checked value
@@ -54,6 +55,15 @@ class SdbGridModel {
 
   // Rows that have gone leave; new ones go at the end, and one that comes back goes where it was.
   follow(before) {
+    for (const [to, from] of this.renamed) {
+      if (!this.byKey.has(to) || this.byKey.has(from) || !before.has(from)) continue;
+      this.rows = this.rows.map((pk) => (pk === from ? to : pk));
+      if (this.typed.has(from)) this.typed.set(to, this.typed.get(from));
+      this.typed.delete(from);
+      if (this.cell && this.cell.pk === from) this.cell.pk = to;
+      before.set(to, null);
+      this.renamed.delete(to);
+    }
     this.rows.forEach((pk, i) => {
       if (!this.byKey.has(pk)) this.gone.set(pk, i);
     });
@@ -98,7 +108,7 @@ class SdbGridModel {
     const lost = [];
     for (const [pk, cells] of this.typed) {
       for (const [field, e] of cells) {
-        if ((pk === SDB_DRAFT || this.byKey.has(pk)) && this.info.has(field)) continue;
+        if (!e.done && (pk === SDB_DRAFT || this.byKey.has(pk)) && this.info.has(field)) continue;
         cells.delete(field);
         if (e.message) lost.push({ pk, field });
       }
@@ -193,9 +203,13 @@ class SdbGridModel {
     if (pk === SDB_DRAFT) return this.draft.has(field) ? this.draft.get(field) : null;
     const e = this.entry(pk, field);
     if (e && !e.message) return e.value;
+    return this.storedAt(pk, field);
+  }
+
+  /** What the file holds for a cell, as last loaded. */
+  storedAt(pk, field) {
     const row = this.byKey.get(pk);
-    const v = row ? row.values[field] : null;
-    return v === undefined ? null : v;
+    return row && row.values[field] !== undefined ? row.values[field] : null;
   }
 
   /** What was typed in a cell and refused, with the reason; null when nothing was. */
@@ -228,6 +242,11 @@ class SdbGridModel {
     return { ok: true, value };
   }
 
+  /** Keep something typed that can't even be read, such as half a date, as refused. */
+  refuse(pk, field, raw, message) {
+    this.put(pk, field, { raw, message: `${this.say(field, message, false)}. ${SDB_NOT_SAVED}` });
+  }
+
   say(field, message, empty) {
     const label = this.info.get(field).label;
     return empty ? `${label} must be filled in` : `${label}: ${message}`;
@@ -244,7 +263,22 @@ class SdbGridModel {
   /** value has reached the file: the cell reads from there again, unless something newer was typed. */
   saved(pk, field, value) {
     const e = this.entry(pk, field);
+    if (!e || e.message || e.value !== value) return;
+    // Until the file as it is now has been loaded here, the cell keeps showing the value.
+    if (JSON.stringify(sdbNullish(this.storedAt(pk, field))) === JSON.stringify(sdbNullish(value))) this.discard(pk, field);
+    else e.done = true;
+  }
+
+  /** value won't be saved: the cell shows the file again, unless something newer was typed. */
+  discardValue(pk, field, value) {
+    const e = this.entry(pk, field);
     if (e && !e.message && e.value === value) this.discard(pk, field);
+  }
+
+  /** Why a cell of a row isn't saved yet, for the first such cell; null when there is none. */
+  unsaved() {
+    for (const cells of this.typed.values()) for (const e of cells.values()) if (e.message) return e.message;
+    return null;
   }
 
   /** value couldn't be saved: it stays in the cell, marked, unless something newer was typed. */

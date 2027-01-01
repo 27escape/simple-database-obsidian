@@ -37,3 +37,98 @@ button.sdb-new-choice {
   border-radius: var(--radius-s);
   padding: 0 var(--size-4-2);
 }
+
+/* The grid: scrolls inside the tab, with the headings and the first column always in view. */
+.sdb-grid-wrap {
+  overflow: auto;
+  max-height: 100%;
+  border: var(--border-width) solid var(--background-modifier-border);
+  scroll-padding: 2.5em 2em 2em 12em;
+}
+table.sdb-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  min-width: 100%;
+}
+.sdb-grid th,
+.sdb-grid td {
+  background: var(--background-primary);
+  border: 0 solid var(--background-modifier-border);
+  border-width: 0 var(--border-width) var(--border-width) 0;
+  padding: var(--size-4-1) var(--size-4-2);
+  text-align: start;
+  vertical-align: top;
+  min-width: 5em;
+  max-width: 24em;
+  overflow-wrap: break-word;
+}
+.sdb-grid td {
+  cursor: cell;
+  height: 2.2em;
+  white-space: pre-line;
+}
+.sdb-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--background-secondary);
+  padding: 0;
+}
+.sdb-grid tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+.sdb-grid thead tr > :first-child {
+  z-index: 3;
+}
+.sdb-grid .sdb-grid-end {
+  min-width: 2.5em;
+  width: 2.5em;
+  cursor: default;
+  text-align: center;
+}
+button.sdb-grid-heading,
+button.sdb-grid-add,
+button.sdb-grid-menu {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  height: auto;
+  padding: var(--size-4-1) var(--size-4-2);
+}
+button.sdb-grid-heading {
+  display: block;
+  width: 100%;
+  font-weight: var(--font-semibold);
+  text-align: start;
+  white-space: nowrap;
+}
+button.sdb-grid-menu {
+  padding: 0 var(--size-4-1);
+  color: var(--text-muted);
+}
+.sdb-grid td.is-selected {
+  box-shadow: inset 0 0 0 2px var(--background-modifier-border-focus);
+  outline: none;
+}
+.sdb-grid td.is-selected:focus,
+.sdb-grid td.is-editing {
+  box-shadow: inset 0 0 0 2px var(--interactive-accent);
+}
+.sdb-grid td[aria-invalid="true"] {
+  background: var(--background-modifier-error);
+}
+.sdb-grid td.is-editing {
+  padding: 2px;
+  min-width: 12em;
+  z-index: 1;
+}
+.sdb-grid td.is-editing .sdb-input,
+.sdb-grid td.is-editing .sdb-select {
+  width: 100%;
+}
+.sdb-grid-foot > div {
+  padding: var(--size-4-2);
+}
