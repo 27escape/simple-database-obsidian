@@ -6803,10 +6803,10 @@ function sdbIsDateTime(s) {
   return Number(m[2]) <= 23 && Number(m[3]) <= 59 && (m[4] === undefined || Number(m[4]) <= 59);
 }
 /* @src src/core/field-types/text.js */
-// Field type: text. Options: max_length, patterns, ignore_case, message.
+// Field type: text. Options: max_length, patterns, ignore_case, message, multiline.
 
 sdbFieldTypes.text = {
-  options: ['max_length', 'patterns', 'ignore_case', 'message'],
+  options: ['max_length', 'patterns', 'ignore_case', 'message', 'multiline'],
 
   checkDef(def) {
     const o = def.options || {};
@@ -6815,6 +6815,7 @@ sdbFieldTypes.text = {
       out.push('max_length must be a whole number above 0');
     }
     if (o.ignore_case !== undefined && typeof o.ignore_case !== 'boolean') out.push('ignore_case must be true or false');
+    if (o.multiline !== undefined && typeof o.multiline !== 'boolean') out.push('multiline must be true or false');
     if (o.message !== undefined && typeof o.message !== 'string') out.push('message must be text');
     if (o.patterns !== undefined) {
       if (!Array.isArray(o.patterns) || o.patterns.length === 0) {
@@ -9368,7 +9369,9 @@ class SdbBinder {
     }
     const label = (f) => (typeof f.label === 'string' && f.label !== '' ? f.label : f.name);
     if (ast.star !== null && ast.star !== undefined) {
-      const cols = this.tables.flatMap((t, index) => t.table.fields.map((f) => this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f))));
+      // A row id nobody asked for by name: views leave it out (SPEC §14.3), templates and edits can still use it.
+      const cols = this.tables.flatMap((t, index) => t.table.fields.map((f) => Object.assign(
+        this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f)), f.type === 'autoindex' ? { hidden: true } : null)));
       // Joined columns are alias_field, but a FROM field can already have that name: say so rather than clash.
       const seen = new Map();
       for (const c of cols) {
@@ -9627,8 +9630,8 @@ class SdbConditionBinder {
 
   contains(e) {
     const f = this.fieldSide(e.left, e.offset);
-    if (f.kind !== 'list') {
-      throw new SdbQueryError(`CONTAINS works on tags and multichoice fields; ${f.name} is a ${SDB_KIND_WORDS[f.kind]} field`, f.offset);
+    if (f.kind !== 'list' && f.kind !== 'text') {
+      throw new SdbQueryError(`CONTAINS works on text, tags and multichoice fields; ${f.name} is a ${SDB_KIND_WORDS[f.kind]} field`, f.offset);
     }
     const v = this.operand(e.value);
     if (v.field || (!v.unchecked && typeof v.value !== 'string')) {
@@ -9638,8 +9641,9 @@ class SdbConditionBinder {
     const want = v.unchecked ? null : v.value.toLowerCase();
     return (t) => {
       const x = f.get(t);
-      if (want === null || !sdbValueFits('list', x)) return null;
-      return x.some((item) => item.toLowerCase() === want);
+      if (want === null || !sdbValueFits(f.kind, x)) return null;
+      // Text: any part of the value. A list: one whole item.
+      return f.kind === 'text' ? x.toLowerCase().includes(want) : x.some((item) => item.toLowerCase() === want);
     };
   }
 
@@ -9854,7 +9858,7 @@ function sdbProjectRow(bound, tuple) {
 function sdbResultSet(bound, rows) {
   return {
     mainTable: bound.tables[0].table.name,
-    columns: bound.columns.map((c) => ({ key: c.key, label: c.label, source: c.source, editable: c.editable })),
+    columns: bound.columns.map((c) => ({ key: c.key, label: c.label, source: c.source, editable: c.editable, hidden: c.hidden })),
     rows,
   };
 }
@@ -10277,7 +10281,9 @@ function sdbShapeView(rs, info, settings, state, env) {
     if (i < 0) throw new SdbTemplateError(`Unknown field '${name}' in ${where}; the query gives ${keys.join(', ')}`);
     return i;
   };
-  const columns = Array.isArray(settings.fields) ? settings.fields.map((f) => indexOf(f, 'fields')) : keys.map((_, i) => i);
+  let columns = keys.map((_, i) => i);
+  if (Array.isArray(settings.fields)) columns = settings.fields.map((f) => indexOf(f, 'fields'));
+  else if (rs.columns.some((c) => !c.hidden)) columns = columns.filter((i) => !rs.columns[i].hidden);
   let order = [];
   if (state.sort) order = [{ index: indexOf(state.sort.key, 'sort'), desc: !!state.sort.desc }];
   else if (Array.isArray(settings.sort)) order = settings.sort.map((s) => ({ index: indexOf(s.field, 'sort'), desc: s.order === 'desc' }));

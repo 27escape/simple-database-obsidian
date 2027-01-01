@@ -137,7 +137,9 @@ class SdbBinder {
     }
     const label = (f) => (typeof f.label === 'string' && f.label !== '' ? f.label : f.name);
     if (ast.star !== null && ast.star !== undefined) {
-      const cols = this.tables.flatMap((t, index) => t.table.fields.map((f) => this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f))));
+      // A row id nobody asked for by name: views leave it out (SPEC §14.3), templates and edits can still use it.
+      const cols = this.tables.flatMap((t, index) => t.table.fields.map((f) => Object.assign(
+        this.column(index, f, index === 0 ? f.name : `${t.alias}_${f.name}`, label(f)), f.type === 'autoindex' ? { hidden: true } : null)));
       // Joined columns are alias_field, but a FROM field can already have that name: say so rather than clash.
       const seen = new Map();
       for (const c of cols) {

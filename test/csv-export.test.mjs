@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain, fakeApp, fakeDocument, find, findAll, click, dispatch, notices } from './load.mjs';
 
-const { SimpleDbPlugin, sdbExportTable, sdbParseCsv } = load(['SimpleDbPlugin', 'sdbExportTable', 'sdbParseCsv']);
+const { SimpleDbPlugin, sdbExportTable, sdbParseCsv, sdbExportBlock } = load(['SimpleDbPlugin', 'sdbExportTable', 'sdbParseCsv', 'sdbExportBlock']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const settle = () => new Promise((r) => setTimeout(r, 10));
 const rowsOf = (text) => plain(sdbParseCsv(text).rows);
@@ -115,4 +115,16 @@ test('Export CSV from Browse table writes next to the database', async () => {
   click(find(el, 'button.sdb-export'));
   await settle();
   assert.equal(rowsOf(app.vault.text('Databases/library-authors.csv')).length, 4);
+});
+
+test('Export CSV of SELECT * leaves the id out; the whole table keeps it', async () => {
+  const { app, p } = await plugin();
+  const el = fakeDocument.createElement('div');
+  let b;
+  p.processors.sdb('db: library\nsql: SELECT * FROM authors\n', el, { sourcePath: 'Note.md', getSectionInfo: () => null, addChild: (c) => { b = c; c.load(); } });
+  await b.rendering;
+  await sdbExportBlock(p, b);
+  assert.match(app.vault.text('Note-library.csv'), /^name,/);
+  await sdbExportTable(p, 'library', 'authors');
+  assert.match(app.vault.text('Databases/library-authors.csv'), /^id,/);
 });

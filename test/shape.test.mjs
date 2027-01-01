@@ -32,3 +32,20 @@ test('unknown fields and sort fields', () => {
   assert.throws(() => S({ fields: ['titel'] }), { message: 'Unknown field \'titel\' in fields; the query gives id, title, year, rating, status, owned' });
   assert.throws(() => S({ sort: [{ field: 'x', order: 'asc' }] }), { message: 'Unknown field \'x\' in sort; the query gives id, title, year, rating, status, owned' });
 });
+
+test('ids from SELECT * are hidden unless fields names them or the query does', () => {
+  const shown = (sql, settings = {}, d = db) => {
+    const r = sdbRunQuery(d, sql).result;
+    return plain(sdbShapeView(r, sdbColumnInfo(d, r), { view: 'table', ...settings }, { page: 1 }, env).columns.map((c) => r.columns[c].key));
+  };
+  assert.ok(!shown('SELECT * FROM books').includes('id'));
+  assert.deepEqual(shown('SELECT id, title FROM books'), ['id', 'title']);
+  assert.deepEqual(shown('SELECT * FROM books', { fields: ['id', 'title'] }), ['id', 'title']);
+  const joined = shown('SELECT * FROM books AS b JOIN authors AS a ON b.author_id = a.id');
+  assert.ok(!joined.includes('id') && !joined.includes('a_id') && joined.includes('a_name'));
+  const only = sdbLoadDatabase('version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n    rows:\n      - { id: 1 }\n', 't', 't.sdb');
+  assert.deepEqual(shown('SELECT * FROM t', {}, only), ['id']);
+  const star = sdbRunQuery(db, 'SELECT * FROM books').result;
+  const s = sdbShapeView(star, sdbColumnInfo(db, star), { view: 'table' }, { page: 1 }, { ...env, isPhone: true, cardFallbackColumns: star.columns.length - 1 });
+  assert.equal(s.fellBack, false, 'the phone fallback counts only the columns shown');
+});

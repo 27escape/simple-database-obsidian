@@ -150,7 +150,7 @@ function sdbProjectRow(bound, tuple) {
 function sdbResultSet(bound, rows) {
   return {
     mainTable: bound.tables[0].table.name,
-    columns: bound.columns.map((c) => ({ key: c.key, label: c.label, source: c.source, editable: c.editable })),
+    columns: bound.columns.map((c) => ({ key: c.key, label: c.label, source: c.source, editable: c.editable, hidden: c.hidden })),
     rows,
   };
 }
