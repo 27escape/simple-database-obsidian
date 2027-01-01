@@ -1,4 +1,4 @@
-// The grid (SPEC §14.3, DESIGN §8.5): every row of a table as cells to type in, with an empty last row for a new one.
+// The grid (SPEC §14.3, DESIGN §8.6): every row of a table as cells to type in, with an empty last row for a new one.
 // SdbGridModel holds what is shown and selected, SdbGridSaver saves; grid-edit.js has the open editor and
 // this file draws and handles keys and taps. Drawing touches only the rows that changed, so the scroll position and the editor survive a save.
 

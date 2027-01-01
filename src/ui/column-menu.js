@@ -1,4 +1,4 @@
-// Changing columns from their headings (SPEC §14.4, DESIGN §9.4): the heading's menu, and the dialog for what a column
+// Changing columns from their headings (SPEC §14.4, DESIGN §9.5): the heading's menu, and the dialog for what a column
 // holds, which also adds one. The schema operations do the work; what they would do is said here in the grid's words.
 
 const SDB_COLUMN_CHANGED = 'The database changed while this was open; check again';

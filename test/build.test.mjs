@@ -69,10 +69,10 @@ test('touch targets and focus rings', () => {
   for (const f of o.css) assert.ok(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').split('\n').length <= 500, `${f} is over 500 lines`);
 });
 
-test('the README\'s example database loads without problems', () => {
+test('the advanced guide\'s example database loads without problems', () => {
   const { sdbLoadDatabase } = load(['sdbLoadDatabase']);
-  const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
-  const yaml = readme.match(/```yaml\n([\s\S]*?)\n```/)[1];
+  const guide = fs.readFileSync(new URL('../docs/advanced.md', import.meta.url), 'utf8');
+  const yaml = guide.match(/```yaml\n([\s\S]*?)\n```/)[1];
   const db = sdbLoadDatabase(yaml, 'library', 'Databases/library.sdb');
   assert.deepEqual(plain(db.problems.map((p) => p.message)), []);
 });

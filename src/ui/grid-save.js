@@ -1,4 +1,4 @@
-// Saving from the grid (SPEC §14.3, DESIGN §8.5): one save per cell and one per new row, in the order they were made,
+// Saving from the grid (SPEC §14.3, DESIGN §8.6): one save per cell and one per new row, in the order they were made,
 // each finding its row again by key in the file as it is then. Typing never waits for them.
 
 const SDB_ROW_GONE = "That row was deleted elsewhere, so the change wasn't saved";

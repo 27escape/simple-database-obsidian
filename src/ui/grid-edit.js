@@ -1,4 +1,4 @@
-// Editing in the grid (SPEC §14.3, DESIGN §8.5): the open cell editor, the new row, and what Enter, Tab and leaving do.
+// Editing in the grid (SPEC §14.3, DESIGN §8.6): the open cell editor, the new row, and what Enter, Tab and leaving do.
 // The rest of SdbGrid is in grid.js.
 
 Object.assign(SdbGrid.prototype, {

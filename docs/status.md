@@ -80,19 +80,22 @@ it when something here changes.
   table, not the entry form; `SUM`, `AVG`, `MIN` and `MAX` beside `COUNT(*)` (`src/query/aggregate.js`). Design:
   `docs/superpowers/specs/2026-12-03-sdb-files-open-aggregates-design.md`; plan:
   `docs/superpowers/plans/2026-12-03-sdb-files-open-aggregates.md`; checks at the end of `docs/manual-tests.md`.
-- Simple path agreed (1 January 2027): a grid, a phone form, templates, a column menu and Insert into note, with the
-  rest hidden behind Show advanced features. Specified in SPEC.md §14; not built yet.
+- Simple path (M12 to M14) built (1 January 2027), on branch `simple-path-build` (from `simple-path`): databases open on
+  a grid (`src/ui/grid*.js` over `src/core/grid-model.js`), a list on a phone; New database starts from ten templates
+  (`templates/`), blank or a CSV file; columns change from their headings (`src/ui/column-menu.js`); Insert into note
+  (`src/ui/insert-note.js`); Undo after a delete; one ⋯ menu on each block; the rest behind Show advanced features.
+  Browse table is gone. The sample vault, guide and release notes put the simple path first. Specified in SPEC.md §14.
+  Tried in Chromium with a stand-in for Obsidian, not yet in Obsidian itself.
 - Not released. The manifest says 0.0.1; `tools/release.sh 0.1.0` sets 0.1.0.
 
 ## Next
 
-- Build the simple path (M12 to M14), before 0.1.0: `docs/superpowers/plans/2027-01-01-simple-path.md`.
 - Kevin confirms or changes the details marked Proposed in SPEC.md §14.
-- Kevin's manual pass: the twelve checks in SPEC.md §14.9 on desktop and one phone. The longer `docs/manual-tests.md`
-  is for the advanced features, which 0.1.0 labels experimental.
+- Kevin's manual pass: the twelve checks at the top of `docs/manual-tests.md`, on desktop and one phone. The longer list
+  under them is for the advanced features, which 0.1.0 labels experimental.
 - Then the first release: `tools/release.sh 0.1.0` (fast-forwards `main`, tags, pushes, publishes the draft).
 - Later: submit to the community list (a pull request to `obsidianmd/obsidian-releases`).
-- Known gaps, in the README's Known limits: renaming or moving an image file doesn't update links in database files
+- Known gaps, in the release notes' Known limits: renaming or moving an image file doesn't update links in database files
   (Obsidian only rewrites links in notes); only the row form triggers download and store (inline edits don't edit
   images, and CSV import doesn't download them: SPEC §9 says to run Download web images afterwards).
 - `sdbSave` refuses only errors; forms and inline edits check values first with `sdbCheckRowValues`.
@@ -100,5 +103,5 @@ it when something here changes.
 ## Checks before a release
 
 - `node tools/build.mjs && node --test test/*.test.mjs && node tools/check.mjs`
-- The manual checklist in `docs/manual-tests.md` on desktop and one phone.
+- The twelve checks at the top of `docs/manual-tests.md` on desktop and one phone.
 - `tools/release.sh X.Y.Z --dry-run` first.

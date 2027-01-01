@@ -1,0 +1,52 @@
+version: 1
+
+default_table: books
+
+tables:
+  books:
+    label: Books
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      title:
+        type: text
+        label: Title
+        max_length: 150
+        required: true
+      author:
+        type: text
+        label: Author
+        max_length: 100
+      genre:
+        type: tags
+        label: Genre
+        options: [Fiction, Non-fiction, Sci-fi, Fantasy, Crime, Biography]
+      status:
+        type: choice
+        label: Status
+        options: [Want to read, Reading, Read]
+        default: Want to read
+      finished:
+        type: date
+        label: Finished
+      rating:
+        type: number
+        label: Rating (1-5)
+        min: 1
+        max: 5
+      notes:
+        type: text
+        label: Notes
+        max_length: 1000
+        multiline: true
+    rows:
+      - { id: 1, title: Pride and Prejudice, author: Jane Austen, genre: [Fiction], status: Read, finished: "2026-08-14", rating: 5 }
+      - { id: 2, title: The War of the Worlds, author: H. G. Wells, genre: [Fiction, Sci-fi], status: Reading }
+      - { id: 3, title: The Moonstone, author: Wilkie Collins, genre: [Crime], status: Want to read }
+
+queries:
+  to_read:
+    description: Books you want to read
+    sql: SELECT title, author, genre FROM books WHERE status = 'Want to read' ORDER BY title
+    view: list

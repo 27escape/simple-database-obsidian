@@ -1,7 +1,37 @@
 # Manual tests
 
-Run these in the sample vault (`sample vault/`, after `node tools/build.mjs`) on desktop and on one phone before each
-release. Tick each line; note anything odd in the release notes.
+Run these in the sample vault (`sample vault/`, after `node tools/build.mjs`). Tick each line; note anything odd in the
+release notes.
+
+# Before every release
+
+Twelve checks (SPEC.md §14.9), on a computer and on one phone where they apply, with **Show advanced features** off until
+the last.
+
+- [ ] 1. New database → Recipes: create it with the example rows, and again under another name without them. Each opens
+      in its tab.
+- [ ] 2. New database → Blank. New database → Start from a CSV file → `Databases/import-me.csv`: sensible columns, eight
+      rows.
+- [ ] 3. In `books`, add three rows using only the keyboard (on a phone, with **+**).
+- [ ] 4. Edit one cell of each kind: text, a number, yes or no, a date, pick one, tags, an image, a link to a note
+      (add a column for any kind the database hasn't got).
+- [ ] 5. Type 9 as a rating: it stays in the cell, marked, with the reason. Put it right and it saves.
+- [ ] 6. Delete a row, then press Undo: it comes back in its place.
+- [ ] 7. Add a column, rename it, change what it holds from Text to Number with a word in it (it says so first), and
+      delete it.
+- [ ] 8. Sort by a heading, both ways. Search. Switch to the list and the cards: the search stays.
+- [ ] 9. Insert into note: a table, a list and cards.
+- [ ] 10. Insert only the books whose status is *Reading*, then change a row from the note.
+- [ ] 11. Open a row as a form, change the file in a text editor and save it, then save the form: it offers Reload and
+      Overwrite.
+- [ ] 12. Turn on Show advanced features and open `library`: it opens on `books_with_authors`, and **All rows** shows the
+      grid.
+
+Then `tools/release.sh 0.1.0 --dry-run` ends with `Done: Simple DB 0.1.0`, and the guide and release notes read right.
+
+# Advanced features: run when their code changes
+
+Turn on **Show advanced features** first.
 
 ## Views (M4)
 
@@ -34,7 +64,7 @@ On a phone:
 
 Open [[Editing]].
 
-- [ ] Add row: the form opens with the next id, `status: unread` and `owned` ticked; Save stays disabled until title
+- [ ] Add row: the form opens with `status: unread` and `owned` ticked; Save stays disabled until title
       and author are set; a bad year (`99`) shows "must be at least 1000" under the field.
 - [ ] "Save and add another" saves and clears the form for the next row.
 - [ ] A date field is one box: its calendar button picks a date, and typing a date in the device's format works.
@@ -48,7 +78,7 @@ Open [[Editing]].
 - [ ] Tap a title in the table: edit, Enter saves; Esc cancels; clicking away saves; an invalid value keeps the editor
       with the message.
 - [ ] Tick "owned": it saves at once.
-- [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book asks, then deletes it.
+- [ ] Row menu `⋯`: Edit row opens the form; Delete row on a book deletes it at once, with Undo for 8 seconds.
 - [ ] Delete an author who has books: refused, with the books listed, and nothing written.
 - [ ] Tap an author in the list: the form opens. The pencil in the template opens that book's form.
 - [ ] Open a form, edit `library.sdb` by hand and save it, then Save the form: the prompt offers Reload and
@@ -70,7 +100,7 @@ On a phone:
 
 ## Schema editor (M6)
 
-Open [[Schema]] and use the block's Edit schema button.
+Open [[Schema]] and use Edit schema in the block's `⋯` menu.
 
 - [ ] The tabs show authors and books; the meter says "8 of 15 fields"; the key (`id`) has no Remove.
 - [ ] Add field `shelf` (text, default `A1`), Apply: every book row gets `shelf: A1`; the block shows the column.
@@ -83,10 +113,10 @@ Open [[Schema]] and use the block's Edit schema button.
 - [ ] New table `shops` with a text key `code`; Apply; it appears with `primary_key: code`. Remove it again.
 - [ ] Rename table `authors` to `writers`: the report lists [[Schema]] and other notes whose blocks will break
       (blocks are not rewritten). Undo.
-- [ ] Command palette → New database → `recipes`: `Databases/recipes.sdb` is created and the editor opens on New
-      table. A taken name (`library`) or a bad one (`my db`) shows why.
+- [ ] New database → Blank → `shops`: `Databases/shops.sdb` is created and opens; Edit schema in its `⋯` menu adds a
+      second table. Delete the file again.
 - [ ] Edit `library.sdb` by hand while the editor is open, then Apply: the Reload / Overwrite prompt appears.
-- [ ] With `on_delete: cascade` set by hand, the Edit schema button is gone and opening the editor says to fix the
+- [ ] With `on_delete: cascade` set by hand, Edit schema is gone from the `⋯` menu, and the command says to fix the
       file first.
 
 On a phone:
@@ -97,14 +127,11 @@ On a phone:
 
 Open [[Commands]].
 
-- [ ] Command palette, "Simple DB": New database, Edit schema, Browse table, Validate database, Insert query block,
-      Open database list, Open default database and one "Add row to" per database. None has a hotkey.
-- [ ] Open database list: Enter on `library` opens the books form; Shift+Enter opens a Browse tab of books;
+- [ ] Command palette, "Simple DB": New database, Insert into note (while editing a note), Edit schema, Validate
+      database, Insert query block, Open database list, Open default database and one "Add row to" per database. None has a hotkey.
+- [ ] Open database list: Enter on `library` opens the books form; Shift+Enter opens its tab;
       Ctrl/Cmd+Enter opens the schema editor.
-- [ ] Browse table → library → authors: a tab "authors (library)"; sort, page, edit a cell, Add row. The view
-      switcher changes the view without writing anywhere.
-- [ ] Restart Obsidian with a Browse tab open: it comes back showing the same table.
-- [ ] Ribbon button in [[Commands]] opens library's form (the `simpledb` property). Change the property to `nope`:
+- [ ] Ribbon button in [[Commands]] opens library in its tab (the `simpledb` property). Change the property to `nope`:
       "No database named nope", then the list.
 - [ ] Insert query block with the cursor after text on a line: the block starts on a new line. With a selection: the
       selection is replaced.
@@ -116,12 +143,12 @@ Open [[Commands]].
       back. Delete a copy set as default: the setting goes back to None.
 - [ ] Turn off library under Add row commands: "Add row to library" leaves the palette at once; turn it on again and
       it returns.
-- [ ] A database with no tables (New database `scratch`), then Add row to scratch: "scratch has no tables yet; add
+- [ ] A database with no tables (`scratch.sdb` holding `version: 1` and `tables: {}`), then Add row to scratch: "scratch has no tables yet; add
       one with Edit schema". Delete `scratch.sdb`; Add row to scratch says "No database named scratch".
 
 On a phone:
 
-- [ ] The ribbon button and the palette commands work; the database list's Browse and Schema buttons are easy to tap.
+- [ ] The ribbon button and the palette commands work; the database list's Open and Edit schema buttons are easy to tap.
 
 ## Images (M8)
 
@@ -156,7 +183,7 @@ Open [[CSV]].
 - [ ] Export table to CSV → library → books: `Databases/library-books.csv` appears with the notice `Exported 4 rows to
       Databases/library-books.csv`. Export again: `library-books-2.csv`. Open one in a spreadsheet (Excel, Numbers,
       LibreOffice): one column per field, genres like `fantasy;comedy`, accents and the quoted title intact.
-- [ ] In [[CSV]], sort the block by year (descending), then press Export CSV in its bar: `Examples/CSV-library.csv`
+- [ ] In [[CSV]], sort the block by year (descending), then choose Export CSV in its `⋯` menu: `Advanced/CSV-library.csv`
       has title, author, year, newest first, every row.
 - [ ] Save a CSV from a spreadsheet (it may add a BOM and CRLF line endings, and quote a cell with a line break) and
       import it: the header maps and the multi-line cell arrives whole.
@@ -176,9 +203,9 @@ On a phone:
 
 ## Sample content (M10)
 
-Open [[Welcome]].
+Open [[Start here]].
 
-- [ ] Every link in Welcome opens a note, and every database named in its table is in `Databases/`.
+- [ ] Every link in it opens a note, and every database named in its table is in `Databases/`.
 - [ ] [[Contacts]]: a phone number like `12345` is refused with the field's own message; a new row's form starts
       with today's date in `added`.
 - [ ] [[Projects]]: a new project's `started` is now; the many-to-many, LEFT JOIN and subtask blocks show rows; the
@@ -220,20 +247,15 @@ With a screen reader (VoiceOver on macOS, then VoiceOver on iOS and TalkBack on 
 
 On iOS (iPhone) and on Android, run every "On a phone" item in the sections above, then:
 
-- [ ] The bar's Edit schema and Export CSV buttons, the banner's Validate database, table headers, note suggestions
+- [ ] The bar's buttons and its `⋯` menu, the banner's Validate database, table headers, note suggestions
       and the buttons in the delete, conflict, Validate, CSV and New database dialogs are all easy to tap.
 - [ ] Light and dark themes both look right on the phone too.
-
-Before running `tools/release.sh 0.1.0`:
-
-- [ ] `tools/release.sh 0.1.0 --dry-run` ends with `Done: Simple DB 0.1.0`.
-- [ ] [[README]] (in `Guide/`) and `docs/release-notes/0.1.0.md` read right.
 
 ## Database files, the database tab and aggregates (3 Dec 2026)
 
 - [ ] The file explorer lists `Databases/*.sdb`. Clicking `library.sdb` opens a tab titled
       "books_with_authors (library)" showing that query; sorting, inline edits and Add row work.
-- [ ] Click `contacts.sdb`: it opens on its first saved query. Click it again: no second tab.
+- [ ] Click `contacts.sdb`: it opens on the grid. Click it again: no second tab.
 - [ ] Set Default database to library and click the sidebar database button twice: one tab, brought forward.
 - [ ] In a note with `simpledb: contacts` in its properties, the sidebar button opens contacts instead.
 - [ ] Copy `contacts.sdb` to the vault root and click it: "contacts.sdb is outside the database folder

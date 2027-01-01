@@ -1,4 +1,4 @@
-// The grid's model (SPEC §14.3, DESIGN §8.5): which rows show and in what order, which cell is selected, and what has
+// The grid's model (SPEC §14.3, DESIGN §8.6): which rows show and in what order, which cell is selected, and what has
 // been typed but isn't in the file yet. Rows are sorted and filtered only when the sort or the search changes, so a row
 // never jumps away while it is being edited. Pure.
 

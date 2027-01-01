@@ -196,3 +196,17 @@ button.sdb-grid-menu {
   width: 100%;
   font-family: var(--font-monospace);
 }
+.sdb-form .sdb-select.sdb-insert-op {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+/* On a phone the search box has a line to itself, and the list needs no bullets. */
+.is-phone .sdb-database-bar .sdb-search {
+  flex-basis: 100%;
+  max-width: none;
+}
+.sdb-database-body > .sdb-list {
+  padding-left: 0;
+  list-style: none;
+}

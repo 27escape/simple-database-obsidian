@@ -81,10 +81,52 @@ test('every field type appears in a sample database', () => {
   }));
   for (const t of Object.keys(sdbFieldTypes)) assert.ok(used.has(t), t);
 });
-test('Welcome links every sample database and example note', () => {
-  const w = fs.readFileSync('sample vault/Welcome.md', 'utf8');
-  for (const f of fs.readdirSync(dir).filter((n) => /\.ya?ml$/.test(n))) assert.ok(w.includes(f), f);
-  for (const n of fs.readdirSync('sample vault/Examples')) assert.ok(w.includes(`[[${n.replace(/\.md$/, '')}]]`), n);
+// The simple path first (SPEC §14): Welcome offers three notes and the guide, and the rest starts from one note.
+const SIMPLE = ['Books', 'Tasks', 'Expenses'];
+const note = (n) => fs.readFileSync(`sample vault/${n}.md`, 'utf8');
+const links = (text) => [...text.matchAll(/\[\[([^\]|]+)/g)].map((m) => m[1]).sort();
+const names = (d) => fs.readdirSync(`sample vault/${d}`).map((n) => n.replace(/\.md$/, '')).sort();
+test('Welcome links only to the simple notes, the guide and where advanced features start', () => {
+  assert.deepEqual(links(note('Welcome')), [...SIMPLE, 'Guide', 'Advanced/Start here'].sort());
+  assert.deepEqual(names('Guide'), ['Advanced features', 'Guide']);
+});
+test('Advanced/Start here links every advanced note and names every other database', () => {
+  const s = note('Advanced/Start here');
+  for (const n of names('Advanced').filter((x) => x !== 'Start here')) assert.ok(links(s).includes(n), n);
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.sdb') && !SIMPLE.includes(noteName(x)))) assert.ok(s.includes(`\`${f}\``), f);
+});
+function noteName(file) {
+  return file[0].toUpperCase() + file.slice(1).replace(/\.sdb$/, '');
+}
+const I = load(['sdbFilterChoices', 'sdbBuildInsertBlock']);
+test('every block in the simple notes is one Insert into note writes', () => {
+  for (const n of SIMPLE) {
+    const dbName = n.toLowerCase();
+    const db = sdbLoadDatabase(read(`${dbName}.sdb`), dbName, `Databases/${dbName}.sdb`);
+    const { fields } = db.tables.get(dbName);
+    const found = [...note(n).matchAll(/^```sdb\n[\s\S]*?^```\n/gm)].map((m) => m[0]);
+    assert.ok(found.length >= 2, n);
+    for (const text of found) {
+      const value = (/ (?:!?=|>=|<=|CONTAINS) (?:'([^']*)'|([\d.]+))/.exec(text) || []).slice(1).find((x) => x !== undefined);
+      const view = /^view: (\w+)$/m.exec(text)[1];
+      const filters = [null, ...fields.flatMap((field) => I.sdbFilterChoices(field).map((c) => ({ field, op: c.id, value })))];
+      const orders = [null, ...fields.flatMap((field) => [{ field, desc: false }, { field, desc: true }])];
+      const could = filters.some((filter) => orders.some((order) => {
+        try {
+          return I.sdbBuildInsertBlock({ dbName, tableName: dbName, view, filter, order }) === text;
+        } catch (e) {
+          return false; // a value that doesn't suit this column
+        }
+      }));
+      assert.ok(could, text);
+    }
+  }
+});
+test('the README is one page in plain words', () => {
+  const text = fs.readFileSync('README.md', 'utf8');
+  assert.ok(text.split('\n').length < 120);
+  const simple = text.slice(0, text.indexOf('## For developers'));
+  assert.deepEqual(simple.match(/\b(schemas?|fields?|autoindex|refs?|floats?|booleans?|quer(y|ies))\b/gi), null);
 });
 test('Chinook samples have the counts in SPEC §12', () => {
   const counts = {};
@@ -97,7 +139,7 @@ test('Chinook samples have the counts in SPEC §12', () => {
 
 // The Store note totals the invoices with aggregates, and the library opens on its default query.
 test('the Store note has an aggregate block giving one row', () => {
-  const store = fs.readFileSync('sample vault/Examples/Store.md', 'utf8');
+  const store = fs.readFileSync('sample vault/Advanced/Store.md', 'utf8');
   const body = [...store.matchAll(/^```sdb\n([\s\S]*?)^```/gm)].map((m) => m[1]).find((b) => /SUM\(/.test(b));
   assert.ok(body, 'no SUM block in Store.md');
   const parsed = B.sdbParseBlock(body);

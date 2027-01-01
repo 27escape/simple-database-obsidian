@@ -1,4 +1,4 @@
-# Problems on purpose: the file reads, but has one error and three warnings. See Examples/Problems.md.
+# Problems on purpose: the file reads, but has one error and three warnings. See Advanced/Problems.md.
 version: 1
 tables:
   owners:

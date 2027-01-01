@@ -10574,7 +10574,7 @@ function sdbRenderTemplate(compiled, ctx) {
   return walk(compiled.nodes);
 }
 /* @src src/core/grid-model.js */
-// The grid's model (SPEC §14.3, DESIGN §8.5): which rows show and in what order, which cell is selected, and what has
+// The grid's model (SPEC §14.3, DESIGN §8.6): which rows show and in what order, which cell is selected, and what has
 // been typed but isn't in the file yet. Rows are sorted and filtered only when the sort or the search changes, so a row
 // never jumps away while it is being edited. Pure.
 
@@ -12579,7 +12579,7 @@ function sdbRenderViewCell(parent, rs, info, row, c, env) {
   sdbRenderCell(parent, info[c], value, env);
 }
 /* @src src/ui/grid-save.js */
-// Saving from the grid (SPEC §14.3, DESIGN §8.5): one save per cell and one per new row, in the order they were made,
+// Saving from the grid (SPEC §14.3, DESIGN §8.6): one save per cell and one per new row, in the order they were made,
 // each finding its row again by key in the file as it is then. Typing never waits for them.
 
 const SDB_ROW_GONE = "That row was deleted elsewhere, so the change wasn't saved";
@@ -12679,7 +12679,7 @@ class SdbGridSaver {
   }
 }
 /* @src src/ui/grid.js */
-// The grid (SPEC §14.3, DESIGN §8.5): every row of a table as cells to type in, with an empty last row for a new one.
+// The grid (SPEC §14.3, DESIGN §8.6): every row of a table as cells to type in, with an empty last row for a new one.
 // SdbGridModel holds what is shown and selected, SdbGridSaver saves; grid-edit.js has the open editor and
 // this file draws and handles keys and taps. Drawing touches only the rows that changed, so the scroll position and the editor survive a save.
 
@@ -13073,7 +13073,7 @@ class SdbGrid extends Component {
   }
 }
 /* @src src/ui/grid-edit.js */
-// Editing in the grid (SPEC §14.3, DESIGN §8.5): the open cell editor, the new row, and what Enter, Tab and leaving do.
+// Editing in the grid (SPEC §14.3, DESIGN §8.6): the open cell editor, the new row, and what Enter, Tab and leaving do.
 // The rest of SdbGrid is in grid.js.
 
 Object.assign(SdbGrid.prototype, {
@@ -13866,7 +13866,7 @@ class SdbPickModal extends Modal {
   }
 }
 /* @src src/ui/column-menu.js */
-// Changing columns from their headings (SPEC §14.4, DESIGN §9.4): the heading's menu, and the dialog for what a column
+// Changing columns from their headings (SPEC §14.4, DESIGN §9.5): the heading's menu, and the dialog for what a column
 // holds, which also adds one. The schema operations do the work; what they would do is said here in the grid's words.
 
 const SDB_COLUMN_CHANGED = 'The database changed while this was open; check again';

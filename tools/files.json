@@ -92,7 +92,7 @@
   ],
   "vendor": "src/vendor/yaml.js",
   "vaultDocs": {
-    "README.md": "README",
-    "SPEC.md": "Specification"
+    "README.md": "Guide",
+    "docs/advanced.md": "Advanced features"
   }
 }
