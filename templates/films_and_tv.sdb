@@ -1,0 +1,54 @@
+version: 1
+
+default_table: titles
+
+tables:
+  titles:
+    label: Films and TV
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      title:
+        type: text
+        label: Title
+        max_length: 150
+        required: true
+      kind:
+        type: choice
+        label: Type
+        options: [Film, TV series]
+        default: Film
+      year:
+        type: number
+        label: Year
+        min: 1880
+        max: 2100
+      where_to_watch:
+        type: text
+        label: Where to watch
+        max_length: 60
+      status:
+        type: choice
+        label: Status
+        options: [Want to watch, Watching, Watched]
+        default: Want to watch
+      rating:
+        type: number
+        label: Rating (1-5)
+        min: 1
+        max: 5
+      notes:
+        type: text
+        label: Notes
+        max_length: 500
+    rows:
+      - { id: 1, title: Metropolis, kind: Film, year: 1927, where_to_watch: DVD, status: Watched, rating: 4 }
+      - { id: 2, title: The General, kind: Film, year: 1926, status: Want to watch }
+      - { id: 3, title: Doctor Who, kind: TV series, year: 1963, status: Watching }
+
+queries:
+  to_watch:
+    description: Films and series still to watch
+    sql: SELECT title, kind, year, where_to_watch FROM titles WHERE status = 'Want to watch' ORDER BY title
+    view: list

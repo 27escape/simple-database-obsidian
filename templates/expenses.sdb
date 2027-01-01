@@ -1,0 +1,50 @@
+version: 1
+
+default_table: expenses
+
+tables:
+  expenses:
+    label: Expenses
+    next_id: 4
+    fields:
+      id:
+        type: autoindex
+      date:
+        type: date
+        label: Date
+        required: true
+        default: today
+      description:
+        type: text
+        label: Description
+        max_length: 120
+        required: true
+      amount:
+        type: float
+        label: Amount
+        min: 0
+        decimals: 2
+        required: true
+      category:
+        type: choice
+        label: Category
+        options: [Food, Home, Travel, Bills, Health, Fun, Other]
+      paid_by:
+        type: choice
+        label: Paid by
+        options: [Card, Cash, Bank transfer, Other]
+    rows:
+      - { id: 1, date: "2026-12-01", description: Weekly shop, amount: 62.40, category: Food, paid_by: Card }
+      - { id: 2, date: "2026-12-03", description: Train ticket, amount: 18.50, category: Travel, paid_by: Card }
+      - { id: 3, date: "2026-12-05", description: Electricity bill, amount: 74.00, category: Bills, paid_by: Bank transfer }
+
+queries:
+  recent_expenses:
+    description: The last 20 expenses, newest first
+    sql: SELECT date, description, amount, category FROM expenses ORDER BY date DESC LIMIT 20
+    view: table
+
+  total_spent:
+    description: Everything spent so far, added up
+    sql: SELECT SUM(amount) AS total, COUNT(*) AS expenses FROM expenses
+    view: table
