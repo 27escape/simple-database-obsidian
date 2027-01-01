@@ -39,6 +39,7 @@ tables:
         type: text
         label: Notes
         max_length: 500
+        multiline: true
     rows:
       - { id: 1, name: Alex Example, category: Friend, phone: "01632 960123", email: alex@example.com, birthday: "1985-04-12" }
       - { id: 2, name: Sam Sample, category: Work, phone: "01632 960456", email: sam@example.com, notes: Met at the spring conference }

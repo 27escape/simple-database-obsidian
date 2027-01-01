@@ -150,11 +150,10 @@ test('Edit schema from a block', async () => {
 test('New database creates the file and refuses a taken or bad name', async () => {
   const { app, p } = await start();
   const C = load(['sdbCreateDatabase']).sdbCreateDatabase;
-  assert.deepEqual(plain(await C(p, 'recipes')), { ok: true, path: 'Databases/recipes.sdb' });
+  assert.deepEqual(plain(await C(p, 'recipes', 'version: 1\n\ntables: {}\n')), { ok: true, path: 'Databases/recipes.sdb' });
   assert.equal(app.vault.text('Databases/recipes.sdb'), 'version: 1\n\ntables: {}\n');
   assert.deepEqual(plain(p.registry.list().map((d) => d.name)), ['library', 'recipes']);
   assert.equal((await C(p, 'library')).message, 'There is already a database called library');
   assert.equal((await C(p, 'my db')).message, "'my db' isn't a valid name: use letters, digits and _, starting with a letter");
   assert.ok(p.commands.some((c) => c.id === 'new-database' && c.name === 'New database'));
-  assert.ok(fs.readFileSync('src/commands.js', 'utf8').includes('(the file is <name>.sdb)'));
 });

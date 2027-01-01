@@ -3,10 +3,8 @@
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
 
-const SDB_NEW_DATABASE_TEXT = 'version: 1\n\ntables: {}\n';
-
-/** Create <folder>/<name>.sdb with version 1 and no tables (SPEC §10): { ok, path } or { ok: false, message }. */
-async function sdbCreateDatabase(plugin, name) {
+/** Create <folder>/<name>.sdb holding text, unless the name is taken: { ok, path } or { ok: false, message }. */
+async function sdbCreateDatabase(plugin, name, text) {
   const n = String(name === undefined || name === null ? '' : name).trim();
   if (!SDB_NAME_RE.test(n)) return { ok: false, message: sdbSchemaBadName(n) };
   plugin.registry.index();
@@ -20,54 +18,12 @@ async function sdbCreateDatabase(plugin, name) {
     // The folder may exist already; creating the file below says if it can't be written.
   }
   try {
-    await vault.create(path, SDB_NEW_DATABASE_TEXT);
+    await vault.create(path, text);
   } catch (e) {
     return { ok: false, message: `${path} couldn't be created: ${e && e.message ? e.message : e}` };
   }
   plugin.registry.index();
   return { ok: true, path };
-}
-
-/** A small modal asking for a name. onSubmit(name) returns a message to show, or null to close. */
-class SdbNameModal extends Modal {
-  constructor(app, title, label, onSubmit) {
-    super(app);
-    this.title = title;
-    this.label = label;
-    this.onSubmit = onSubmit;
-  }
-
-  onOpen() {
-    this.modalEl.addClass('sdb-modal');
-    this.titleEl.setText(this.title);
-    const field = this.contentEl.createDiv({ cls: 'sdb-field' });
-    field.createEl('label', { text: this.label });
-    const input = field.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
-    const error = this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
-    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
-    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });
-    const submit = async () => {
-      if (create.disabled) return;
-      create.disabled = true;
-      const message = await this.onSubmit(input.value);
-      create.disabled = false;
-      if (message) error.setText(message);
-      else this.close();
-    };
-    create.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !sdbComposing(e)) {
-        e.preventDefault();
-        submit();
-      }
-    });
-    input.focus();
-  }
-
-  onClose() {
-    this.contentEl.empty();
-  }
 }
 
 /** The sdb block for a saved query ({ query }) or a whole table ({ table }), with its fences. */
@@ -200,13 +156,7 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'new-database',
     name: 'New database',
-    callback: () => new SdbNameModal(plugin.app, 'New database', 'Name, such as recipes (the file is <name>.sdb)', async (name) => {
-      const r = await sdbCreateDatabase(plugin, name);
-      if (!r.ok) return r.message;
-      new Notice(`Created ${r.path}`);
-      plugin.openSchema(String(name).trim());
-      return null;
-    }).open(),
+    callback: () => new SdbNewDatabaseModal(plugin).open(),
   });
   sdbAdvancedCommand(plugin, {
     id: 'edit-schema',

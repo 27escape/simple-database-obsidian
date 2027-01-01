@@ -44,10 +44,10 @@ function sdbSlug(label, fallback) {
   return /^[0-9]/.test(s) ? `n_${s}` : s;
 }
 
-/** A new column's name in the file: never a word the query language uses, nor one of taken (ignoring case). */
-function sdbColumnName(label, taken) {
+/** A new column's (or table's) name in the file: never a word the query language uses, nor one of taken (ignoring case). */
+function sdbColumnName(label, taken, fallback = 'column') {
   const used = new Set(taken.map((n) => n.toLowerCase()));
-  const base = sdbSlug(label, 'column');
+  const base = sdbSlug(label, fallback);
   let name = base;
   for (let n = 2; used.has(name) || SDB_QUERY_KEYWORDS.has(name.toUpperCase()); n++) name = `${base}_${n}`;
   return name;

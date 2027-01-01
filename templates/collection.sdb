@@ -44,6 +44,7 @@ tables:
         type: text
         label: Notes
         max_length: 500
+        multiline: true
     rows:
       - { id: 1, name: Penny Red stamp, year: 1854, condition: Fair, price_paid: 4.00, value_now: 6.00 }
       - { id: 2, name: The Planets (LP), maker: Gustav Holst, year: 1971, condition: Good, price_paid: 8.50 }

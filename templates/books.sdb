@@ -39,6 +39,7 @@ tables:
         type: text
         label: Notes
         max_length: 1000
+        multiline: true
     rows:
       - { id: 1, title: Pride and Prejudice, author: Jane Austen, genre: [Fiction], status: Read, finished: "2026-08-14", rating: 5 }
       - { id: 2, title: The War of the Worlds, author: H. G. Wells, genre: [Fiction, Sci-fi], status: Reading }

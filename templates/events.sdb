@@ -37,6 +37,7 @@ tables:
         type: text
         label: Notes
         max_length: 1000
+        multiline: true
     rows:
       - { id: 1, event: Dentist, kind: Appointment, starts: "2027-01-20 09:30", place: High Street, booked: true }
       - { id: 2, event: Weekend in York, kind: Trip, starts: "2027-04-09 10:00", ends: "2027-04-11 18:00", place: York, booked: false }

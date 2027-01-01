@@ -42,6 +42,7 @@ tables:
         type: text
         label: Notes
         max_length: 500
+        multiline: true
     rows:
       - { id: 1, title: Metropolis, kind: Film, year: 1927, where_to_watch: DVD, status: Watched, rating: 4 }
       - { id: 2, title: The General, kind: Film, year: 1926, status: Want to watch }

@@ -8497,10 +8497,10 @@ function sdbSlug(label, fallback) {
   return /^[0-9]/.test(s) ? `n_${s}` : s;
 }
 
-/** A new column's name in the file: never a word the query language uses, nor one of taken (ignoring case). */
-function sdbColumnName(label, taken) {
+/** A new column's (or table's) name in the file: never a word the query language uses, nor one of taken (ignoring case). */
+function sdbColumnName(label, taken, fallback = 'column') {
   const used = new Set(taken.map((n) => n.toLowerCase()));
-  const base = sdbSlug(label, 'column');
+  const base = sdbSlug(label, fallback);
   let name = base;
   for (let n = 2; used.has(name) || SDB_QUERY_KEYWORDS.has(name.toUpperCase()); n++) name = `${base}_${n}`;
   return name;
@@ -8815,6 +8815,118 @@ function sdbCsvSameOutcome(a, b) {
   if (!a || !b || !a.ok || !b.ok || a.valid !== b.valid || !!a.limit !== !!b.limit) return false;
   const ok = (x) => x.rows.filter((r) => r.ok).map((r) => `${r.line}:${r.key}`).join(',');
   return ok(a) === ok(b);
+}
+/* @src src/core/templates-data.js */
+// Generated from templates/ by node tools/make-templates.mjs; never edit it here.
+// The starter databases New database offers (SPEC §14.2): { id, title, description, text }.
+
+const SDB_TEMPLATES = [
+  {"id":"contacts","title":"Contacts","description":"People you know, with phone, email, address and birthday.","text":"version: 1\n\ndefault_table: people\n\ntables:\n  people:\n    label: People\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      name:\n        type: text\n        label: Name\n        max_length: 100\n        required: true\n      category:\n        type: choice\n        label: Group\n        options: [Family, Friend, Work, Other]\n      phone:\n        type: text\n        label: Phone\n        max_length: 30\n      email:\n        type: text\n        label: Email\n        max_length: 120\n        patterns:\n          - email\n      address:\n        type: text\n        label: Address\n        max_length: 200\n      birthday:\n        type: date\n        label: Birthday\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, name: Alex Example, category: Friend, phone: \"01632 960123\", email: alex@example.com, birthday: \"1985-04-12\" }\n      - { id: 2, name: Sam Sample, category: Work, phone: \"01632 960456\", email: sam@example.com, notes: Met at the spring conference }\n\nqueries:\n  phone_list:\n    description: Everyone with a phone number, by name\n    sql: SELECT name, phone, email FROM people WHERE phone IS NOT NULL ORDER BY name\n    view: table\n"},
+  {"id":"tasks","title":"Tasks","description":"Things to do, with a project, due date, priority and status.","text":"version: 1\n\ndefault_table: tasks\n\ntables:\n  tasks:\n    label: Tasks\n    next_id: 4\n    fields:\n      id:\n        type: autoindex\n      task:\n        type: text\n        label: Task\n        max_length: 150\n        required: true\n      project:\n        type: text\n        label: Project\n        max_length: 80\n      due:\n        type: date\n        label: Due\n      priority:\n        type: choice\n        label: Priority\n        options: [High, Medium, Low]\n        default: Medium\n      status:\n        type: choice\n        label: Status\n        options: [To do, Doing, Done]\n        default: To do\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, task: Book the boiler service, project: House, due: \"2027-01-15\", priority: High, status: To do }\n      - { id: 2, task: Sort holiday photos, project: Family, priority: Low, status: Doing }\n      - { id: 3, task: Renew library card, due: \"2026-12-20\", priority: Medium, status: Done }\n\nqueries:\n  open_tasks:\n    description: Tasks not done yet, by due date\n    sql: SELECT task, project, due, priority, status FROM tasks WHERE status != 'Done' ORDER BY due\n    view: table\n"},
+  {"id":"books","title":"Books","description":"Books you own, are reading or want to read, with ratings.","text":"version: 1\n\ndefault_table: books\n\ntables:\n  books:\n    label: Books\n    next_id: 4\n    fields:\n      id:\n        type: autoindex\n      title:\n        type: text\n        label: Title\n        max_length: 150\n        required: true\n      author:\n        type: text\n        label: Author\n        max_length: 100\n      genre:\n        type: tags\n        label: Genre\n        options: [Fiction, Non-fiction, Sci-fi, Fantasy, Crime, Biography]\n      status:\n        type: choice\n        label: Status\n        options: [Want to read, Reading, Read]\n        default: Want to read\n      finished:\n        type: date\n        label: Finished\n      rating:\n        type: number\n        label: Rating (1-5)\n        min: 1\n        max: 5\n      notes:\n        type: text\n        label: Notes\n        max_length: 1000\n        multiline: true\n    rows:\n      - { id: 1, title: Pride and Prejudice, author: Jane Austen, genre: [Fiction], status: Read, finished: \"2026-08-14\", rating: 5 }\n      - { id: 2, title: The War of the Worlds, author: H. G. Wells, genre: [Fiction, Sci-fi], status: Reading }\n      - { id: 3, title: The Moonstone, author: Wilkie Collins, genre: [Crime], status: Want to read }\n\nqueries:\n  to_read:\n    description: Books you want to read\n    sql: SELECT title, author, genre FROM books WHERE status = 'Want to read' ORDER BY title\n    view: list\n"},
+  {"id":"films_and_tv","title":"Films and TV","description":"Films and series to watch or already seen, and where to watch them.","text":"version: 1\n\ndefault_table: titles\n\ntables:\n  titles:\n    label: Films and TV\n    next_id: 4\n    fields:\n      id:\n        type: autoindex\n      title:\n        type: text\n        label: Title\n        max_length: 150\n        required: true\n      kind:\n        type: choice\n        label: Type\n        options: [Film, TV series]\n        default: Film\n      year:\n        type: number\n        label: Year\n        min: 1880\n        max: 2100\n      where_to_watch:\n        type: text\n        label: Where to watch\n        max_length: 60\n      status:\n        type: choice\n        label: Status\n        options: [Want to watch, Watching, Watched]\n        default: Want to watch\n      rating:\n        type: number\n        label: Rating (1-5)\n        min: 1\n        max: 5\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, title: Metropolis, kind: Film, year: 1927, where_to_watch: DVD, status: Watched, rating: 4 }\n      - { id: 2, title: The General, kind: Film, year: 1926, status: Want to watch }\n      - { id: 3, title: Doctor Who, kind: TV series, year: 1963, status: Watching }\n\nqueries:\n  to_watch:\n    description: Films and series still to watch\n    sql: SELECT title, kind, year, where_to_watch FROM titles WHERE status = 'Want to watch' ORDER BY title\n    view: list\n"},
+  {"id":"recipes","title":"Recipes","description":"Recipes with cooking time, main ingredients, a photo and a link to the full recipe note.","text":"version: 1\n\ndefault_table: recipes\n\ntables:\n  recipes:\n    label: Recipes\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      name:\n        type: text\n        label: Recipe\n        max_length: 120\n        required: true\n      meal:\n        type: choice\n        label: Meal\n        options: [Breakfast, Lunch, Dinner, Dessert, Snack]\n      minutes:\n        type: number\n        label: Time (minutes)\n        min: 1\n        max: 2880\n      serves:\n        type: number\n        label: Serves\n        min: 1\n        max: 100\n      ingredients:\n        type: text\n        label: Main ingredients\n        max_length: 500\n      recipe_note:\n        type: link\n        label: Recipe note\n      photo:\n        type: image\n        label: Photo\n    rows:\n      - { id: 1, name: Tomato soup, meal: Lunch, minutes: 35, serves: 4, ingredients: \"1 kg tomatoes, 1 onion, 2 garlic cloves, 500 ml stock\" }\n      - { id: 2, name: Pancakes, meal: Breakfast, minutes: 20, serves: 2, ingredients: \"100 g plain flour, 2 eggs, 300 ml milk\" }\n\nqueries:\n  quick_meals:\n    description: Recipes that take 30 minutes or less\n    sql: SELECT name, meal, minutes, serves FROM recipes WHERE minutes <= 30 ORDER BY minutes\n    view: cards\n"},
+  {"id":"home_inventory","title":"Home inventory","description":"What you own, where it is and what it cost. Handy for insurance and warranties.","text":"version: 1\n\ndefault_table: items\n\ntables:\n  items:\n    label: Items\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      item:\n        type: text\n        label: Item\n        max_length: 120\n        required: true\n      room:\n        type: text\n        label: Room\n        max_length: 60\n      bought:\n        type: date\n        label: Bought\n      price:\n        type: float\n        label: Price\n        min: 0\n        decimals: 2\n      serial_number:\n        type: text\n        label: Serial number\n        max_length: 80\n      warranty_until:\n        type: date\n        label: Warranty until\n      photo:\n        type: image\n        label: Photo\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, item: Washing machine, room: Kitchen, bought: \"2025-03-02\", price: 429.00, serial_number: EXAMPLE-001, warranty_until: \"2027-03-02\" }\n      - { id: 2, item: Desk lamp, room: Study, bought: \"2024-11-18\", price: 24.99 }\n\nqueries:\n  under_warranty:\n    description: Items still under warranty, soonest to run out first\n    sql: SELECT item, room, warranty_until FROM items WHERE warranty_until >= today ORDER BY warranty_until\n    view: table\n\n  total_value:\n    description: What everything cost, for insurance\n    sql: SELECT SUM(price) AS total, COUNT(*) AS items FROM items\n    view: table\n"},
+  {"id":"expenses","title":"Expenses","description":"What you spent, when and on what.","text":"version: 1\n\ndefault_table: expenses\n\ntables:\n  expenses:\n    label: Expenses\n    next_id: 4\n    fields:\n      id:\n        type: autoindex\n      date:\n        type: date\n        label: Date\n        required: true\n        default: today\n      description:\n        type: text\n        label: Description\n        max_length: 120\n        required: true\n      amount:\n        type: float\n        label: Amount\n        min: 0\n        decimals: 2\n        required: true\n      category:\n        type: choice\n        label: Category\n        options: [Food, Home, Travel, Bills, Health, Fun, Other]\n      paid_by:\n        type: choice\n        label: Paid by\n        options: [Card, Cash, Bank transfer, Other]\n    rows:\n      - { id: 1, date: \"2026-12-01\", description: Weekly shop, amount: 62.40, category: Food, paid_by: Card }\n      - { id: 2, date: \"2026-12-03\", description: Train ticket, amount: 18.50, category: Travel, paid_by: Card }\n      - { id: 3, date: \"2026-12-05\", description: Electricity bill, amount: 74.00, category: Bills, paid_by: Bank transfer }\n\nqueries:\n  recent_expenses:\n    description: The last 20 expenses, newest first\n    sql: SELECT date, description, amount, category FROM expenses ORDER BY date DESC LIMIT 20\n    view: table\n\n  total_spent:\n    description: Everything spent so far, added up\n    sql: SELECT SUM(amount) AS total, COUNT(*) AS expenses FROM expenses\n    view: table\n"},
+  {"id":"collection","title":"Collection","description":"Any collection: records, coins, stamps, wine, cards or models.","text":"version: 1\n\ndefault_table: items\n\ntables:\n  items:\n    label: Collection\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      name:\n        type: text\n        label: Name\n        max_length: 120\n        required: true\n      maker:\n        type: text\n        label: Artist or maker\n        max_length: 100\n      year:\n        type: number\n        label: Year\n        min: 1\n        max: 2100\n      condition:\n        type: choice\n        label: Condition\n        options: [Mint, Good, Fair, Poor]\n      price_paid:\n        type: float\n        label: Price paid\n        min: 0\n        decimals: 2\n      value_now:\n        type: float\n        label: Value now\n        min: 0\n        decimals: 2\n      photo:\n        type: image\n        label: Photo\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, name: Penny Red stamp, year: 1854, condition: Fair, price_paid: 4.00, value_now: 6.00 }\n      - { id: 2, name: The Planets (LP), maker: Gustav Holst, year: 1971, condition: Good, price_paid: 8.50 }\n\nqueries:\n  by_maker:\n    description: The whole collection, by artist or maker\n    sql: SELECT name, maker, year, condition FROM items ORDER BY maker, name\n    view: cards\n\n  collection_value:\n    description: What was paid and what it is worth now\n    sql: SELECT SUM(price_paid) AS paid, SUM(value_now) AS worth_now FROM items\n    view: table\n"},
+  {"id":"events","title":"Events and trips","description":"Appointments, outings, parties and travel plans.","text":"version: 1\n\ndefault_table: events\n\ntables:\n  events:\n    label: Events\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      event:\n        type: text\n        label: Event\n        max_length: 120\n        required: true\n      kind:\n        type: choice\n        label: Type\n        options: [Appointment, Trip, Party, Meeting, Other]\n      starts:\n        type: datetime\n        label: Starts\n        required: true\n      ends:\n        type: datetime\n        label: Ends\n      place:\n        type: text\n        label: Place\n        max_length: 150\n      booked:\n        type: boolean\n        label: Booked\n        default: false\n      notes:\n        type: text\n        label: Notes\n        max_length: 1000\n        multiline: true\n    rows:\n      - { id: 1, event: Dentist, kind: Appointment, starts: \"2027-01-20 09:30\", place: High Street, booked: true }\n      - { id: 2, event: Weekend in York, kind: Trip, starts: \"2027-04-09 10:00\", ends: \"2027-04-11 18:00\", place: York, booked: false }\n\nqueries:\n  coming_up:\n    description: Events still to come, soonest first\n    sql: SELECT event, kind, starts, place, booked FROM events WHERE starts >= now ORDER BY starts\n    view: table\n"},
+  {"id":"vehicle_log","title":"Vehicle log","description":"Services, repairs, tests and fuel for your car, van or bike.","text":"version: 1\n\ndefault_table: entries\n\ntables:\n  entries:\n    label: Entries\n    next_id: 3\n    fields:\n      id:\n        type: autoindex\n      date:\n        type: date\n        label: Date\n        required: true\n        default: today\n      vehicle:\n        type: text\n        label: Vehicle\n        max_length: 60\n        required: true\n      work:\n        type: choice\n        label: Type\n        options: [Service, Repair, Inspection, Tyres, Fuel, Insurance, Other]\n        required: true\n      mileage:\n        type: number\n        label: Mileage\n        min: 0\n        max: 2000000\n      cost:\n        type: float\n        label: Cost\n        min: 0\n        decimals: 2\n      next_due:\n        type: date\n        label: Next due\n      notes:\n        type: text\n        label: Notes\n        max_length: 500\n        multiline: true\n    rows:\n      - { id: 1, date: \"2026-06-10\", vehicle: Family car, work: Service, mileage: 48210, cost: 185.00, next_due: \"2027-06-10\" }\n      - { id: 2, date: \"2026-09-02\", vehicle: Family car, work: Inspection, mileage: 50120, cost: 45.00, next_due: \"2027-09-02\" }\n\nqueries:\n  due_next:\n    description: What is due next, soonest first\n    sql: SELECT vehicle, work, next_due FROM entries WHERE next_due >= today ORDER BY next_due\n    view: table\n\n  total_cost:\n    description: Everything spent on your vehicles\n    sql: SELECT SUM(cost) AS total FROM entries\n    view: table\n"},
+];
+/* @src src/core/new-database.js */
+// The text of a new database file (SPEC §14.2): from a template, or blank. Pure; the dialog is src/ui/new-database.js.
+
+/**
+ * The file name (without .sdb) for a database called label, or null when it has no letter. Only a name with none of
+ * a to z or 0 to 9 in it, such as 日本, becomes "database", numbered past the names in taken (a Map or Set).
+ */
+function sdbFileName(label, taken) {
+  if (!/\p{L}/u.test(String(label))) return null;
+  const slug = sdbSlug(label, null);
+  if (slug) return slug;
+  let name = 'database';
+  for (let n = 2; taken && taken.has(name); n++) name = `database_${n}`;
+  return name;
+}
+
+/** A template's file text with its table called label; without examples, no rows and ids from 1. */
+function sdbTemplateText(template, { label, examples }) {
+  const db = sdbLoadDatabase(template.text, template.id, `${template.id}.sdb`);
+  const table = [...db.tables.values()][0];
+  table.label = label;
+  if (!examples) {
+    table.rows = [];
+    table.nextId = 1;
+  }
+  return sdbSerialize(db);
+}
+
+/** A file with one table called label: a hidden id, then columns ([{ name, label, type, options? }]), and no rows. */
+function sdbTableText(label, columns) {
+  const name = sdbColumnName(label, [], 'table');
+  const db = sdbLoadDatabase(`version: 1\n\ndefault_table: ${name}\n\ntables:\n  ${name}:\n    fields:\n      id: { type: autoindex }\n    rows: []\n`, name, `${name}.sdb`);
+  db.tables.get(name).label = label;
+  sdbApplySchemaOps(db, columns.map((c) => ({
+    op: 'addField', table: name, field: { name: c.name, type: c.type, label: c.label, options: c.options || {} },
+  })), {});
+  return sdbSerialize(db);
+}
+
+/** A blank database: one table called label with a text column, Name. */
+function sdbBlankText(label) {
+  return sdbTableText(label, [{ name: 'name', label: 'Name', type: 'text' }]);
+}
+
+// The narrowest type every cell of a CSV column fits, tried in this order. Long numbers, and ones with leading zeros
+// such as 007, stay text, because a number would change them.
+const SDB_CSV_GUESSES = [
+  ['number', (s) => /^(0|-?[1-9]\d*)$/.test(s) && Number.isSafeInteger(Number(s))],
+  ['float', (s) => /^-?(0|[1-9]\d*)(\.\d+)?$/.test(s) && s.replace(/\D/g, '').replace(/^0+/, '').length <= 15],
+  ['date', (s) => sdbFieldTypes.date.check(s, { options: {} }).ok],
+  ['boolean', (s) => /^(true|false|yes|no)$/i.test(s)],
+];
+
+/** The columns of a CSV file (rows, its headings first): [{ label, type, options? }]. */
+function sdbGuessColumns(rows) {
+  const cell = (row, i) => String(row[i] === undefined ? '' : row[i]).trim();
+  let width = 0;
+  for (const row of rows) for (let i = width; i < row.length; i++) if (cell(row, i) !== '') width = i + 1;
+  const used = new Set();
+  const out = [];
+  for (let i = 0; i < width; i++) {
+    const heading = cell(rows[0], i).replace(/\s+/g, ' ') || `Column ${i + 1}`;
+    let label = heading;
+    for (let n = 2; used.has(label.toLowerCase()); n++) label = `${heading} ${n}`;
+    used.add(label.toLowerCase());
+    const cells = rows.slice(1).map((row) => cell(row, i)).filter((s) => s !== '');
+    const guess = cells.length ? SDB_CSV_GUESSES.find(([, fits]) => cells.every(fits)) : null;
+    const column = { label, type: guess ? guess[0] : 'text' };
+    if (!guess && cells.some((s) => s.includes('\n'))) column.options = { multiline: true };
+    out.push(column);
+  }
+  return out;
+}
+
+/** A new database from a CSV file's rows, its headings first: { ok, text, columns, count } or { ok: false, message }. */
+function sdbDatabaseFromCsv(label, rows, now) {
+  const fail = (message) => ({ ok: false, message });
+  if (rows.length === 0) return fail('This file is empty');
+  const columns = sdbGuessColumns(rows);
+  if (columns.length === 0) return fail('This file is empty');
+  if (columns.length === 1 && columns[0].label.includes(';')) return fail("This file seems to use semicolons between its columns, which Simple DB doesn't read");
+  if (columns.length > SDB_MAX_FIELDS - 1) return fail(`This file has ${columns.length} columns; a database can have ${SDB_MAX_FIELDS - 1}`);
+  const count = rows.length - 1;
+  if (count > SDB_MAX_ROWS) return fail(`This file has ${count} rows; a database can have ${SDB_MAX_ROWS}`);
+  const taken = ['id'];
+  for (const c of columns) {
+    c.name = sdbColumnName(c.label, taken);
+    taken.push(c.name);
+  }
+  const db = sdbLoadDatabase(sdbTableText(label, columns), 'csv', 'csv.sdb');
+  const r = sdbCsvImportInto(db, db.defaultTable, [columns.map((c) => c.name), ...rows.slice(1)], now);
+  if (!r.ok) return fail(r.message);
+  const bad = r.rows.find((x) => !x.ok);
+  if (bad) return fail(`Row ${bad.line}: ${bad.errors.join('; ')}`);
+  return { ok: true, text: sdbSerialize(db), columns, count };
 }
 /* @src src/query/lexer.js */
 // Query lexer (DESIGN §7.1): SQL text to tokens, each with its offset so errors can name a line and column.
@@ -12970,15 +13082,36 @@ class SdbCsvImportModal extends Modal {
   }
 }
 
+/** The vault's .csv files, newest first: their paths. */
+function sdbCsvFiles(plugin) {
+  const mtime = (f) => (f.stat && f.stat.mtime) || 0;
+  return plugin.app.vault.getFiles().filter((f) => f.extension.toLowerCase() === 'csv')
+    .sort((a, b) => mtime(b) - mtime(a) || sdbCompareCodePoints(a.path, b.path)).map((f) => f.path);
+}
+
+/** A CSV file's rows, its headings first: { ok, file, rows } or { ok: false, message }. */
+async function sdbReadCsvFile(plugin, path) {
+  const fail = (message) => ({ ok: false, message });
+  const file = plugin.app.vault.getAbstractFileByPath(path);
+  if (!file) return fail(`${path} no longer exists`);
+  if (file.stat && file.stat.size > SDB_CSV_MAX_BYTES) return fail(`${file.name} is over 5 MB`);
+  let text;
+  try {
+    text = await plugin.app.vault.read(file);
+  } catch (e) {
+    return fail(`${file.name} couldn't be read: ${e && e.message ? e.message : e}`);
+  }
+  if (text.length > SDB_CSV_MAX_BYTES) return fail(`${file.name} is over 5 MB`);
+  const parsed = sdbParseCsv(text);
+  return parsed.ok ? { ok: true, file, rows: parsed.rows } : fail(parsed.message);
+}
+
 /** Import CSV into table: a .csv (newest first), then a database, then a table, then the preview. */
 function sdbImportCsvCommand(plugin) {
-  const files = plugin.app.vault.getFiles().filter((f) => f.extension === 'csv');
-  const mtime = (f) => (f.stat && f.stat.mtime) || 0;
-  files.sort((a, b) => mtime(b) - mtime(a) || sdbCompareCodePoints(a.path, b.path));
   new SdbPickModal(plugin.app, {
     title: 'Import CSV into table',
     placeholder: 'CSV file',
-    items: files.map((f) => ({ label: f.path, value: f.path })),
+    items: sdbCsvFiles(plugin).map((path) => ({ label: path, value: path })),
     actions: { primary: (path) => sdbImportCsvFrom(plugin, path) },
     primaryHint: 'choose',
     empty: 'No CSV files in the vault',
@@ -12986,25 +13119,12 @@ function sdbImportCsvCommand(plugin) {
 }
 
 async function sdbImportCsvFrom(plugin, path) {
-  const file = plugin.app.vault.getAbstractFileByPath(path);
-  if (!file) {
-    new Notice(`${path} no longer exists`);
+  const read = await sdbReadCsvFile(plugin, path);
+  if (!read.ok) {
+    new Notice(read.message);
     return;
   }
-  if (file.stat && file.stat.size > SDB_CSV_MAX_BYTES) {
-    new Notice(`${file.name} is over 5 MB`);
-    return;
-  }
-  const text = await plugin.app.vault.read(file);
-  if (text.length > SDB_CSV_MAX_BYTES) {
-    new Notice(`${file.name} is over 5 MB`);
-    return;
-  }
-  const parsed = sdbParseCsv(text);
-  if (!parsed.ok) {
-    new Notice(parsed.message);
-    return;
-  }
+  const { file, rows } = read;
   sdbChooseDatabase(plugin, {
     title: `Import ${file.name} into`,
     primaryHint: 'choose',
@@ -13017,10 +13137,162 @@ async function sdbImportCsvFrom(plugin, path) {
         return;
       }
       sdbWithTable(plugin, dbName, { preferDefault: false }, (tableName) => {
-        new SdbCsvImportModal(plugin, { file, dbName, tableName, rows: parsed.rows }).open();
+        new SdbCsvImportModal(plugin, { file, dbName, tableName, rows }).open();
       });
     },
   });
+}
+/* @src src/ui/new-database.js */
+// New database (SPEC §14.2): pick a template, blank, or a CSV file, then see its columns, name it and create it. The
+// new database opens in its tab.
+
+class SdbNewDatabaseModal extends Modal {
+  constructor(plugin) {
+    super(plugin.app);
+    this.plugin = plugin;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('sdb-modal', 'sdb-new');
+    this.showPicker();
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+
+  /** Everything a database can start from. */
+  showPicker() {
+    this.titleEl.setText('New database');
+    const el = this.contentEl;
+    el.empty();
+    const list = el.createDiv({ cls: 'sdb-new-choices' });
+    const add = (title, detail, onPick) => {
+      const b = list.createEl('button', { cls: 'sdb-new-choice' });
+      b.createDiv({ cls: 'sdb-new-title', text: title });
+      b.createDiv({ cls: 'sdb-new-detail', text: detail });
+      b.addEventListener('click', onPick);
+    };
+    for (const t of SDB_TEMPLATES) {
+      const table = [...sdbLoadDatabase(t.text, t.id, `${t.id}.sdb`).tables.values()][0];
+      add(t.title, t.description, () => this.showDetails({
+        title: t.title,
+        name: t.title,
+        columns: table.fields.filter((f) => f.type !== 'autoindex'),
+        examples: true,
+        text: (label, examples) => ({ ok: true, text: sdbTemplateText(t, { label, examples }) }),
+      }));
+    }
+    add('Blank', 'One column, Name. Add the rest yourself.', () => this.showDetails({
+      title: 'Blank database',
+      name: '',
+      columns: [{ name: 'name', label: 'Name', type: 'text' }],
+      examples: false,
+      text: (label) => ({ ok: true, text: sdbBlankText(label) }),
+    }));
+    add('Start from a CSV file', 'A spreadsheet saved as CSV, somewhere in this vault.', () => this.showCsvFiles());
+  }
+
+  /** The CSV files in the vault, newest first. */
+  showCsvFiles() {
+    this.titleEl.setText('Start from a CSV file');
+    const el = this.contentEl;
+    el.empty();
+    const files = sdbCsvFiles(this.plugin);
+    if (files.length === 0) el.createEl('p', { text: 'There are no CSV files in this vault. Copy one in, then try again.' });
+    const list = el.createDiv({ cls: 'sdb-new-files' });
+    const error = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
+    for (const path of files) {
+      list.createEl('button', { cls: 'sdb-new-choice', text: path }).addEventListener('click', async () => {
+        const message = await this.showCsv(path);
+        if (message) error.setText(`${path}: ${message}`);
+      });
+    }
+    const bar = el.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Back' }).addEventListener('click', () => this.showPicker());
+  }
+
+  /** A CSV file's details, or the message saying why it can't be used. */
+  async showCsv(path) {
+    const read = await sdbReadCsvFile(this.plugin, path);
+    if (!read.ok) return read.message;
+    const made = sdbDatabaseFromCsv('csv', read.rows, new Date());
+    if (!made.ok) return made.message;
+    this.showDetails({
+      title: 'Start from a CSV file',
+      name: path.split('/').pop().replace(/\.csv$/i, '').replace(/_+/g, ' ').trim(),
+      columns: made.columns,
+      examples: false,
+      note: `${sdbCountWord(made.count, 'row')} from ${path}. The file itself stays as it is.`,
+      text: (label) => sdbDatabaseFromCsv(label, read.rows, new Date()),
+    });
+    return null;
+  }
+
+  /**
+   * The chosen start, to name and create. choice: { title, name (suggested), columns, examples (offer the example
+   * rows), note?, text(label, examples) → { ok, text } | { ok: false, message } }.
+   */
+  showDetails(choice) {
+    this.titleEl.setText(choice.title);
+    const el = this.contentEl;
+    el.empty();
+    const columns = el.createDiv({ cls: 'sdb-new-columns' });
+    for (const c of choice.columns) columns.createDiv({ cls: 'sdb-new-column', text: `${sdbColumnLabel(c)}: ${sdbTypeLabel(c)}` });
+    if (choice.note) el.createEl('p', { cls: 'sdb-muted', text: choice.note });
+    const form = el.createDiv({ cls: 'sdb-form' });
+    const field = form.createDiv({ cls: 'sdb-field' });
+    const id = sdbNextId('sdb-new-name');
+    field.createEl('label', { text: 'Name', attr: { for: id } });
+    const main = field.createDiv({ cls: 'sdb-field-main' });
+    const input = main.createEl('input', { cls: 'sdb-input', type: 'text', attr: { id, placeholder: 'Such as My books' } });
+    input.value = choice.name;
+    const file = main.createDiv({ cls: 'sdb-new-file' });
+    const fileName = () => sdbFileName(input.value.trim(), this.plugin.registry.names);
+    const showFile = () => {
+      const name = fileName();
+      file.setText(name ? `Saved as ${name}.sdb` : '');
+    };
+    input.addEventListener('input', showFile);
+    showFile();
+    let examples = null;
+    if (choice.examples) {
+      const label = form.createEl('label', { cls: 'sdb-new-examples' });
+      examples = label.createEl('input', { cls: 'sdb-check', type: 'checkbox' });
+      examples.checked = true;
+      label.createSpan({ text: ' Include the example rows' });
+    }
+    const error = el.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
+    const bar = el.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Back' }).addEventListener('click', () => this.showPicker());
+    const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });
+    const submit = async () => {
+      if (create.disabled) return;
+      const name = fileName();
+      if (!name) {
+        error.setText('Use at least one letter');
+        return;
+      }
+      create.disabled = true;
+      const made = choice.text(input.value.trim(), !!examples && examples.checked);
+      const r = made.ok ? await sdbCreateDatabase(this.plugin, name, made.text) : made;
+      create.disabled = false;
+      if (!r.ok) {
+        error.setText(r.message);
+        return;
+      }
+      this.close();
+      await sdbOpenDatabase(this.plugin, name);
+    };
+    create.addEventListener('click', submit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || sdbComposing(e)) return;
+      e.preventDefault();
+      submit();
+    });
+    input.focus();
+    input.select();
+  }
 }
 /* @src src/settings.js */
 // Settings (SPEC §10): the defaults, loading saved settings safely, and checking values typed in the settings tab
@@ -13696,10 +13968,8 @@ async function sdbExportBlock(plugin, block) {
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
 
-const SDB_NEW_DATABASE_TEXT = 'version: 1\n\ntables: {}\n';
-
-/** Create <folder>/<name>.sdb with version 1 and no tables (SPEC §10): { ok, path } or { ok: false, message }. */
-async function sdbCreateDatabase(plugin, name) {
+/** Create <folder>/<name>.sdb holding text, unless the name is taken: { ok, path } or { ok: false, message }. */
+async function sdbCreateDatabase(plugin, name, text) {
   const n = String(name === undefined || name === null ? '' : name).trim();
   if (!SDB_NAME_RE.test(n)) return { ok: false, message: sdbSchemaBadName(n) };
   plugin.registry.index();
@@ -13713,54 +13983,12 @@ async function sdbCreateDatabase(plugin, name) {
     // The folder may exist already; creating the file below says if it can't be written.
   }
   try {
-    await vault.create(path, SDB_NEW_DATABASE_TEXT);
+    await vault.create(path, text);
   } catch (e) {
     return { ok: false, message: `${path} couldn't be created: ${e && e.message ? e.message : e}` };
   }
   plugin.registry.index();
   return { ok: true, path };
-}
-
-/** A small modal asking for a name. onSubmit(name) returns a message to show, or null to close. */
-class SdbNameModal extends Modal {
-  constructor(app, title, label, onSubmit) {
-    super(app);
-    this.title = title;
-    this.label = label;
-    this.onSubmit = onSubmit;
-  }
-
-  onOpen() {
-    this.modalEl.addClass('sdb-modal');
-    this.titleEl.setText(this.title);
-    const field = this.contentEl.createDiv({ cls: 'sdb-field' });
-    field.createEl('label', { text: this.label });
-    const input = field.createEl('input', { cls: 'sdb-input', attr: { type: 'text' } });
-    const error = this.contentEl.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
-    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
-    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
-    const create = bar.createEl('button', { cls: 'mod-cta', text: 'Create' });
-    const submit = async () => {
-      if (create.disabled) return;
-      create.disabled = true;
-      const message = await this.onSubmit(input.value);
-      create.disabled = false;
-      if (message) error.setText(message);
-      else this.close();
-    };
-    create.addEventListener('click', submit);
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !sdbComposing(e)) {
-        e.preventDefault();
-        submit();
-      }
-    });
-    input.focus();
-  }
-
-  onClose() {
-    this.contentEl.empty();
-  }
 }
 
 /** The sdb block for a saved query ({ query }) or a whole table ({ table }), with its fences. */
@@ -13893,13 +14121,7 @@ function sdbRegisterCommands(plugin) {
   plugin.addCommand({
     id: 'new-database',
     name: 'New database',
-    callback: () => new SdbNameModal(plugin.app, 'New database', 'Name, such as recipes (the file is <name>.sdb)', async (name) => {
-      const r = await sdbCreateDatabase(plugin, name);
-      if (!r.ok) return r.message;
-      new Notice(`Created ${r.path}`);
-      plugin.openSchema(String(name).trim());
-      return null;
-    }).open(),
+    callback: () => new SdbNewDatabaseModal(plugin).open(),
   });
   sdbAdvancedCommand(plugin, {
     id: 'edit-schema',

@@ -62,6 +62,7 @@ export class FakeElement extends FakeNode {
     this.validity = { badInput: false };
   }
 
+  select() { this.selected = true; }
   focus() {
     fakeDocument.activeElement = this;
   }

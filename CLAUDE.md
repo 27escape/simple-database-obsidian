@@ -20,6 +20,7 @@ in `tools/files.json`. Same conventions as Kevin's Threat Modelling, Neon Work a
 - `node tools/check.mjs`: no eval, shell, notifications or HTML strings in the build; network use and vault writes
   only in the files it allows; every src file listed; file sizes.
 - `node tools/vendor-yaml.mjs` refreshes `src/vendor/yaml.js` (the YAML library, one vendored file; never edit it).
+- `node tools/make-templates.mjs` writes `src/core/templates-data.js` from `templates/`: run it after changing a template.
 - `tools/setup-repo.sh [--dry-run]` sets up git and GitHub once. `tools/release.sh [X.Y.Z] [--dry-run]` releases a
   version (needs `docs/release-notes/X.Y.Z.md`); GitHub Actions (`.github/workflows/release.yml`) drafts the release,
   which the script publishes.

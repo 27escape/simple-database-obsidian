@@ -1,0 +1,39 @@
+/* The simple path (SPEC §14): New database, the grid, the column menu and Insert into note. */
+
+/* New database: the templates to choose from, then the name */
+.sdb-new-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
+  gap: var(--size-4-2);
+}
+button.sdb-new-choice {
+  display: block;
+  height: auto;
+  padding: var(--size-4-2) var(--size-4-3);
+  text-align: start;
+  white-space: normal;
+}
+.sdb-new-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+}
+.sdb-new-title {
+  font-weight: var(--font-semibold);
+}
+.sdb-new-detail,
+.sdb-new-file {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.sdb-new-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-1) var(--size-4-2);
+  margin: var(--size-4-2) 0 var(--size-4-4);
+}
+.sdb-new-column {
+  border: var(--border-width) solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 0 var(--size-4-2);
+}

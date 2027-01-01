@@ -35,6 +35,7 @@ tables:
         type: text
         label: Notes
         max_length: 500
+        multiline: true
     rows:
       - { id: 1, task: Book the boiler service, project: House, due: "2027-01-15", priority: High, status: To do }
       - { id: 2, task: Sort holiday photos, project: Family, priority: Low, status: Doing }
