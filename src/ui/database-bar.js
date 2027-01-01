@@ -1,5 +1,6 @@
 // The bar above a database in its tab (SPEC §14.3): a table chooser when there are several, search, the three ways to
-// show the rows, Add row where there is no empty last row to type in, and the ⋯ menu.
+// show the rows, Add row where there is no empty last row to type in, Insert into note,
+// and the ⋯ menu.
 
 const SDB_MODES = [['grid', 'Grid', 'table'], ['list', 'List', 'list'], ['cards', 'Cards', 'layout-grid']];
 
@@ -40,6 +41,11 @@ function sdbDrawDatabaseBar(parent, view, db) {
     if (mode === view.mode) b.addClass('is-active');
     b.addEventListener('click', () => view.show(mode));
   }
+  const insert = bar.createEl('button', { cls: 'sdb-insert', text: 'Insert into note' });
+  insert.addEventListener('click', async () => {
+    await view.flush();
+    new SdbInsertModal(plugin, { dbName: view.dbName, tableName: view.table, view: view.mode === 'grid' ? 'table' : view.mode }).open();
+  });
   const more = bar.createEl('button', { cls: 'sdb-more', text: '⋯', attr: { 'aria-label': 'More', title: 'More' } });
   more.addEventListener('click', (e) => sdbOpenDatabaseMenu(e, view, db));
   return { search };

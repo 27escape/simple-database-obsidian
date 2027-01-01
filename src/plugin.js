@@ -18,6 +18,7 @@ class SimpleDbPlugin extends Plugin {
       // After the registry's own handlers, so the index is already up to date.
       this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.followRename(f, oldPath)));
       this.registerEvent(this.app.vault.on('delete', () => this.followDelete()));
+      sdbFollowNotes(this);
       sdbSyncQuickEntry(this);
       this.register(this.registry.onChange(() => sdbSyncQuickEntry(this)));
       ready();
@@ -36,7 +37,7 @@ class SimpleDbPlugin extends Plugin {
 
   /**
    * Change settings, save them, and apply what changed (compared with the settings last applied): a new folder
-   * re-indexes and re-renders the databases that came or went; display settings re-render every block; the hidden
+   * re-indexes and re-renders the databases that came or went; display settings and Show advanced features re-render every block and tab; the hidden
    * list re-registers Add row commands.
    */
   async updateSettings(patch) {
@@ -51,7 +52,7 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       sdbSyncQuickEntry(this);
       for (const name of new Set(before.concat([...this.registry.names.keys()]))) this.registry.emit(name);
-    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
+    } else if (['showAdvanced', 'rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
       for (const name of this.registry.names.keys()) this.registry.emit(name);
     }
     if (JSON.stringify(old.hiddenQuickEntry) !== JSON.stringify(now.hiddenQuickEntry)) sdbSyncQuickEntry(this);

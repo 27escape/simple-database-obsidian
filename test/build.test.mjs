@@ -60,7 +60,7 @@ test('touch targets and focus rings', () => {
     return { selectors: sel.split(',').map((x) => x.trim()), body };
   });
   const sized = (selector) => rules.some((r) => r.selectors.includes(selector) && /min-height:\s*44px/.test(r.body));
-  for (const s of ['.sdb-edit-schema', '.sdb-export', '.sdb-validate', '.sdb-link-option', '.sdb-modal button', '.sdb-sortable', '.sdb-switch', '.sdb-ref-option']) {
+  for (const s of ['.sdb-more', '.sdb-validate', '.sdb-link-option', '.sdb-modal button', '.sdb-sortable', '.sdb-switch', '.sdb-ref-option']) {
     assert.ok(sized(`.is-mobile ${s}`), `.is-mobile ${s} has no 44px minimum`);
   }
   const ring = rules.find((r) => r.selectors.some((x) => x.includes(':focus-visible')) && /outline:/.test(r.body));

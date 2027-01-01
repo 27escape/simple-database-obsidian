@@ -53,6 +53,7 @@ button.sdb-new-choice {
 }
 .sdb-database-bar {
   flex: none;
+  flex-wrap: wrap;
 }
 .sdb-search {
   flex: 1 1 10em;
@@ -168,4 +169,30 @@ button.sdb-grid-menu {
 }
 .sdb-grid-foot > div {
   padding: var(--size-4-2);
+}
+
+/* Insert into note */
+.sdb-insert-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+.sdb-insert-filter:not(:empty) {
+  margin-bottom: var(--size-4-2);
+}
+.sdb-insert-filter > :not(.sdb-insert-op) {
+  flex: 1 1 10em;
+}
+.sdb-insert-count {
+  margin-top: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.sdb-insert-preview {
+  max-height: 16em;
+  overflow: auto;
+}
+.sdb-insert-text {
+  width: 100%;
+  font-family: var(--font-monospace);
 }

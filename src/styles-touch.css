@@ -13,8 +13,7 @@
 /* Touch targets of at least 44px. Icon-only and one-character buttons are 44px wide too. */
 .is-mobile .sdb-switch,
 .is-mobile .sdb-pager button,
-.is-mobile .sdb-edit-schema,
-.is-mobile .sdb-export,
+.is-mobile .sdb-more,
 .is-mobile .sdb-chip-remove,
 .is-mobile .sdb-row-menu button,
 .is-mobile .sdb-card-menu,

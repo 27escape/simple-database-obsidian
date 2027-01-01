@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus } from './load.mjs';
 
 const { SimpleDbPlugin } = load(['SimpleDbPlugin']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -46,6 +46,7 @@ test('a read-only database is not edited here', async () => {
 });
 test('a schema save re-renders a block showing the database', async () => {
   const { app, p } = await start();
+  await p.updateSettings({ showAdvanced: true });
   const el = fakeDocument.createElement('div');
   let block;
   p.processors.sdb('db: library\nsql: SELECT * FROM books\n', el, { sourcePath: 'n.md', getSectionInfo: () => null, addChild: (c) => { block = c; c.load(); } });
@@ -139,11 +140,13 @@ test('renaming a table lists notes whose blocks will break', async () => {
 
 test('Edit schema from a block', async () => {
   const { app, p } = await start();
+  await p.updateSettings({ showAdvanced: true });
   const el = fakeDocument.createElement('div');
   let block;
   p.processors.sdb('db: library\nsql: SELECT title FROM books\n', el, { sourcePath: 'n.md', getSectionInfo: () => null, addChild: (c) => { block = c; c.load(); } });
   await block.rendering;
-  click(find(el, 'button.sdb-edit-schema'));
+  click(find(el, 'button.sdb-more'));
+  menus[menus.length - 1].items.find((i) => i.title === 'Edit schema').click();
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(textOf(app.modals[app.modals.length - 1].titleEl), 'Schema of library.sdb');
 });

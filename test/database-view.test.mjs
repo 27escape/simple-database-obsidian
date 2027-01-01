@@ -160,7 +160,7 @@ test('the menu', async () => {
   await wait();
   assert.equal(app.modals[0].opts.tableName, 'books');
   await p.updateSettings({ showAdvanced: true });
-  await view.follow();
+  await wait();
   assert.deepEqual(more(view).map((i) => i.title), ['Import CSV', 'Export CSV', 'Edit schema']);
 });
 test('a read-only file says why, and shows its rows', async () => {

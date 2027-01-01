@@ -1,4 +1,4 @@
-// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Validate database, Insert query block,
+// Commands (SPEC §10, DESIGN §11): New database, Insert into note, Edit schema, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
@@ -157,6 +157,11 @@ function sdbRegisterCommands(plugin) {
     id: 'new-database',
     name: 'New database',
     callback: () => new SdbNewDatabaseModal(plugin).open(),
+  });
+  plugin.addCommand({
+    id: 'insert-into-note',
+    name: 'Insert into note',
+    editorCallback: (editor) => new SdbInsertModal(plugin, { editor }).open(),
   });
   sdbAdvancedCommand(plugin, {
     id: 'edit-schema',

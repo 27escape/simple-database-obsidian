@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, click, dispatch, notices } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, click, dispatch, notices, menus } from './load.mjs';
 
 const { SimpleDbPlugin, sdbExportTable, sdbParseCsv, sdbExportBlock } = load(['SimpleDbPlugin', 'sdbExportTable', 'sdbParseCsv', 'sdbExportBlock']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -28,6 +28,11 @@ async function block(body, settings = {}) {
   return { app, p, el, b };
 }
 
+const exportCsv = (el) => {
+  click(find(el, 'button.sdb-more'));
+  menus[menus.length - 1].items.find((i) => i.title === 'Export CSV').click();
+};
+
 test('export a table', async () => {
   const { app, p } = await plugin();
   const r = plain(await sdbExportTable(p, 'library', 'books'));
@@ -49,9 +54,7 @@ test('export from a block exports what is shown', async () => {
   await b.rendering;
   b.sortBy('year');
   await b.rendering;
-  const btn = find(el, 'button.sdb-export');
-  assert.equal(btn.getAttr('aria-label'), 'Export CSV');
-  click(btn);
+  exportCsv(el);
   await settle();
   assert.deepEqual(rowsOf(app.vault.text('Notes/n-library.csv')),
     [['title', 'year'], ['Normal People', '2018'], ['Guards! Guards!', '1989'], ['The Dispossessed', '1974'], ['A Wizard of Earthsea', '1968']]);
@@ -60,11 +63,11 @@ test('export from a block exports what is shown', async () => {
 
 test('fields and counts', async () => {
   let { app, el } = await block('db: library\nsql: SELECT title, year FROM books\nfields: [year]\n');
-  click(find(el, 'button.sdb-export'));
+  exportCsv(el);
   await settle();
   assert.deepEqual(rowsOf(app.vault.text('Notes/n-library.csv')).map((r) => r[0]), ['year', '1968', '1974', '1989', '2018']);
   ({ app, el } = await block('db: library\nsql: SELECT COUNT(*) FROM books\n'));
-  click(find(el, 'button.sdb-export'));
+  exportCsv(el);
   await settle();
   assert.deepEqual(rowsOf(app.vault.text('Notes/n-library.csv')), [['count'], ['4']]);
   assert.deepEqual(notices, ['Exported 1 row to Notes/n-library.csv']);
@@ -76,7 +79,7 @@ test('a note at the vault root exports to the root', async () => {
   let b;
   p.processors.sdb('db: library\nsql: SELECT title FROM books\n', el, { sourcePath: 'Top.md', getSectionInfo: () => null, addChild: (c) => { b = c; c.load(); } });
   await b.rendering;
-  click(find(el, 'button.sdb-export'));
+  exportCsv(el);
   await settle();
   assert.ok(app.vault.text('Top-library.csv'));
 });
@@ -106,13 +109,13 @@ test('command', async () => {
   assert.equal(rowsOf(app.vault.text('Databases/library-authors.csv')).length, 4);
 });
 
-test('Export CSV from Browse table writes next to the database', async () => {
+test('Export CSV from a database\u2019s tab writes next to the database', async () => {
   const { app, p } = await plugin();
   const el = fakeDocument.createElement('div');
   let b;
   p.processors.sdb('db: library\nsql: SELECT * FROM authors\n', el, { sourcePath: '', getSectionInfo: () => null, addChild: (c) => { b = c; c.load(); } });
   await b.rendering;
-  click(find(el, 'button.sdb-export'));
+  exportCsv(el);
   await settle();
   assert.equal(rowsOf(app.vault.text('Databases/library-authors.csv')).length, 4);
 });

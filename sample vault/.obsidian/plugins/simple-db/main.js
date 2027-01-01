@@ -6649,7 +6649,7 @@ ${end.comment}` : end.comment;
 })();
 /* @src src/imports.js */
 // Everything the plugin takes from Obsidian (provided by Obsidian at run time, nothing bundled).
-const { Plugin, TFile, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, FileView, PluginSettingTab, Setting, Scope } = require('obsidian');
+const { Plugin, TFile, Component, MarkdownRenderChild, MarkdownRenderer, Platform, setIcon, Modal, Menu, Notice, ItemView, FileView, MarkdownView, PluginSettingTab, Setting, Scope } = require('obsidian');
 /* @src src/core/model.js */
 // Core model constants and small helpers. Pure: no Obsidian API, no DOM.
 
@@ -10299,6 +10299,66 @@ function sdbYamlName(name) {
 /** The block text for every row of a table. */
 function sdbTableSource(dbName, tableName) {
   return `db: ${sdbYamlName(dbName)}\nsql: SELECT * FROM ${tableName}\n`;
+}
+/* @src src/core/insert-block.js */
+// The block that Insert into note writes (SPEC §14.5): which comparisons a column offers, and the query for what was
+// chosen. Names are written table.field, so a column named like a word of the query language still works. Pure.
+
+const SDB_FILTERS = {
+  text: [['is', 'is'], ['contains', 'contains']],
+  link: [['is', 'is'], ['contains', 'contains']],
+  number: [['is', 'is'], ['atLeast', 'is at least'], ['atMost', 'is at most']],
+  date: [['is', 'is'], ['atLeast', 'is on or after'], ['atMost', 'is on or before']],
+  boolean: [['yes', 'is yes'], ['no', 'is no']],
+  choice: [['is', 'is'], ['isNot', 'is not']],
+  tags: [['includes', 'includes']],
+};
+
+/** The comparisons a column offers: [{ id, label, needsValue }]. [] for one that can't be filtered on. */
+function sdbFilterChoices(field) {
+  const list = SDB_FILTERS[sdbSimpleType(field)] || [];
+  return list.map(([id, label]) => ({ id, label, needsValue: id !== 'yes' && id !== 'no' }));
+}
+
+/** Whether rows can be put in order of a column: anything but lists, images and the hidden id. */
+function sdbCanOrderBy(field) {
+  return !['tags', 'multichoice', 'image', 'autoindex'].includes(field.type);
+}
+
+/** A value as the query writes it. Throws an Error to show when it can't be written. */
+function sdbQueryValue(field, value) {
+  if (sdbSimpleType(field) === 'number') {
+    const n = typeof value === 'number' ? value : Number(String(value).trim() || NaN);
+    if (!Number.isFinite(n)) throw new Error('Choose a number');
+    // Never 1e-7: the query language has no exponents.
+    return /e/.test(String(n)) ? n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 }) : String(n);
+  }
+  const text = String(value);
+  if (/[\r\n\u0085\u2028\u2029]/.test(text)) throw new Error('Choose a value on one line');
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
+function sdbFilterSql(tableName, { field, op, value }) {
+  const name = `${tableName}.${field.name}`;
+  if (op === 'yes') return `${name} = TRUE`;
+  // A box never ticked, or a choice never made, is empty in the file, and a comparison leaves empty values out.
+  if (op === 'no') return `(${name} = FALSE OR ${name} IS NULL)`;
+  let v = value;
+  if (field.type === 'link' && op === 'is' && sdbParseLink(v) === null) v = `[[${String(v).trim()}]]`;
+  const q = sdbQueryValue(field, v);
+  if (op === 'isNot') return `(${name} != ${q} OR ${name} IS NULL)`;
+  return `${name} ${{ is: '=', atLeast: '>=', atMost: '<=', contains: 'CONTAINS', includes: 'CONTAINS' }[op]} ${q}`;
+}
+
+/** The query for what was chosen: filter { field, op, value } or null, order { field, desc } or null. */
+function sdbInsertSql(tableName, filter, order) {
+  const where = filter ? ` WHERE ${sdbFilterSql(tableName, filter)}` : '';
+  return `SELECT * FROM ${tableName}${where}${order ? ` ORDER BY ${tableName}.${order.field.name}${order.desc ? ' DESC' : ''}` : ''}`;
+}
+
+/** The whole block, with its fences. view: 'table', 'list' or 'cards'. */
+function sdbBuildInsertBlock({ dbName, tableName, view, filter, order }) {
+  return `\`\`\`sdb\ndb: ${sdbYamlName(dbName)}\nsql: |-\n  ${sdbInsertSql(tableName, filter, order)}\nview: ${view}\n\`\`\`\n`;
 }
 /* @src src/ui/a11y.js */
 // Keyboard and screen-reader helpers (SPEC §9 "Keyboard, screen readers and touch", DESIGN §12).
@@ -14168,9 +14228,278 @@ class SdbNameModal extends Modal {
     this.contentEl.empty();
   }
 }
+/* @src src/ui/insert-note.js */
+// Insert into note (SPEC §14.5): choose a database, how to show it, which rows and in what order, see the result, and
+// put an sdb block in a note: the one being edited, else the one last edited, else the clipboard.
+
+const SDB_PREVIEW_ROWS = 5;
+
+/** Remember the last note worked in, so a database's own tab can insert into it. */
+function sdbFollowNotes(plugin) {
+  const { workspace } = plugin.app;
+  const see = (view) => {
+    if (view instanceof MarkdownView) plugin.lastNote = view;
+  };
+  see(workspace.getActiveViewOfType(MarkdownView));
+  plugin.registerEvent(workspace.on('active-leaf-change', (leaf) => see(leaf && leaf.view)));
+}
+
+/** The note last worked in, if it is still open for editing; else null. */
+function sdbLastNote(plugin) {
+  const view = plugin.lastNote;
+  if (!view || !view.file || !plugin.app.workspace.getLeavesOfType('markdown').some((l) => l.view === view)) return null;
+  return view.getMode() === 'source' ? view : null; // in reading view nobody can see where the cursor is
+}
+
+/** Put a block in the editor given, else the last note, else on the clipboard. False when it could go nowhere. */
+async function sdbPlaceBlock(plugin, editor, text) {
+  if (editor) {
+    sdbInsertQueryBlock(editor, text);
+    return true;
+  }
+  const note = sdbLastNote(plugin);
+  if (note) {
+    sdbInsertQueryBlock(note.editor, text);
+    new Notice(`Inserted into ${note.file.basename}`);
+    return true;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    return false;
+  }
+  new Notice('Copied. Paste it into a note');
+  return true;
+}
+
+/** opts: { dbName, tableName } when they are known, view ('table', 'list' or 'cards'), editor (from the command). */
+class SdbInsertModal extends Modal {
+  constructor(plugin, opts = {}) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.opts = opts;
+    this.ready = Promise.resolve();
+  }
+
+  onOpen() {
+    this.modalEl.addClass('sdb-modal');
+    this.contentEl.addClass('sdb-form');
+    this.titleEl.setText('Insert into note');
+    const names = [...this.plugin.registry.names.keys()].sort();
+    if (!this.opts.dbName && names.length === 0) {
+      this.contentEl.createEl('p', { text: 'There are no databases yet. Use New database to make one.' });
+      return;
+    }
+    if (!this.opts.dbName) {
+      this.database = this.select(this.contentEl, 'Database', names.map((n) => [n, n]));
+      this.database.addEventListener('change', () => this.chooseDatabase(this.database.value));
+    }
+    this.rest = this.contentEl.createDiv();
+    this.ready = this.chooseDatabase(this.opts.dbName || names[0]);
+  }
+
+  onClose() {
+    this.closed = true;
+    this.dropValue();
+    this.contentEl.empty();
+  }
+
+  line(parent, label, id = null) {
+    const box = parent.createDiv({ cls: 'sdb-field' });
+    box.createEl('label', { text: label, attr: id ? { for: id } : {} });
+    return box.createDiv({ cls: 'sdb-field-main' });
+  }
+
+  select(parent, label, options) {
+    const id = sdbNextId('sdb-insert');
+    const s = this.line(parent, label, id).createEl('select', { cls: 'sdb-select dropdown', attr: { id } });
+    this.fill(s, options);
+    return s;
+  }
+
+  fill(select, options) {
+    select.empty();
+    for (const [value, text] of options) select.createEl('option', { text, attr: { value } });
+    select.value = options.length ? options[0][0] : '';
+  }
+
+  async chooseDatabase(name) {
+    this.asked = name;
+    const got = await this.plugin.registry.get(name);
+    if (this.closed || this.asked !== name) return;
+    this.dropValue();
+    this.rest.empty();
+    const parse = got.ok ? got.db.problems.find((p) => p.kind === 'parse') : null;
+    if (!got.ok || parse || got.db.tables.size === 0) {
+      const message = !got.ok ? got.message : parse ? `${name}.sdb can't be read: ${sdbProblemText(parse)}` : `${name} has no columns yet`;
+      this.rest.createDiv({ cls: 'sdb-error', text: message });
+      return;
+    }
+    this.dbName = name;
+    this.db = got.db;
+    this.build();
+  }
+
+  build() {
+    const { db, rest, opts } = this;
+    const tables = [...db.tables.values()];
+    const wanted = opts.tableName || db.defaultTable;
+    this.table = db.tables.get(wanted) || tables[0];
+    if (tables.length > 1) {
+      const choose = this.select(rest, 'Table', tables.map((t) => [t.name, sdbTableLabel(t)]));
+      choose.value = this.table.name;
+      choose.addEventListener('change', () => {
+        this.table = db.tables.get(choose.value);
+        this.fillColumns();
+      });
+    }
+    this.view = this.select(rest, 'Show as', [['table', 'Table'], ['list', 'List'], ['cards', 'Cards']]);
+    this.view.value = opts.view || 'table';
+    this.view.addEventListener('change', () => this.look());
+    this.column = this.select(rest, 'Only some rows', []);
+    this.column.addEventListener('change', () => this.chooseColumn());
+    this.filterEl = rest.createDiv({ cls: 'sdb-insert-filter' });
+    this.orderBy = this.select(rest, 'In order of', []);
+    this.orderBy.addEventListener('change', () => this.look());
+    const id = sdbNextId('sdb-insert');
+    this.desc = this.line(rest, 'Highest or latest first', id).createEl('input', { cls: 'sdb-check', type: 'checkbox', attr: { id } });
+    this.desc.addEventListener('change', () => this.look());
+    this.countEl = rest.createDiv({ cls: 'sdb-insert-count', attr: { role: 'status' } });
+    this.previewEl = rest.createDiv({ cls: 'sdb-insert-preview' });
+    this.errorEl = rest.createDiv({ cls: 'sdb-form-error', attr: { role: 'alert' } });
+    const bar = rest.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
+    this.go = bar.createEl('button', { cls: 'mod-cta', text: 'Insert' });
+    this.go.addEventListener('click', () => this.submit());
+    this.fillColumns();
+  }
+
+  field(select) {
+    return this.table.fields.find((f) => f.name === select.value) || null;
+  }
+
+  fillColumns() {
+    const names = (fields) => fields.map((f) => [f.name, sdbColumnLabel(f)]);
+    this.fill(this.column, [['', 'All rows'], ...names(this.table.fields.filter((f) => sdbFilterChoices(f).length > 0))]);
+    this.fill(this.orderBy, [['', 'As in the database'], ...names(this.table.fields.filter(sdbCanOrderBy))]);
+    this.chooseColumn();
+  }
+
+  dropValue() {
+    if (this.value && this.value.dispose) this.value.dispose();
+    this.value = null;
+  }
+
+  chooseColumn() {
+    this.dropValue();
+    this.filterEl.empty();
+    this.op = null;
+    const f = this.field(this.column);
+    if (f) {
+      const choices = sdbFilterChoices(f);
+      this.op = this.filterEl.createEl('select', { cls: 'sdb-select dropdown sdb-insert-op', attr: { 'aria-label': 'Comparison' } });
+      this.fill(this.op, choices.map((c) => [c.id, c.label]));
+      this.op.addEventListener('change', () => this.look());
+      if (choices[0].needsValue) this.value = this.valueControl(f);
+    }
+    this.look();
+  }
+
+  // What to compare with: a list of what the column has for a list, its own control for a number or date, else text.
+  valueControl(f) {
+    const type = sdbSimpleType(f);
+    if (type === 'number' || type === 'date') {
+      const c = sdbCreateControl(this.filterEl, { ...f, options: {} }, null, { db: this.db, app: this.app, settings: this.plugin.settings });
+      c.onChange(() => this.look());
+      return { get: c.getValue, problem: c.problem, dispose: c.dispose };
+    }
+    if (type === 'choice' || type === 'tags') {
+      const s = this.filterEl.createEl('select', { cls: 'sdb-select dropdown', attr: { 'aria-label': 'Value' } });
+      const all = new Set([...((f.options || {}).options || []), ...sdbDistinctValues(this.table, f)]);
+      this.fill(s, [['', 'Choose one'], ...[...all].map((v) => [v, v])]);
+      s.addEventListener('change', () => this.look());
+      return { get: () => s.value };
+    }
+    const input = this.filterEl.createEl('input', { cls: 'sdb-input', type: 'text', attr: { 'aria-label': 'Value' } });
+    input.addEventListener('input', () => this.look());
+    return { get: () => input.value };
+  }
+
+  /** What is chosen, or null while the filter still needs a value. Throws an Error to show when the value can't be used. */
+  choice() {
+    const f = this.field(this.column);
+    let filter = null;
+    if (f) {
+      filter = { field: f, op: this.op.value, value: null };
+      if (this.value) {
+        const problem = this.value.problem ? this.value.problem() : null;
+        if (problem) throw new Error(problem);
+        filter.value = this.value.get();
+        if (sdbIsEmpty(filter.value) || String(filter.value).trim() === '') return null;
+      }
+    }
+    const by = this.field(this.orderBy);
+    return { dbName: this.dbName, tableName: this.table.name, view: this.view.value, filter, order: by ? { field: by, desc: this.desc.checked } : null };
+  }
+
+  // Show the first rows of what would be inserted, and whether it can be.
+  look() {
+    this.desc.disabled = this.orderBy.value === '';
+    this.errorEl.setText('');
+    this.countEl.setText('');
+    this.previewEl.empty();
+    this.text = null;
+    try {
+      const choice = this.choice();
+      if (choice) {
+        this.preview(choice);
+        this.text = sdbBuildInsertBlock(choice);
+      } else this.countEl.setText('Choose a value to compare with');
+    } catch (e) {
+      this.errorEl.setText(e.message);
+    }
+    this.go.disabled = this.text === null;
+  }
+
+  preview(choice) {
+    const run = sdbRunQuery(this.db, sdbInsertSql(choice.tableName, choice.filter, choice.order), {});
+    if (!run.ok) throw new Error(run.message);
+    const n = run.result.rows.length;
+    this.countEl.setText(n === 0 ? 'No rows match' : sdbCountWord(n, 'row'));
+    if (n === 0) return;
+    const rs = { ...run.result, rows: run.result.rows.slice(0, SDB_PREVIEW_ROWS) };
+    const { settings } = this.plugin;
+    const info = sdbColumnInfo(this.db, rs, settings.dateFormat);
+    const shaped = sdbShapeView(rs, info, {}, { view: choice.view, page: 1 }, { rowsPerPage: SDB_PREVIEW_ROWS, cardFallbackColumns: 0, isPhone: false });
+    const env = { app: this.app, sourcePath: '', settings, imageSize: shaped.imageSize, edit: null, onPage: () => {} };
+    if (choice.view === 'list') sdbRenderList(this.previewEl, rs, info, shaped, env);
+    else if (choice.view === 'cards') sdbRenderCards(this.previewEl, rs, info, shaped, env);
+    else sdbRenderTable(this.previewEl, rs, info, shaped, env, () => {});
+  }
+
+  async submit() {
+    const { text } = this;
+    if (!text) return;
+    if (await sdbPlaceBlock(this.plugin, this.opts.editor, text)) this.close();
+    else this.showText(text);
+  }
+
+  // The clipboard was refused: the block in a box, selected, to copy by hand.
+  showText(text) {
+    this.dropValue();
+    this.contentEl.empty();
+    this.contentEl.createEl('p', { text: "This couldn't be copied for you. Copy it, then paste it into a note." });
+    const box = this.contentEl.createEl('textarea', { cls: 'sdb-input sdb-insert-text', attr: { rows: 7, readonly: 'true', 'aria-label': 'The block' } });
+    box.value = text;
+    this.contentEl.createDiv({ cls: 'modal-button-container' }).createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
+    box.focus();
+    box.select();
+  }
+}
 /* @src src/ui/database-bar.js */
 // The bar above a database in its tab (SPEC §14.3): a table chooser when there are several, search, the three ways to
-// show the rows, Add row where there is no empty last row to type in, and the ⋯ menu.
+// show the rows, Add row where there is no empty last row to type in, Insert into note,
+// and the ⋯ menu.
 
 const SDB_MODES = [['grid', 'Grid', 'table'], ['list', 'List', 'list'], ['cards', 'Cards', 'layout-grid']];
 
@@ -14211,6 +14540,11 @@ function sdbDrawDatabaseBar(parent, view, db) {
     if (mode === view.mode) b.addClass('is-active');
     b.addEventListener('click', () => view.show(mode));
   }
+  const insert = bar.createEl('button', { cls: 'sdb-insert', text: 'Insert into note' });
+  insert.addEventListener('click', async () => {
+    await view.flush();
+    new SdbInsertModal(plugin, { dbName: view.dbName, tableName: view.table, view: view.mode === 'grid' ? 'table' : view.mode }).open();
+  });
   const more = bar.createEl('button', { cls: 'sdb-more', text: '⋯', attr: { 'aria-label': 'More', title: 'More' } });
   more.addEventListener('click', (e) => sdbOpenDatabaseMenu(e, view, db));
   return { search };
@@ -15529,7 +15863,7 @@ async function sdbExportBlock(plugin, block) {
   return sdbExportRows(plugin, sdbParentFolder(source), `${name}-${dbName}`, header, rows);
 }
 /* @src src/commands.js */
-// Commands (SPEC §10, DESIGN §11): New database, Edit schema, Validate database, Insert query block,
+// Commands (SPEC §10, DESIGN §11): New database, Insert into note, Edit schema, Validate database, Insert query block,
 // Open database list, Open default database, and one "Add row to <name>" per database. None has a default hotkey.
 // Creating a database file is one of the few writes allowed outside the save pipeline (check.mjs); inserting a
 // block goes through the editor, not the vault.
@@ -15688,6 +16022,11 @@ function sdbRegisterCommands(plugin) {
     id: 'new-database',
     name: 'New database',
     callback: () => new SdbNewDatabaseModal(plugin).open(),
+  });
+  plugin.addCommand({
+    id: 'insert-into-note',
+    name: 'Insert into note',
+    editorCallback: (editor) => new SdbInsertModal(plugin, { editor }).open(),
   });
   sdbAdvancedCommand(plugin, {
     id: 'edit-schema',
@@ -15857,7 +16196,7 @@ async function sdbOpenDefault(plugin) {
 }
 /* @src src/block.js */
 // The sdb code block (SPEC §7–§9, DESIGN §8.1): read the block, find the database, run the query and draw the view,
-// with the view switcher bar, a banner over a read-only database, and the red error box for anything that stops it.
+// with the bar (Add row, the view buttons and one menu), a banner over a read-only database, and the red error box for anything that stops it.
 // Re-renders when its database or a template note changes, keeping its page, sort and view. Never throws.
 
 /** A problem that stops the block; its message goes in the error box. */
@@ -16036,22 +16375,27 @@ class SdbBlock extends MarkdownRenderChild {
       }
     }
     for (const [view, label, icon] of SDB_SWITCHES) {
+      if (view === 'template' && !this.hasTemplate && !sdbAdvanced(this.plugin)) continue;
       const b = bar.createEl('button', { cls: 'sdb-switch', attr: { 'aria-label': label, title: label } });
       setIcon(b, icon);
       if (view === shaped.view) b.addClass('is-active');
       b.addEventListener('click', () => this.switchTo(view));
     }
-    // Edit schema: for a database that isn't read-only (its problems are fixed in the file).
-    if (db.status === 'ok') {
-      const schema = bar.createEl('button', { cls: 'sdb-edit-schema', attr: { 'aria-label': 'Edit schema', title: 'Edit schema' } });
-      setIcon(schema, 'table-properties');
-      schema.addEventListener('click', () => this.plugin.openSchema(edit.dbName, rs.mainTable));
-    }
-    const exp = bar.createEl('button', { cls: 'sdb-export', attr: { 'aria-label': 'Export CSV', title: 'Export CSV' } });
-    setIcon(exp, 'download');
-    exp.addEventListener('click', () => sdbExportBlock(this.plugin, this));
+    const more = bar.createEl('button', { cls: 'sdb-more', text: '⋯', attr: { 'aria-label': 'More', title: 'More' } });
+    more.addEventListener('click', (e) => this.openMenu(e, db, rs.mainTable));
     if (shaped.fellBack) bar.createDiv({ cls: 'sdb-note', text: 'Shown as cards on a phone' });
     if (this.hint) out.createDiv({ cls: 'sdb-hint', text: this.hint });
+  }
+
+  // Open database, Export CSV, and Edit schema with advanced features on, unless the database is read-only (its
+  // problems are fixed in the file). A block drawn in the database's own tab has no need of Open database.
+  openMenu(e, db, table) {
+    const menu = new Menu();
+    const add = (title, icon, run) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
+    if (this.ctx.sourcePath) add('Open database', 'database', () => sdbOpenDatabase(this.plugin, this.dbName));
+    add('Export CSV', 'download', () => sdbExportBlock(this.plugin, this));
+    if (sdbAdvanced(this.plugin) && db.status === 'ok') add('Edit schema', 'table-properties', () => this.plugin.openSchema(this.dbName, table));
+    menu.showAtMouseEvent(e);
   }
 
   // Ascending, then descending, then off.
@@ -16108,6 +16452,7 @@ class SimpleDbPlugin extends Plugin {
       // After the registry's own handlers, so the index is already up to date.
       this.registerEvent(this.app.vault.on('rename', (f, oldPath) => this.followRename(f, oldPath)));
       this.registerEvent(this.app.vault.on('delete', () => this.followDelete()));
+      sdbFollowNotes(this);
       sdbSyncQuickEntry(this);
       this.register(this.registry.onChange(() => sdbSyncQuickEntry(this)));
       ready();
@@ -16126,7 +16471,7 @@ class SimpleDbPlugin extends Plugin {
 
   /**
    * Change settings, save them, and apply what changed (compared with the settings last applied): a new folder
-   * re-indexes and re-renders the databases that came or went; display settings re-render every block; the hidden
+   * re-indexes and re-renders the databases that came or went; display settings and Show advanced features re-render every block and tab; the hidden
    * list re-registers Add row commands.
    */
   async updateSettings(patch) {
@@ -16141,7 +16486,7 @@ class SimpleDbPlugin extends Plugin {
       this.registry.index();
       sdbSyncQuickEntry(this);
       for (const name of new Set(before.concat([...this.registry.names.keys()]))) this.registry.emit(name);
-    } else if (['rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
+    } else if (['showAdvanced', 'rowsPerPage', 'dateFormat', 'cardFallbackColumns', 'blockWebImages'].some((k) => old[k] !== now[k])) {
       for (const name of this.registry.names.keys()) this.registry.emit(name);
     }
     if (JSON.stringify(old.hiddenQuickEntry) !== JSON.stringify(now.hiddenQuickEntry)) sdbSyncQuickEntry(this);
