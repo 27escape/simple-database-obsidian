@@ -10,7 +10,7 @@ function sdbEditContext(plugin, dbName, db, mainTable, settings) {
     table: mainTable,
     plugin,
     openRow: (tableName, pk) => plugin.openRowForm(dbName, tableName, pk),
-    deleteRow: (tableName, pk) => plugin.openDelete(dbName, tableName, pk),
+    deleteRow: (tableName, pk) => plugin.deleteRow(dbName, tableName, pk),
     addRow: () => plugin.openRowForm(dbName, mainTable, null),
     // Check the one field against the row as it is now, and again inside the save against the latest data.
     // Returns { ok: true, value } or { ok: false, message }.

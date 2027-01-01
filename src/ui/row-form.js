@@ -103,6 +103,15 @@ class SdbRowFormModal extends Modal {
       this.errorEls.set(f.name, main.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
     }
     const buttons = el.createDiv({ cls: 'modal-button-container' });
+    if (this.pk !== null) {
+      const del = buttons.createEl('button', { cls: 'mod-warning sdb-form-delete', text: 'Delete' });
+      del.addEventListener('click', async () => {
+        if (this.busy || del.disabled) return;
+        del.disabled = true;
+        if (await this.plugin.deleteRow(this.dbName, this.tableName, this.pk)) this.close();
+        else del.disabled = false;
+      });
+    }
     buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     this.saveButtons = [];
     if (this.pk === null) {

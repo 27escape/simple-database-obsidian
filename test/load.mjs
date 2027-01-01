@@ -222,8 +222,19 @@ class Menu {
 
 /** Obsidian's Notice: every message is pushed to `notices`. */
 export const notices = [];
+/** The Notice objects themselves, for their noticeEl (an Undo button) and duration. */
+export const noticeObjects = [];
 class Notice {
-  constructor(message) { notices.push(message); }
+  constructor(message, duration) {
+    this.message = message;
+    this.duration = duration;
+    this.hidden = false;
+    this.noticeEl = new FakeElement('div');
+    this.noticeEl.setText(message);
+    notices.push(message);
+    noticeObjects.push(this);
+  }
+  hide() { this.hidden = true; }
 }
 
 /**

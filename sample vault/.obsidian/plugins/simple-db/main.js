@@ -7995,18 +7995,36 @@ function sdbPlanDelete(db, tableName, pk) {
   }
   const sentences = blockers.map((b) => {
     const n = b.keys.length;
-    return `${n} ${n === 1 ? 'row' : 'rows'} in ${b.table} ${n === 1 ? 'refers' : 'refer'} to this row in ${tableName}.`;
+    return `${n} ${n === 1 ? 'row' : 'rows'} in ${sdbTableLabel(db.tables.get(b.table))} ${n === 1 ? 'refers' : 'refer'} to this row in ${sdbTableLabel(t)}.`;
   });
   return { row, blockers, message: sentences.length ? `${sentences.join(' ')} Delete or reassign them first.` : null };
 }
 
-/** Delete the row with key pk; refused while other rows refer to it. */
+/**
+ * Delete the row with key pk; refused while other rows refer to it. Returns what sdbRestoreRow needs to put it back:
+ * { row, index, errors } (errors: the problems the row already had, which don't stop an undo).
+ */
 function sdbDeleteRow(db, tableName, pk) {
   const t = sdbTableOrThrow(db, tableName);
   const plan = sdbPlanDelete(db, tableName, pk);
   if (!plan.row) throw new Error('That row no longer exists');
   if (plan.message) throw new Error(plan.message);
-  t.rows.splice(t.rows.indexOf(plan.row), 1);
+  const { errors } = sdbCheckRowValues(db, tableName, plan.row.values, pk);
+  const index = t.rows.indexOf(plan.row);
+  t.rows.splice(index, 1);
+  return { row: plan.row, index, errors };
+}
+
+/** Put a deleted row back where it was, with its key. Throws when it no longer fits (SPEC §14.7). */
+function sdbRestoreRow(db, tableName, { row, index, errors }) {
+  const t = sdbTableOrThrow(db, tableName);
+  if (t.rows.length >= SDB_MAX_ROWS) throw new Error(`${sdbTableLabel(t)} has ${SDB_MAX_ROWS} rows, the limit`);
+  if (t.primaryKey && sdbFindRow(t, row.values[t.primaryKey])) throw new Error('another row now has its place');
+  const now = sdbCheckRowValues(db, tableName, row.values, null).errors;
+  for (const f of t.fields) {
+    if (now[f.name] && now[f.name] !== errors[f.name]) throw new Error(`${sdbColumnLabel(f)}: ${now[f.name]}`);
+  }
+  t.rows.splice(Math.min(index, t.rows.length), 0, row);
 }
 /* @src src/core/row-check.js */
 // Checking one row before it is saved (SPEC §4 "Validation on save", §5 integrity): the same rules as load-time
@@ -11485,6 +11503,15 @@ class SdbRowFormModal extends Modal {
       this.errorEls.set(f.name, main.createDiv({ cls: 'sdb-field-error', attr: { id: errorId } }));
     }
     const buttons = el.createDiv({ cls: 'modal-button-container' });
+    if (this.pk !== null) {
+      const del = buttons.createEl('button', { cls: 'mod-warning sdb-form-delete', text: 'Delete' });
+      del.addEventListener('click', async () => {
+        if (this.busy || del.disabled) return;
+        del.disabled = true;
+        if (await this.plugin.deleteRow(this.dbName, this.tableName, this.pk)) this.close();
+        else del.disabled = false;
+      });
+    }
     buttons.createEl('button', { text: 'Cancel' }).addEventListener('click', () => this.close());
     this.saveButtons = [];
     if (this.pk === null) {
@@ -11686,75 +11713,69 @@ function sdbThrowRowErrors(check, names, table) {
   }
 }
 /* @src src/ui/delete-modal.js */
-// Delete (SPEC §5 "Delete behaviour", DESIGN §9.2): refused while other rows refer to the row (on_delete: restrict,
-// the only rule in v1), with those rows listed; otherwise confirmed, then deleted in one save. Deletes are permanent.
+// Deleting a row (SPEC §14.7, DESIGN §9.2): at once, in one save, with a notice offering Undo for a few seconds. It is
+// refused while other rows refer to the row (on_delete: restrict, the only rule in v1), with those rows listed.
 
-class SdbDeleteModal extends Modal {
-  constructor(plugin, dbName, tableName, pk) {
-    super(plugin.app);
-    this.plugin = plugin;
-    this.dbName = dbName;
-    this.tableName = tableName;
-    this.pk = pk;
-    this.saving = Promise.resolve();
-    this.ready = new Promise((r) => {
-      this.markReady = r;
-    });
+const SDB_UNDO_MS = 8000;
+
+/** Delete a row and offer Undo. True when it was deleted; otherwise a modal or a notice has said why not. */
+async function sdbDeleteRowWithUndo(plugin, dbName, tableName, pk) {
+  const refuse = (message) => {
+    new Notice(message);
+    return false;
+  };
+  const got = await plugin.registry.get(dbName);
+  if (!got.ok) return refuse(got.message);
+  if (got.db.status === 'readonly') return refuse(`${got.path.split('/').pop()} has problems, so it can't be changed`);
+  const table = got.db.tables.get(tableName);
+  if (!table) return refuse(`No table '${tableName}' in ${dbName}`);
+  const plan = sdbPlanDelete(got.db, tableName, pk);
+  if (!plan.row) return refuse('That row no longer exists');
+  if (plan.message) {
+    new SdbDeleteRefusedModal(plugin.app, got.db, plan).open();
+    return false;
+  }
+  const title = sdbRowTitle(table, plan.row);
+  let removed = null;
+  const res = await sdbSaveOrAsk(plugin, dbName, (d) => {
+    removed = sdbDeleteRow(d, tableName, pk);
+  });
+  if (!res.ok) return refuse(res.message);
+  const notice = new Notice(`Deleted ${title}`, SDB_UNDO_MS);
+  const undo = notice.noticeEl.createEl('button', { cls: 'sdb-undo', text: 'Undo' });
+  undo.addEventListener('click', async () => {
+    if (undo.disabled) return;
+    undo.disabled = true;
+    notice.hide();
+    const back = await sdbSaveOrAsk(plugin, dbName, (d) => sdbRestoreRow(d, tableName, removed));
+    if (!back.ok) new Notice(`Couldn't undo: ${back.message.replace(/^The change wasn't saved: /, '')}`);
+  });
+  return true;
+}
+
+/** Why a row can't be deleted: the rows that refer to it. */
+class SdbDeleteRefusedModal extends Modal {
+  constructor(app, db, plan) {
+    super(app);
+    this.db = db;
+    this.plan = plan;
   }
 
   onOpen() {
     this.modalEl.addClass('sdb-modal');
-    this.titleEl.setText('Delete row');
-    this.load().catch((e) => this.message(`Simple DB couldn't plan this delete: ${e && e.message ? e.message : e}`)).finally(() => this.markReady());
-  }
-
-  message(text) {
-    this.contentEl.empty();
-    this.contentEl.createEl('p', { text });
-    this.buttons(false);
-  }
-
-  buttons(withDelete) {
-    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
-    bar.createEl('button', { text: withDelete ? 'Cancel' : 'Close' }).addEventListener('click', () => this.close());
-    if (!withDelete) return;
-    const del = bar.createEl('button', { cls: 'mod-warning', text: 'Delete' });
-    let error = null;
-    del.addEventListener('click', () => {
-      if (del.disabled) return;
-      del.disabled = true;
-      this.saving = sdbSaveOrAsk(this.plugin, this.dbName, (d) => sdbDeleteRow(d, this.tableName, this.pk)).then((res) => {
-        if (res.ok) this.close();
-        else {
-          del.disabled = false;
-          if (!error) error = this.contentEl.createEl('p', { cls: 'sdb-form-error', attr: { role: 'alert' } });
-          error.setText(res.message);
-        }
-      });
-    });
-  }
-
-  async load() {
-    const got = await this.plugin.registry.get(this.dbName);
-    if (!got.ok) return this.message(got.message);
-    const db = got.db;
-    if (db.status === 'readonly') return this.message(`${got.path.split('/').pop()} has problems, so it can't be changed`);
-    const plan = sdbPlanDelete(db, this.tableName, this.pk);
-    if (!plan.row) return this.message('That row no longer exists');
-    this.contentEl.empty();
-    if (plan.message) {
-      this.contentEl.createEl('p', { text: plan.message });
-      const ul = this.contentEl.createEl('ul', { cls: 'sdb-blockers' });
-      for (const b of plan.blockers) {
-        const t = db.tables.get(b.table);
-        for (const key of b.keys) ul.createEl('li', { text: `${b.table}: ${sdbRowName(t, sdbFindRow(t, key))}` });
-      }
-      this.buttons(false);
-      return undefined;
+    this.titleEl.setText("This row can't be deleted");
+    this.contentEl.createEl('p', { text: this.plan.message });
+    const ul = this.contentEl.createEl('ul', { cls: 'sdb-blockers' });
+    for (const b of this.plan.blockers) {
+      const t = this.db.tables.get(b.table);
+      for (const key of b.keys) ul.createEl('li', { text: `${sdbTableLabel(t)}: ${sdbRowName(t, sdbFindRow(t, key))}` });
     }
-    this.contentEl.createEl('p', { text: `Delete row ${this.pk} from ${this.tableName}? This can't be undone.` });
-    this.buttons(true);
-    return undefined;
+    const bar = this.contentEl.createDiv({ cls: 'modal-button-container' });
+    bar.createEl('button', { text: 'Close' }).addEventListener('click', () => this.close());
+  }
+
+  onClose() {
+    this.contentEl.empty();
   }
 }
 
@@ -11777,7 +11798,7 @@ function sdbEditContext(plugin, dbName, db, mainTable, settings) {
     table: mainTable,
     plugin,
     openRow: (tableName, pk) => plugin.openRowForm(dbName, tableName, pk),
-    deleteRow: (tableName, pk) => plugin.openDelete(dbName, tableName, pk),
+    deleteRow: (tableName, pk) => plugin.deleteRow(dbName, tableName, pk),
     addRow: () => plugin.openRowForm(dbName, mainTable, null),
     // Check the one field against the row as it is now, and again inside the save against the latest data.
     // Returns { ok: true, value } or { ok: false, message }.
@@ -14300,11 +14321,9 @@ class SimpleDbPlugin extends Plugin {
     return m;
   }
 
-  /** Open the delete prompt for a row. Returns the modal. */
-  openDelete(dbName, tableName, pk) {
-    const m = new SdbDeleteModal(this, dbName, tableName, pk);
-    m.open();
-    return m;
+  /** Delete a row at once, with Undo. Resolves to whether it was deleted. */
+  deleteRow(dbName, tableName, pk) {
+    return sdbDeleteRowWithUndo(this, dbName, tableName, pk);
   }
 
   /** Open the Validate panel for a database. Returns the modal. */

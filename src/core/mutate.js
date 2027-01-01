@@ -119,16 +119,34 @@ function sdbPlanDelete(db, tableName, pk) {
   }
   const sentences = blockers.map((b) => {
     const n = b.keys.length;
-    return `${n} ${n === 1 ? 'row' : 'rows'} in ${b.table} ${n === 1 ? 'refers' : 'refer'} to this row in ${tableName}.`;
+    return `${n} ${n === 1 ? 'row' : 'rows'} in ${sdbTableLabel(db.tables.get(b.table))} ${n === 1 ? 'refers' : 'refer'} to this row in ${sdbTableLabel(t)}.`;
   });
   return { row, blockers, message: sentences.length ? `${sentences.join(' ')} Delete or reassign them first.` : null };
 }
 
-/** Delete the row with key pk; refused while other rows refer to it. */
+/**
+ * Delete the row with key pk; refused while other rows refer to it. Returns what sdbRestoreRow needs to put it back:
+ * { row, index, errors } (errors: the problems the row already had, which don't stop an undo).
+ */
 function sdbDeleteRow(db, tableName, pk) {
   const t = sdbTableOrThrow(db, tableName);
   const plan = sdbPlanDelete(db, tableName, pk);
   if (!plan.row) throw new Error('That row no longer exists');
   if (plan.message) throw new Error(plan.message);
-  t.rows.splice(t.rows.indexOf(plan.row), 1);
+  const { errors } = sdbCheckRowValues(db, tableName, plan.row.values, pk);
+  const index = t.rows.indexOf(plan.row);
+  t.rows.splice(index, 1);
+  return { row: plan.row, index, errors };
+}
+
+/** Put a deleted row back where it was, with its key. Throws when it no longer fits (SPEC §14.7). */
+function sdbRestoreRow(db, tableName, { row, index, errors }) {
+  const t = sdbTableOrThrow(db, tableName);
+  if (t.rows.length >= SDB_MAX_ROWS) throw new Error(`${sdbTableLabel(t)} has ${SDB_MAX_ROWS} rows, the limit`);
+  if (t.primaryKey && sdbFindRow(t, row.values[t.primaryKey])) throw new Error('another row now has its place');
+  const now = sdbCheckRowValues(db, tableName, row.values, null).errors;
+  for (const f of t.fields) {
+    if (now[f.name] && now[f.name] !== errors[f.name]) throw new Error(`${sdbColumnLabel(f)}: ${now[f.name]}`);
+  }
+  t.rows.splice(Math.min(index, t.rows.length), 0, row);
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { load, plain } from './load.mjs';
 
-const M = load(['sdbFindRow', 'sdbKeyIsReferenced', 'sdbDefaultValues', 'sdbInsertRow', 'sdbUpdateRow', 'sdbPlanDelete', 'sdbDeleteRow', 'sdbLoadDatabase', 'sdbSerialize']);
+const M = load(['sdbFindRow', 'sdbKeyIsReferenced', 'sdbDefaultValues', 'sdbInsertRow', 'sdbUpdateRow', 'sdbPlanDelete', 'sdbDeleteRow', 'sdbRestoreRow', 'sdbLoadDatabase', 'sdbSerialize']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
 const L = (t = lib) => M.sdbLoadDatabase(t, 'library', 'l.sdb');
 const books = (db) => db.tables.get('books');
@@ -58,4 +58,36 @@ test('a full table takes no new row', () => {
   const rows = Array.from({ length: 500 }, (_, i) => `      - { id: ${i + 1} }`).join('\n');
   const db = L(`version: 1\ntables:\n  t:\n    next_id: 501\n    fields:\n      id: { type: autoindex }\n    rows:\n${rows}\n`);
   assert.throws(() => M.sdbInsertRow(db, 't', {}), { message: 't has 500 rows, the limit' });
+});
+
+test('a deleted row can be put back exactly where it was', () => {
+  const db = L(lib.replace('title: The Dispossessed,', 'title: The Dispossessed, shelf: 3,'));
+  const before = M.sdbSerialize(db);
+  const removed = M.sdbDeleteRow(db, 'books', 2);
+  assert.notEqual(M.sdbSerialize(db), before);
+  M.sdbRestoreRow(db, 'books', removed);
+  assert.equal(M.sdbSerialize(db), before);
+  assert.equal(books(db).rows.indexOf(removed.row), removed.index);
+});
+test('a row with a bad value from the file can still be put back', () => {
+  const db = L(lib.replace('status: unread, owned: true }', 'status: finished, owned: "yes" }'));
+  const before = M.sdbSerialize(db);
+  M.sdbRestoreRow(db, 'books', M.sdbDeleteRow(db, 'books', 5));
+  assert.equal(M.sdbSerialize(db), before);
+});
+test('a row that no longer fits is not put back', () => {
+  const t = 'version: 1\ntables:\n  t:\n    fields:\n      id: { type: autoindex }\n      code: { type: text, label: Code, unique: true }\n    rows:\n      - { id: 1, code: a }\n      - { id: 2, code: b }\n';
+  const gone = () => { const db = L(t); return { db, removed: M.sdbDeleteRow(db, 't', 1) }; };
+  let { db, removed } = gone();
+  M.sdbUpdateRow(db, 't', 2, { code: 'a' });
+  assert.throws(() => M.sdbRestoreRow(db, 't', removed), { message: /^Code: / });
+  ({ db, removed } = gone());
+  db.tables.get('t').rows[0].values.id = 1;
+  assert.throws(() => M.sdbRestoreRow(db, 't', removed), { message: 'another row now has its place' });
+  ({ db, removed } = gone());
+  while (db.tables.get('t').rows.length < 500) M.sdbInsertRow(db, 't', {});
+  assert.throws(() => M.sdbRestoreRow(db, 't', removed), { message: 't has 500 rows, the limit' });
+  ({ db, removed } = gone());
+  db.tables.delete('t');
+  assert.throws(() => M.sdbRestoreRow(db, 't', removed), { message: "No table 't'" });
 });

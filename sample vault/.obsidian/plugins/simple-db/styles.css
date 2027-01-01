@@ -236,6 +236,14 @@
   font-size: var(--font-ui-smaller);
 }
 
+/* Delete sits apart from Save, and Undo beside its notice's text. */
+.sdb-form-delete {
+  margin-right: auto;
+}
+.sdb-undo {
+  margin-left: var(--size-4-3);
+}
+
 /* Editing in views */
 .sdb-editable {
   cursor: text;

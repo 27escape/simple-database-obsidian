@@ -85,11 +85,9 @@ class SimpleDbPlugin extends Plugin {
     return m;
   }
 
-  /** Open the delete prompt for a row. Returns the modal. */
-  openDelete(dbName, tableName, pk) {
-    const m = new SdbDeleteModal(this, dbName, tableName, pk);
-    m.open();
-    return m;
+  /** Delete a row at once, with Undo. Resolves to whether it was deleted. */
+  deleteRow(dbName, tableName, pk) {
+    return sdbDeleteRowWithUndo(this, dbName, tableName, pk);
   }
 
   /** Open the Validate panel for a database. Returns the modal. */

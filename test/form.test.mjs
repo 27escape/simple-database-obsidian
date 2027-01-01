@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { libWithCovers } from './covers.mjs';
-import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus, TFile } from './load.mjs';
+import { load, plain, fakeApp, fakeDocument, find, findAll, textOf, click, dispatch, notices, menus, noticeObjects, TFile } from './load.mjs';
 
 const { SimpleDbPlugin, SdbRowFormModal } = load(['SimpleDbPlugin', 'SdbRowFormModal']);
 const lib = fs.readFileSync('test/fixtures/library.golden.yaml', 'utf8');
@@ -135,33 +135,65 @@ test('New authors… saves the author at once and selects it; cancelling the boo
 
 test('deleting a referenced author is refused, with the rows named', async () => {
   const { app, p } = await start();
-  const m = p.openDelete('library', 'authors', 1);
-  await m.ready;
+  assert.equal(await p.deleteRow('library', 'authors', 1), false);
+  const m = app.modals[0];
   assert.equal(textOf(find(m.contentEl, 'p')), '2 rows in books refer to this row in authors. Delete or reassign them first.');
   assert.deepEqual(findAll(m.contentEl, 'li').map(textOf), ['books: A Wizard of Earthsea', 'books: The Dispossessed']);
-  assert.equal(findAll(m.contentEl, 'button').map(textOf).includes('Delete'), false);
+  assert.deepEqual(findAll(m.contentEl, 'button').map(textOf), ['Close']);
   assert.match(app.vault.text(P), /Ursula/);
 });
-test('deleting a free row asks, then deletes in one save', async () => {
+test('deleting a free row happens at once, and Undo puts it back once', async () => {
   const { app, p } = await start();
-  const m = p.openDelete('library', 'books', 5);
-  await m.ready;
-  assert.equal(textOf(find(m.contentEl, 'p')), "Delete row 5 from books? This can't be undone.");
-  click(findAll(m.contentEl, 'button').find((b) => textOf(b) === 'Delete'));
-  await m.saving;
-  assert.doesNotMatch(app.vault.text(P), /Normal People/);
+  const before = app.vault.text(P);
+  noticeObjects.length = 0;
+  assert.equal(await p.deleteRow('library', 'books', 5), true);
+  assert.equal(app.modals.length, 0);
+  const deleted = app.vault.text(P);
+  assert.doesNotMatch(deleted, /Normal People/);
+  const n = noticeObjects[0];
+  assert.equal(n.message, 'Deleted Normal People');
+  assert.equal(n.duration, 8000);
+  const undo = find(n.noticeEl, 'button');
+  assert.equal(textOf(undo), 'Undo');
+  click(undo);
+  click(undo);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(n.hidden, true);
+  assert.equal(app.vault.text(P), before);
+  assert.equal(noticeObjects.length, 1);
 });
-
-test('a failing delete shows one message, however often it is retried', async () => {
+test("an Undo that can't be done says why", async () => {
   const { p } = await start();
-  const m = p.openDelete('library', 'books', 5);
-  await m.ready;
-  await p.save('library', (d) => { d.tables.get('books').rows = d.tables.get('books').rows.filter((r) => r.values.id !== 5); });
-  for (let i = 0; i < 2; i++) {
-    click(findAll(m.contentEl, 'button').find((b) => textOf(b) === 'Delete'));
-    await m.saving;
-  }
-  assert.equal(findAll(m.contentEl, '.sdb-form-error').length, 1);
+  await p.deleteRow('library', 'books', 5);
+  const n = noticeObjects[noticeObjects.length - 1];
+  await p.save('library', (d) => { d.tables.get('authors').rows = d.tables.get('authors').rows.filter((r) => r.values.id !== 3); });
+  notices.length = 0;
+  click(find(n.noticeEl, 'button'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(plain(notices), ["Couldn't undo: author_id: no row in authors has this key"]);
+});
+test('a delete that cannot happen says why', async () => {
+  const { p } = await start();
+  notices.length = 0;
+  assert.equal(await p.deleteRow('library', 'books', 99), false);
+  assert.deepEqual(plain(notices), ['That row no longer exists']);
+  const ro = await start({ [P]: lib.replace('on_delete: restrict', 'on_delete: cascade') });
+  notices.length = 0;
+  assert.equal(await ro.p.deleteRow('library', 'books', 5), false);
+  assert.deepEqual(plain(notices), ["library.sdb has problems, so it can't be changed"]);
+});
+test("an existing row's form can delete it; a new row's can't", async () => {
+  const { app, p } = await start();
+  assert.equal(button(await openForm(p, 'books', null), 'Delete'), undefined);
+  let m = await openForm(p, 'authors', 1);
+  click(button(m, 'Delete'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(app.modals.includes(m), 'refused, so the form stays');
+  m = await openForm(p, 'books', 5);
+  click(button(m, 'Delete'));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(app.modals.includes(m), false);
+  assert.doesNotMatch(app.vault.text(P), /Normal People/);
 });
 
 test('validate lists errors then warnings, with lines', async () => {
